@@ -1,0 +1,133 @@
+/**
+ * Client fuer die REST-API des C-Cores.
+ *
+ * Der BFF delegiert alles, was er nicht selbst besitzt, an diese Endpunkte
+ * (ADR 0001, Leitplanken 1, 2, 6). Die Routen stammen aus der statischen
+ * Tabelle src/src/server.c:104-181.
+ */
+
+import { config } from "../config.ts";
+
+/** Fehler beim Sprechen mit dem C-Core. Fuehrt im Handler zu HTTP 502. */
+export class CoreError extends Error {
+    readonly status: number | null;
+
+    constructor(message: string, status: number | null = null) {
+        super(message);
+        this.name = "CoreError";
+        this.status = status;
+    }
+}
+
+const request = async (path: string, init?: RequestInit): Promise<Response> => {
+    const url = `${config.coreUrl}${path}`;
+    let response: Response;
+    try {
+        response = await fetch(url, {
+            ...init,
+            signal: AbortSignal.timeout(config.coreTimeoutMs),
+        });
+    } catch (err) {
+        throw new CoreError(`Core nicht erreichbar (${url}): ${(err as Error).message}`);
+    }
+    if (!response.ok) {
+        throw new CoreError(`Core antwortete ${response.status} auf ${path}`, response.status);
+    }
+    return response;
+};
+
+/** Katalogeintrag, wie ihn /api/toniesJsonSearch zurueckgibt. */
+export interface CoreTonieInfo {
+    model: string;
+    series: string;
+    episode: string;
+    picture: string;
+    language: string;
+    tracks: string[];
+}
+
+/** Ein Tag-Verzeichnis aus /api/getTagIndex. */
+export interface CoreTag {
+    ruid: string;
+    uid: string;
+    type?: string;
+    valid?: boolean;
+    [key: string]: unknown;
+}
+
+export const coreClient = {
+    /**
+     * Prueft, ob der Core ueberhaupt antwortet.
+     *
+     * @returns true, wenn /api/stats erreichbar war.
+     */
+    async ping(): Promise<boolean> {
+        try {
+            await request("/api/stats");
+            return true;
+        } catch {
+            return false;
+        }
+    },
+
+    /**
+     * Laedt den Tag-Index (die Figuren, die der Core unter data/content sieht).
+     *
+     * @returns Liste der Tags; leer, wenn keine Inhalte vorhanden sind.
+     */
+    async getTagIndex(): Promise<CoreTag[]> {
+        const response = await request("/api/getTagIndex");
+        const body = (await response.json()) as { tags?: CoreTag[] };
+        return body.tags ?? [];
+    },
+
+    /**
+     * Liest tonies.custom.json in der Sicht des Cores (nicht von der Platte).
+     *
+     * Damit laesst sich nach einem Reload verifizieren, dass der Core die
+     * Aenderung wirklich uebernommen hat.
+     */
+    async getToniesCustomJson(): Promise<unknown[]> {
+        const response = await request("/api/toniesCustomJson");
+        const body = (await response.json()) as unknown;
+        return Array.isArray(body) ? body : [];
+    },
+
+    /**
+     * Sucht im gemergten Katalog (custom zuerst, dann offiziell).
+     *
+     * Entspricht tonies_byModelSeriesEpisode (src/src/toniesJson.c:645).
+     */
+    async searchTonies(params: { model?: string; series?: string; episode?: string }): Promise<CoreTonieInfo[]> {
+        const query = new URLSearchParams();
+        if (params.model) query.set("searchModel", params.model);
+        if (params.series) query.set("searchSeries", params.series);
+        if (params.episode) query.set("searchEpisode", params.episode);
+        const response = await request(`/api/toniesJsonSearch?${query.toString()}`);
+        return (await response.json()) as CoreTonieInfo[];
+    },
+
+    /**
+     * Laesst den Core tonies*.custom.json von der Platte neu einlesen.
+     *
+     * ACHTUNG: nicht /api/toniesJsonUpdate - das holt den Community-Katalog aus
+     * dem Internet und ueberschreibt tonies.json (PROJEKT.md 3.3).
+     *
+     * @throws CoreError wenn der Reload nicht bestaetigt wurde.
+     */
+    async reloadToniesJson(): Promise<void> {
+        const response = await request("/api/toniesJsonReload");
+        const text = (await response.text()).trim();
+        if (text !== "OK") {
+            throw new CoreError(`Reload-Trigger lieferte '${text}' statt 'OK'`);
+        }
+    },
+
+    /** Liest einen einzelnen Konfigurationswert (nur lesend, nie schreibend ueber die Datei). */
+    async getSetting(key: string): Promise<string> {
+        const response = await request(`/api/settings/get/${encodeURIComponent(key)}`);
+        return (await response.text()).trim();
+    },
+};
+
+export type CoreClient = typeof coreClient;
