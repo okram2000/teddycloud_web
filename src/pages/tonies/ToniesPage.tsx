@@ -1,3 +1,4 @@
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
@@ -10,6 +11,7 @@ import LoadingSpinner from "../../components/common/elements/LoadingSpinner";
 import { TonieboxOverlaySelect } from "../../components/tonies/common/elements/TonieboxOverlaySelect";
 import { useTonieboxContentOverlay } from "../../hooks/useTonieboxContentOverlay";
 import { useTonies } from "../../hooks/useTonies";
+import { TonieCategoryFilter } from "../../components/bff/TonieCategoryFilter";
 
 export const ToniesPage = () => {
     const { t } = useTranslation();
@@ -31,6 +33,15 @@ export const ToniesPage = () => {
         sort: sortTonies,
         filter: "tag",
     });
+
+    // Kategorie-Filter des BFF-Sidecars: null = kein Filter aktiv.
+    const [categoryRuids, setCategoryRuids] = useState<string[] | null>(null);
+
+    const visibleTonies = useMemo(() => {
+        if (categoryRuids === null) return tonies;
+        const erlaubt = new Set(categoryRuids.map((ruid) => ruid.toLowerCase()));
+        return tonies.filter((tonie) => erlaubt.has((tonie.ruid || "").toLowerCase()));
+    }, [tonies, categoryRuids]);
 
     const handleUpdate = (updatedTonieCard: TonieCardProps) => {
         setTonies((prevTonies) =>
@@ -63,12 +74,15 @@ export const ToniesPage = () => {
                         }}
                     >
                         <h1 style={{ width: "100px" }}>{t("tonies.title")}</h1>
-                        <TonieboxOverlaySelect
-                            tonieBoxContentDirs={tonieBoxContentDirs}
-                            overlay={overlay}
-                            onChange={changeOverlay}
-                            selectProps={{ size: "small", style: { maxWidth: 300 } }}
-                        />
+                        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                            <TonieCategoryFilter onFilterChange={setCategoryRuids} />
+                            <TonieboxOverlaySelect
+                                tonieBoxContentDirs={tonieBoxContentDirs}
+                                overlay={overlay}
+                                onChange={changeOverlay}
+                                selectProps={{ size: "small", style: { maxWidth: 300 } }}
+                            />
+                        </div>
                     </div>
                     {loading ? (
                         <LoadingSpinner />
@@ -76,7 +90,7 @@ export const ToniesPage = () => {
                         <ToniesList
                             showFilter={true}
                             showPagination={true}
-                            tonieCards={tonies}
+                            tonieCards={visibleTonies}
                             overlay={overlay}
                             readOnly={false}
                             defaultLanguage={defaultLanguage}

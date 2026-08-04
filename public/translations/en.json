@@ -10,6 +10,72 @@
         "errorNoOggOpusSupportByApple": "Your browser does not support OGG/Opus (taf) files at the moment. If you are using an Apple device, help us out by submitting a ticket to Apple for a fix!",
         "unknownSource": "Unkown"
     },
+    "bff": {
+        "common": {
+            "save": "Save",
+            "cancel": "Cancel",
+            "close": "Close",
+            "yes": "Yes",
+            "no": "No",
+            "delete": "Delete"
+        },
+        "errors": {
+            "unknown": "Unknown error while talking to the BFF sidecar.",
+            "unreachable": "The BFF sidecar is not reachable."
+        },
+        "notes": {
+            "title": "Notes",
+            "empty": "No note for this tonie yet.",
+            "add": "Add",
+            "placeholder": "Note about this tonie …",
+            "confirmDelete": "Really delete this note?",
+            "errorTitle": "Could not save note"
+        },
+        "categories": {
+            "assignedCount": "{{count}} tonies",
+            "assignedCount_one": "1 tonie",
+            "assignedCount_other": "{{count}} tonies",
+            "confirmDelete": "Delete category? Its assignment to {{count}} tonies is lost with it.",
+            "confirmDelete_one": "Delete category? Its assignment to one tonie is lost with it.",
+            "confirmDelete_other": "Delete category? Its assignment to {{count}} tonies is lost with it.",
+            "create": "Create",
+            "empty": "No category assigned.",
+            "errorTitle": "Could not save category",
+            "filterPlaceholder": "Filter by category",
+            "manageTitle": "Manage categories",
+            "newPlaceholder": "Name of the new category",
+            "noneYet": "No categories yet.",
+            "placeholder": "Pick categories or type a new one",
+            "title": "Categories"
+        },
+        "customTonies": {
+            "title": "Custom tonies",
+            "manageTitle": "Custom tonie models",
+            "create": "Create model",
+            "edit": "Edit",
+            "empty": "No custom models yet.",
+            "model": "Model key",
+            "modelHint": "Unique; letters, digits, dot, dash and underscore only.",
+            "titleField": "Title",
+            "series": "Series",
+            "episodes": "Episode",
+            "language": "Language",
+            "category": "Category",
+            "tracks": "Tracks (one per line)",
+            "hash": "SHA1 hashes (40 hex chars, one per line)",
+            "audioId": "Audio IDs (one per line)",
+            "pic": "Picture",
+            "picUpload": "Upload picture",
+            "picHint": "Stored in data/www/custom_img/ and referenced as /custom_img/…",
+            "confirmDelete": "Really delete this model?",
+            "savedTitle": "Saved",
+            "savedText": "The core picked up the change.",
+            "errorTitle": "Could not save model",
+            "coreVisible": "Visible in core",
+            "coreNotVisible": "Not visible in core yet"
+        },
+        "unavailable": "The BFF sidecar is not running, so this section is hidden."
+    },
     "community": {
         "attribution": {
             "navigationTitle": "Attribution",

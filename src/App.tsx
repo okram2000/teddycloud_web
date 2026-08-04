@@ -7,6 +7,7 @@ import { StyledFooter } from "./components/common/footer/StyledFooter";
 import { StyledHeader } from "./components/common/header/StyledHeader";
 import { AudioProvider } from "./contexts/AudioContext";
 import { TeddyCloudProvider } from "./contexts/TeddyCloudContext";
+import { BffProvider } from "./bff/BffContext";
 
 import { Error404Page } from "./pages/Error404Page";
 import { ChangelogPage } from "./pages/community/ChangelogPage";
@@ -151,6 +152,7 @@ function App() {
         >
             {effectiveThemeMode === "matrix" && <MatrixRain />}
             <TeddyCloudProvider>
+                <BffProvider>
                 <div className="App">
                     <Layout style={{ minHeight: "100vh" }}>
                         <Router basename={import.meta.env.VITE_APP_TEDDYCLOUD_WEB_BASE}>
@@ -251,6 +253,7 @@ function App() {
                         </Router>
                     </Layout>
                 </div>
+                </BffProvider>
             </TeddyCloudProvider>
         </ConfigProvider>
     );

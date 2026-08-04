@@ -14,6 +14,8 @@ import ConfirmationDialog from "../../../common/modals/ConfirmationModal";
 import { useTeddyCloud } from "../../../../contexts/TeddyCloudContext";
 import { NotificationTypeEnum } from "../../../../types/teddyCloudNotificationTypes";
 import { useAudioContext } from "../../../../contexts/AudioContext";
+import { TonieNotes } from "../../../bff/TonieNotes";
+import { TonieCategoryChips } from "../../../bff/TonieCategoryChips";
 
 const api = new TeddyCloudApi(defaultAPIConfig());
 
@@ -417,6 +419,16 @@ const TonieInformationModal: React.FC<InformationModalProps> = ({
                             )}
                             {t("tonies.infoModal.download")}
                         </p>
+                    ) : (
+                        ""
+                    )}
+                    {/* BFF-Sidecar: Kategorien und Notizen. Rendern sich selbst
+                        weg, wenn der Sidecar nicht laeuft. */}
+                    {"ruid" in tonieCardOrTAFRecord && tonieCardOrTAFRecord.ruid ? (
+                        <>
+                            <TonieCategoryChips tonieUid={tonieCardOrTAFRecord.ruid} readOnly={readOnly} />
+                            <TonieNotes tonieUid={tonieCardOrTAFRecord.ruid} readOnly={readOnly} />
+                        </>
                     ) : (
                         ""
                     )}

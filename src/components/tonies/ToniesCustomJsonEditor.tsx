@@ -2,8 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Modal, Form, Input, Button, Col, Row, Tooltip, Alert } from "antd";
-import { InfoCircleOutlined } from "@ant-design/icons";
+import { Modal, Form, Input, Button, Col, Row, Tooltip, Alert, Upload, Space } from "antd";
+import { InfoCircleOutlined, UploadOutlined } from "@ant-design/icons";
 
 import { TonieCardProps } from "../../types/tonieTypes";
 
@@ -11,6 +11,9 @@ import { TeddyCloudApi } from "../../api";
 import { defaultAPIConfig } from "../../config/defaultApiConfig";
 import CodeSnippet from "../common/elements/CodeSnippet";
 import { useTeddyCloud } from "../../contexts/TeddyCloudContext";
+import { NotificationTypeEnum } from "../../types/teddyCloudNotificationTypes";
+import { bffApi, BffRequestError } from "../../bff/bffApi";
+import { useBff } from "../../bff/BffContext";
 
 const api = new TeddyCloudApi(defaultAPIConfig());
 
@@ -36,6 +39,11 @@ export const ToniesCustomJsonEditor: React.FC<ToniesCustomJsonEditorProps> = ({
     const { t } = useTranslation();
     const { addNotification } = useTeddyCloud();
     const [form] = Form.useForm();
+    // Laeuft der BFF-Sidecar, wird wirklich gespeichert; sonst bleibt es beim
+    // Copy-Paste-Fragment wie bisher (docs/adr/0001-bff-sidecar.md).
+    const { available: bffAvailable } = useBff();
+    const [saving, setSaving] = useState(false);
+    const [uploading, setUploading] = useState(false);
 
     useEffect(() => {
         if (open) {
@@ -55,72 +63,105 @@ export const ToniesCustomJsonEditor: React.FC<ToniesCustomJsonEditorProps> = ({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, tonieCardProps, form]);
 
-    const handleFinish = async (values: any) => {
-        if (values["tracks"]) {
-            values["tracks"] = values["tracks"]
-                .filter((track: { track: string }) => track.track && track.track.trim())
-                .map((track: { track: string }) => track.track);
+    /**
+     * Bringt die Formularwerte in das Format von tonies.custom.json.
+     *
+     * Der C-Parser (src/src/toniesJson.c:317-390) erwartet Strings, wo im
+     * Formular Zahlen stehen koennten, und Arrays fuer audio_id/hash. Leere
+     * Eingaben muessen raus - "" waere kein gueltiger Zahlen-String.
+     */
+    const toCustomTonie = (values: any) => {
+        const paare = (values.audio_id || []).filter(
+            (paar: { audio_id?: string; hash?: string }) =>
+                paar && paar.audio_id && paar.audio_id.trim() && paar.hash && paar.hash.trim()
+        );
+
+        const tracks = (values.tracks || [])
+            .map((eintrag: { track?: string } | string) =>
+                typeof eintrag === "string" ? eintrag : eintrag?.track || ""
+            )
+            .filter((track: string) => track.trim() !== "");
+
+        const eintrag: Record<string, unknown> = {
+            model: (values.model || "").trim(),
+            audio_id: paare.map((paar: { audio_id: string }) => paar.audio_id.trim()),
+            hash: paare.map((paar: { hash: string }) => paar.hash.trim()),
+            tracks,
+        };
+
+        for (const feld of ["no", "title", "series", "episodes", "release", "language", "category", "pic"]) {
+            const wert = values[feld];
+            if (wert !== undefined && wert !== null && String(wert).trim() !== "") {
+                eintrag[feld] = String(wert).trim();
+            }
         }
-        if (values.audio_id) {
-            values.audio_id = values.audio_id.filter(
-                (audio_id: { audio_id: string; hash: string }) =>
-                    audio_id["audio_id"] && audio_id["audio_id"].trim() && audio_id.hash && audio_id.hash.trim()
+        return eintrag as { model: string };
+    };
+
+    const handleFinish = async (values: any) => {
+        const eintrag = toCustomTonie(values);
+
+        if (!bffAvailable) {
+            // Fallback wie bisher: Fragment anzeigen, der Nutzer kopiert es selbst.
+            setJsonData(eintrag as any);
+            setJsonViewerModalOpened(true);
+            return;
+        }
+
+        setSaving(true);
+        try {
+            await bffApi.createCustomTonie(eintrag);
+
+            // Gegenprobe: hat der Core den Eintrag nach dem Reload wirklich?
+            const sicht = await bffApi.customTonieCoreView(eintrag.model);
+
+            addNotification(
+                sicht.visibleInCore ? NotificationTypeEnum.Success : NotificationTypeEnum.Warning,
+                t("bff.customTonies.savedTitle"),
+                sicht.visibleInCore ? t("bff.customTonies.savedText") : t("bff.customTonies.coreNotVisible"),
+                t("tonies.addToniesCustomJsonEntry")
             );
 
-            const audio_id = values.audio_id.map((item: { audio_id: string }) => item.audio_id);
-            const hash = values.audio_id.map((item: { hash: string }) => item.hash);
-
-            values = {
-                no: values.no,
-                model: values.model,
-                audio_id: audio_id,
-                hash: hash,
-                title: values.title,
-                series: values.series,
-                episodes: values.episodes,
-                tracks: values.tracks,
-                release: values.release,
-                language: values.language,
-                category: values.category,
-                pic: values.pic,
-            };
-        }
-
-        // remove that if the API is available
-        setJsonData(values);
-        setJsonViewerModalOpened(true);
-
-        /*
-        try {
-            await api.apiPostTeddyCloudRaw("/api/doSomething", JSON.stringify(values), undefined, undefined, {
-                "Content-Type": "application/json",
-            });
-
-            // if called from article search, we write back the article number
-            if (values.article && setValue) {
-                // todo call tonies api reload
-                // then set article value
-                setValue(values.article);
-                props.onChange(values.article);
+            // Wird der Editor aus der Artikelsuche heraus benutzt, den Modellschluessel zurueckgeben.
+            if (setValue && props?.onChange) {
+                setValue(eintrag.model);
+                props.onChange(eintrag.model);
             }
 
             resetForm();
-            addNotification(
-                NotificationTypeEnum.Success,
-                t("tonies.addNewCustomTonieModal.successfullyCreated"),
-                t("tonies.addNewCustomTonieModal.successfullyCreatedDetails", { series: values.series, model: values.model }),
-                t("tonies.addToniesCustomJsonEntry")
-            );
             onClose();
         } catch (error) {
+            const nachricht = error instanceof BffRequestError ? error.message : String(error);
             addNotification(
                 NotificationTypeEnum.Error,
-                t("tonies.addNewCustomTonieModal.failedToCreate"),
-                t("tonies.addNewCustomTonieModal.failedToCreateDetails", { series: values.series, model: values.model }) + error,
+                t("bff.customTonies.errorTitle"),
+                nachricht,
                 t("tonies.addToniesCustomJsonEntry")
             );
+        } finally {
+            setSaving(false);
         }
-        */
+    };
+
+    /** Laedt ein Bild in data/www/custom_img/ und traegt den Pfad als `pic` ein. */
+    const handlePicUpload = async (file: File): Promise<boolean> => {
+        setUploading(true);
+        try {
+            const bild = await bffApi.uploadImage(file);
+            form.setFieldsValue({ pic: bild.url });
+        } catch (error) {
+            const nachricht = error instanceof BffRequestError ? error.message : String(error);
+            addNotification(
+                NotificationTypeEnum.Error,
+                t("bff.customTonies.errorTitle"),
+                nachricht,
+                t("tonies.addToniesCustomJsonEntry")
+            );
+        } finally {
+            setUploading(false);
+        }
+        // false: antd soll den Upload nicht selbst ausfuehren.
+        return false;
     };
 
     const handleOk = () => {
@@ -188,15 +229,18 @@ export const ToniesCustomJsonEditor: React.FC<ToniesCustomJsonEditorProps> = ({
                 onCancel={handleCancel}
                 onOk={handleOk}
                 okText={t("tonies.addNewCustomTonieModal.save")}
+                confirmLoading={saving}
                 width={Math.max(Math.min(window.innerWidth * 0.75, 800), 500)}
             >
-                <Alert
-                    type="info"
-                    showIcon={true}
-                    title="Work in progress - be aware!"
-                    description="Currently, only the generated json fragment is displayed when saving the new model. This is not automatically inserted into the tonies.custom.json. You have to copy this into the file yourself."
-                    style={{ marginBottom: 8 }}
-                />
+                {!bffAvailable ? (
+                    <Alert
+                        type="info"
+                        showIcon={true}
+                        title="Work in progress - be aware!"
+                        description="Currently, only the generated json fragment is displayed when saving the new model. This is not automatically inserted into the tonies.custom.json. You have to copy this into the file yourself."
+                        style={{ marginBottom: 8 }}
+                    />
+                ) : null}
                 <Form form={form} layout="vertical" onFinish={handleFinish}>
                     <Row gutter={[16, 0]}>
                         <Col span={24}>
@@ -278,8 +322,35 @@ export const ToniesCustomJsonEditor: React.FC<ToniesCustomJsonEditorProps> = ({
                                     </Form.Item>
                                 </Col>
                                 <Col span={16}>
-                                    <Form.Item key="pic" label={t("tonies.addNewCustomTonieModal.pic")} name="pic">
-                                        <Input style={{ width: "100%" }} />
+                                    <Form.Item
+                                        key="pic"
+                                        label={[
+                                            t("tonies.addNewCustomTonieModal.pic"),
+                                            bffAvailable ? (
+                                                <Tooltip key="pic-tooltip" title={t("bff.customTonies.picHint")}>
+                                                    <InfoCircleOutlined style={{ marginLeft: 2 }} />
+                                                </Tooltip>
+                                            ) : null,
+                                        ]}
+                                    >
+                                        {/* Reason: Form.Item reicht value/onChange nur an sein direktes
+                                            Kind weiter - deshalb das innere noStyle-Item um den Input. */}
+                                        <Space.Compact style={{ width: "100%" }}>
+                                            <Form.Item name="pic" noStyle>
+                                                <Input style={{ width: "100%" }} />
+                                            </Form.Item>
+                                            {bffAvailable ? (
+                                                <Upload
+                                                    accept="image/png,image/jpeg,image/gif,image/webp"
+                                                    showUploadList={false}
+                                                    beforeUpload={handlePicUpload}
+                                                >
+                                                    <Button loading={uploading} icon={<UploadOutlined />}>
+                                                        {t("bff.customTonies.picUpload")}
+                                                    </Button>
+                                                </Upload>
+                                            ) : null}
+                                        </Space.Compact>
                                     </Form.Item>
                                 </Col>
                             </Row>

@@ -10,6 +10,72 @@
         "errorNoOggOpusSupportByApple": "Dein Browser unterstützt im Moment keine OGG/Opus (taf) Dateien. Nutzt du ein Apple Gerät, dann hilf uns, indem Sie ein Ticket bei Apple zur Behebung des Problems einreichen!",
         "unknownSource": "Unbekannt"
     },
+    "bff": {
+        "common": {
+            "save": "Speichern",
+            "cancel": "Abbrechen",
+            "close": "Schließen",
+            "yes": "Ja",
+            "no": "Nein",
+            "delete": "Löschen"
+        },
+        "errors": {
+            "unknown": "Unbekannter Fehler beim Zugriff auf den BFF-Sidecar.",
+            "unreachable": "Der BFF-Sidecar ist nicht erreichbar."
+        },
+        "notes": {
+            "title": "Notizen",
+            "empty": "Noch keine Notiz zu dieser Figur.",
+            "add": "Hinzufügen",
+            "placeholder": "Notiz zu dieser Figur …",
+            "confirmDelete": "Diese Notiz wirklich löschen?",
+            "errorTitle": "Notiz konnte nicht gespeichert werden"
+        },
+        "categories": {
+            "assignedCount": "{{count}} Figuren",
+            "assignedCount_one": "1 Figur",
+            "assignedCount_other": "{{count}} Figuren",
+            "confirmDelete": "Kategorie löschen? Die Zuordnung zu {{count}} Figuren geht mit verloren.",
+            "confirmDelete_one": "Kategorie löschen? Die Zuordnung zu einer Figur geht mit verloren.",
+            "confirmDelete_other": "Kategorie löschen? Die Zuordnung zu {{count}} Figuren geht mit verloren.",
+            "create": "Anlegen",
+            "empty": "Keine Kategorie zugeordnet.",
+            "errorTitle": "Kategorie konnte nicht gespeichert werden",
+            "filterPlaceholder": "Nach Kategorie filtern",
+            "manageTitle": "Kategorien verwalten",
+            "newPlaceholder": "Name der neuen Kategorie",
+            "noneYet": "Noch keine Kategorien angelegt.",
+            "placeholder": "Kategorien wählen oder neue eingeben",
+            "title": "Kategorien"
+        },
+        "customTonies": {
+            "title": "Eigene Tonies",
+            "manageTitle": "Eigene Tonie-Modelle",
+            "create": "Modell anlegen",
+            "edit": "Bearbeiten",
+            "empty": "Noch keine eigenen Modelle angelegt.",
+            "model": "Modellschlüssel",
+            "modelHint": "Eindeutig, nur Buchstaben, Ziffern, Punkt, Bindestrich, Unterstrich.",
+            "titleField": "Titel",
+            "series": "Serie",
+            "episodes": "Episode",
+            "language": "Sprache",
+            "category": "Kategorie",
+            "tracks": "Tracks (eine Zeile je Track)",
+            "hash": "SHA1-Hashes (40 Hex-Zeichen, eine Zeile je Hash)",
+            "audioId": "Audio-IDs (eine Zeile je ID)",
+            "pic": "Bild",
+            "picUpload": "Bild hochladen",
+            "picHint": "Wird nach data/www/custom_img/ gelegt und als /custom_img/… eingetragen.",
+            "confirmDelete": "Dieses Modell wirklich löschen?",
+            "savedTitle": "Gespeichert",
+            "savedText": "Der Core hat die Änderung übernommen.",
+            "errorTitle": "Modell konnte nicht gespeichert werden",
+            "coreVisible": "Im Core sichtbar",
+            "coreNotVisible": "Im Core noch nicht sichtbar"
+        },
+        "unavailable": "Der BFF-Sidecar läuft nicht - dieser Bereich ist deshalb ausgeblendet."
+    },
     "community": {
         "attribution": {
             "navigationTitle": "Lizenzhinweise",
