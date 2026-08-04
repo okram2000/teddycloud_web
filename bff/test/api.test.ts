@@ -1,0 +1,350 @@
+/**
+ * API-Tests gegen die Hono-App (ohne echten Listener, mit Ersatz-Core).
+ * Deckt Statuscodes, Validierung und die Kopplung an den Core ab.
+ */
+
+import { describe, expect, test, beforeEach, afterEach } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Hono } from "hono";
+import { createApp } from "../src/app.ts";
+import { freshDb } from "./helpers/db.ts";
+import { startFakeCore, type FakeCore } from "./helpers/fake-core.ts";
+
+const RUID = "e0040350c0ffee01";
+const UNBEKANNT = "e0040350deadbeef";
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
+
+let app: Hono;
+let core: FakeCore;
+let dir: string;
+
+const json = async (response: Response): Promise<any> => response.json();
+
+const post = (path: string, body: unknown): Request =>
+    new Request(`http://bff${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+    });
+
+const patch = (path: string, body: unknown): Request =>
+    new Request(`http://bff${path}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+    });
+
+const put = (path: string, body: unknown): Request =>
+    new Request(`http://bff${path}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+    });
+
+const del = (path: string): Request => new Request(`http://bff${path}`, { method: "DELETE" });
+
+beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), "bff-api-"));
+    core = startFakeCore();
+    core.tags = [{ ruid: RUID, uid: "01:EE:FF:C0:50:03:04:E0" }];
+
+    Bun.env.BFF_CONFIG_DIR = dir;
+    Bun.env.BFF_DATA_DIR = join(dir, "bffdata");
+    Bun.env.BFF_CUSTOM_IMG_DIR = join(dir, "custom_img");
+    Bun.env.BFF_CORE_URL = core.url;
+
+    freshDb();
+    app = createApp();
+});
+
+afterEach(async () => {
+    core.stop();
+    await rm(dir, { recursive: true, force: true });
+});
+
+describe("Meta", () => {
+    test("/health meldet ok mit Schemaversion und Core-Status", async () => {
+        const response = await app.request("/health");
+        expect(response.status).toBe(200);
+
+        const body = await json(response);
+        expect(body.status).toBe("ok");
+        expect(body.schemaVersion).toBe(1);
+        expect(body.core.reachable).toBe(true);
+        expect(body.db.ok).toBe(true);
+    });
+
+    test("/health bleibt ok, wenn der Core weg ist", async () => {
+        core.stop();
+        const body = await json(await app.request("/health"));
+
+        // Reason: Notizen und Kategorien funktionieren ohne Core weiter -
+        // nur Writes an tonies.custom.json scheitern dann bewusst.
+        expect(body.status).toBe("ok");
+        expect(body.core.reachable).toBe(false);
+    });
+
+    test("/api/info nennt die Faehigkeiten fuer die Feature-Discovery", async () => {
+        const body = await json(await app.request("/api/info"));
+        expect(body.basePath).toBe("/api/v2");
+        expect(body.features).toEqual({ notes: true, categories: true, customTonies: true, customImages: true });
+    });
+
+    test("unbekannte Pfade liefern 404 im BFF-Fehlerformat", async () => {
+        const response = await app.request("/gibtsnicht");
+        expect(response.status).toBe(404);
+        expect((await json(response)).error).toBe("not_found");
+    });
+});
+
+describe("Notizen", () => {
+    test("Vollzyklus anlegen, lesen, aendern, loeschen", async () => {
+        const created = await json(await app.request(post(`/api/v2/tonies/${RUID}/notes`, { body: "Erste Notiz" })));
+        expect(created.id).toBeGreaterThan(0);
+
+        const list = await json(await app.request(`/api/v2/tonies/${RUID}/notes`));
+        expect(list.notes).toHaveLength(1);
+
+        const updated = await json(
+            await app.request(patch(`/api/v2/tonies/${RUID}/notes/${created.id}`, { body: "Korrigiert" }))
+        );
+        expect(updated.body).toBe("Korrigiert");
+
+        expect((await app.request(del(`/api/v2/tonies/${RUID}/notes/${created.id}`))).status).toBe(204);
+        expect((await json(await app.request(`/api/v2/tonies/${RUID}/notes`))).notes).toEqual([]);
+    });
+
+    test("weist eine Figur ab, die der Core nicht kennt", async () => {
+        const response = await app.request(post(`/api/v2/tonies/${UNBEKANNT}/notes`, { body: "x" }));
+        expect(response.status).toBe(404);
+    });
+
+    test("weist eine ungueltige RUID mit 400 ab", async () => {
+        const response = await app.request(post("/api/v2/tonies/keine-ruid/notes", { body: "x" }));
+        expect(response.status).toBe(400);
+    });
+
+    test("weist eine leere Notiz mit 422 ab", async () => {
+        const response = await app.request(post(`/api/v2/tonies/${RUID}/notes`, { body: "   " }));
+        expect(response.status).toBe(422);
+
+        const body = await json(response);
+        expect(body.error).toBe("validation_failed");
+        expect(body.details[0].path).toBe("body");
+    });
+
+    test("weist kaputtes JSON mit 400 ab", async () => {
+        const response = await app.request(
+            new Request(`http://bff/api/v2/tonies/${RUID}/notes`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: "{kaputt",
+            })
+        );
+        expect(response.status).toBe(400);
+    });
+
+    test("aendert keine Notiz einer anderen Figur", async () => {
+        const created = await json(await app.request(post(`/api/v2/tonies/${RUID}/notes`, { body: "meins" })));
+        const response = await app.request(patch(`/api/v2/tonies/${UNBEKANNT}/notes/${created.id}`, { body: "fremd" }));
+        expect(response.status).toBe(404);
+    });
+
+    test("meldet 502, wenn der Core beim Anlegen nicht erreichbar ist", async () => {
+        core.stop();
+        const response = await app.request(post(`/api/v2/tonies/${RUID}/notes`, { body: "x" }));
+        expect(response.status).toBe(502);
+    });
+});
+
+describe("Kategorien", () => {
+    test("Vollzyklus anlegen, umbenennen, loeschen", async () => {
+        const created = await json(await app.request(post("/api/v2/categories", { name: "Einschlafen", color: "#3366ff" })));
+        expect(created.name).toBe("Einschlafen");
+
+        const renamed = await json(await app.request(patch(`/api/v2/categories/${created.id}`, { name: "Gute Nacht" })));
+        expect(renamed.name).toBe("Gute Nacht");
+        expect(renamed.color).toBe("#3366ff");
+
+        expect((await app.request(del(`/api/v2/categories/${created.id}`))).status).toBe(204);
+        expect((await json(await app.request("/api/v2/categories"))).categories).toEqual([]);
+    });
+
+    test("weist einen doppelten Namen mit 409 ab", async () => {
+        await app.request(post("/api/v2/categories", { name: "Musik" }));
+        const response = await app.request(post("/api/v2/categories", { name: "musik" }));
+
+        expect(response.status).toBe(409);
+        expect((await json(response)).error).toBe("conflict");
+    });
+
+    test("weist eine ungueltige Farbe mit 422 ab", async () => {
+        const response = await app.request(post("/api/v2/categories", { name: "Bunt", color: "rot" }));
+        expect(response.status).toBe(422);
+    });
+
+    test("weist ein leeres PATCH mit 422 ab", async () => {
+        const created = await json(await app.request(post("/api/v2/categories", { name: "Da" })));
+        expect((await app.request(patch(`/api/v2/categories/${created.id}`, {}))).status).toBe(422);
+    });
+
+    test("liefert 404 fuer eine unbekannte Kategorie", async () => {
+        expect((await app.request(del("/api/v2/categories/999"))).status).toBe(404);
+        expect((await app.request("/api/v2/categories/999/tonies")).status).toBe(404);
+    });
+
+    test("weist eine unsinnige Kategorie-ID mit 400 ab", async () => {
+        expect((await app.request(del("/api/v2/categories/abc"))).status).toBe(400);
+    });
+});
+
+describe("Zuordnung Figur zu Kategorie", () => {
+    const anlegen = async (name: string): Promise<number> =>
+        (await json(await app.request(post("/api/v2/categories", { name })))).id;
+
+    test("ordnet zu, listet und loest wieder", async () => {
+        const id = await anlegen("Musik");
+
+        const assigned = await json(await app.request(post(`/api/v2/tonies/${RUID}/categories/${id}`, {})));
+        expect(assigned.categories).toHaveLength(1);
+
+        const list = await json(await app.request(`/api/v2/tonies/${RUID}/categories`));
+        expect(list.categories[0].name).toBe("Musik");
+
+        expect((await app.request(del(`/api/v2/tonies/${RUID}/categories/${id}`))).status).toBe(204);
+        expect((await json(await app.request(`/api/v2/tonies/${RUID}/categories`))).categories).toEqual([]);
+    });
+
+    test("PUT setzt den kompletten Zustand", async () => {
+        const a = await anlegen("A");
+        const b = await anlegen("B");
+
+        const gesetzt = await json(await app.request(put(`/api/v2/tonies/${RUID}/categories`, { categoryIds: [a, b] })));
+        expect(gesetzt.categories.map((k: { name: string }) => k.name)).toEqual(["A", "B"]);
+
+        const reduziert = await json(await app.request(put(`/api/v2/tonies/${RUID}/categories`, { categoryIds: [b] })));
+        expect(reduziert.categories.map((k: { name: string }) => k.name)).toEqual(["B"]);
+    });
+
+    test("PUT meldet unbekannte Kategorie-IDs als 400", async () => {
+        const response = await app.request(put(`/api/v2/tonies/${RUID}/categories`, { categoryIds: [4711] }));
+        expect(response.status).toBe(400);
+        expect((await json(response)).message).toContain("4711");
+    });
+
+    test("Filter liefert die Figuren einer Kategorie", async () => {
+        const id = await anlegen("Filter");
+        await app.request(post(`/api/v2/tonies/${RUID}/categories/${id}`, {}));
+
+        const body = await json(await app.request(`/api/v2/categories/${id}/tonies`));
+        expect(body.tonieUids).toEqual([RUID]);
+    });
+
+    test("Zuordnung an eine unbekannte Figur wird abgewiesen", async () => {
+        const id = await anlegen("Musik");
+        expect((await app.request(post(`/api/v2/tonies/${UNBEKANNT}/categories/${id}`, {}))).status).toBe(404);
+    });
+});
+
+describe("Eigene Tonies", () => {
+    const beispiel = { model: "EIGEN-1", title: "Selbst gemacht", series: "Haus", language: "de-de" };
+
+    test("Vollzyklus anlegen, lesen, aendern, loeschen", async () => {
+        const created = await json(await app.request(post("/api/v2/custom-tonies", beispiel)));
+        expect(created.model).toBe("EIGEN-1");
+        expect(created.pic).toBe("");
+
+        const list = await json(await app.request("/api/v2/custom-tonies"));
+        expect(list.entries).toHaveLength(1);
+
+        const updated = await json(await app.request(patch("/api/v2/custom-tonies/EIGEN-1", { title: "Neuer Titel" })));
+        expect(updated.title).toBe("Neuer Titel");
+        expect(updated.series).toBe("Haus");
+
+        expect((await app.request(del("/api/v2/custom-tonies/EIGEN-1"))).status).toBe(204);
+        expect((await json(await app.request("/api/v2/custom-tonies"))).entries).toEqual([]);
+    });
+
+    test("weist ein doppeltes Modell mit 409 ab", async () => {
+        await app.request(post("/api/v2/custom-tonies", beispiel));
+        expect((await app.request(post("/api/v2/custom-tonies", beispiel))).status).toBe(409);
+    });
+
+    test("weist einen ungueltigen Hash mit 422 ab", async () => {
+        const response = await app.request(post("/api/v2/custom-tonies", { model: "X", hash: ["zu-kurz"] }));
+        expect(response.status).toBe(422);
+        expect((await json(response)).details[0].path).toBe("hash.0");
+    });
+
+    test("weist einen Modellschluessel mit Pfadanteil ab", async () => {
+        expect((await app.request(post("/api/v2/custom-tonies", { model: "../../boese" }))).status).toBe(422);
+        expect((await app.request("/api/v2/custom-tonies/..%2F..%2Fboese")).status).toBe(400);
+    });
+
+    test("liefert 404 fuer ein unbekanntes Modell", async () => {
+        expect((await app.request("/api/v2/custom-tonies/GIBTSNICHT")).status).toBe(404);
+        expect((await app.request(del("/api/v2/custom-tonies/GIBTSNICHT"))).status).toBe(404);
+    });
+
+    test("meldet 502 und rollt zurueck, wenn der Reload scheitert", async () => {
+        core.failReload = true;
+
+        const response = await app.request(post("/api/v2/custom-tonies", beispiel));
+        expect(response.status).toBe(502);
+        expect((await json(response)).error).toBe("core_unavailable");
+
+        // Nichts darf uebrig geblieben sein.
+        expect((await json(await app.request("/api/v2/custom-tonies"))).entries).toEqual([]);
+    });
+
+    test("core-view belegt die Sichtbarkeit im Core", async () => {
+        await app.request(post("/api/v2/custom-tonies", beispiel));
+        const body = await json(await app.request("/api/v2/custom-tonies/EIGEN-1/core-view"));
+        expect(body.visibleInCore).toBe(true);
+    });
+});
+
+describe("Bilder", () => {
+    const upload = (name: string, bytes: Uint8Array): Request => {
+        const form = new FormData();
+        form.append("file", new File([bytes.slice().buffer as ArrayBuffer], name));
+        return new Request("http://bff/api/v2/custom-images", { method: "POST", body: form });
+    };
+
+    test("laedt ein PNG hoch und liefert den Core-Pfad", async () => {
+        const response = await app.request(upload("example.png", PNG));
+        expect(response.status).toBe(201);
+
+        const body = await json(response);
+        expect(body.url).toBe("/custom_img/example.png");
+
+        const list = await json(await app.request("/api/v2/custom-images"));
+        expect(list.images).toHaveLength(1);
+    });
+
+    test("weist eine getarnte Datei mit 400 ab", async () => {
+        const html = new TextEncoder().encode("<html>");
+        expect((await app.request(upload("boese.png", html))).status).toBe(400);
+    });
+
+    test("weist eine unerlaubte Endung mit 400 ab", async () => {
+        expect((await app.request(upload("skript.sh", PNG))).status).toBe(400);
+    });
+
+    test("weist einen Request ohne Datei mit 400 ab", async () => {
+        const form = new FormData();
+        form.append("name", "ohne datei");
+        const response = await app.request(
+            new Request("http://bff/api/v2/custom-images", { method: "POST", body: form })
+        );
+        expect(response.status).toBe(400);
+    });
+
+    test("loescht ein Bild und meldet danach 404", async () => {
+        await app.request(upload("weg.png", PNG));
+        expect((await app.request(del("/api/v2/custom-images/weg.png"))).status).toBe(204);
+        expect((await app.request(del("/api/v2/custom-images/weg.png"))).status).toBe(404);
+    });
+});
