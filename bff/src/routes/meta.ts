@@ -48,6 +48,7 @@ metaRoutes.get("/api/info", (c) =>
         features: {
             notes: true,
             categories: true,
+            owners: true,
             customTonies: true,
             customImages: true,
         },

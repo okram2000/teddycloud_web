@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { createApp } from "../src/app.ts";
+import { expectedSchemaVersion } from "../src/db/database.ts";
 import { freshDb } from "./helpers/db.ts";
 import { startFakeCore, type FakeCore } from "./helpers/fake-core.ts";
 
@@ -71,7 +72,7 @@ describe("Meta", () => {
 
         const body = await json(response);
         expect(body.status).toBe("ok");
-        expect(body.schemaVersion).toBe(1);
+        expect(body.schemaVersion).toBe(expectedSchemaVersion());
         expect(body.core.reachable).toBe(true);
         expect(body.db.ok).toBe(true);
     });
@@ -89,7 +90,13 @@ describe("Meta", () => {
     test("/api/info nennt die Faehigkeiten fuer die Feature-Discovery", async () => {
         const body = await json(await app.request("/api/info"));
         expect(body.basePath).toBe("/api/v2");
-        expect(body.features).toEqual({ notes: true, categories: true, customTonies: true, customImages: true });
+        expect(body.features).toEqual({
+            notes: true,
+            categories: true,
+            owners: true,
+            customTonies: true,
+            customImages: true,
+        });
     });
 
     test("unbekannte Pfade liefern 404 im BFF-Fehlerformat", async () => {
@@ -346,5 +353,114 @@ describe("Bilder", () => {
         await app.request(upload("weg.png", PNG));
         expect((await app.request(del("/api/v2/custom-images/weg.png"))).status).toBe(204);
         expect((await app.request(del("/api/v2/custom-images/weg.png"))).status).toBe(404);
+    });
+});
+
+describe("Besitzer", () => {
+    test("Vollzyklus anlegen, umbenennen, loeschen", async () => {
+        const created = await json(await app.request(post("/api/v2/owners", { name: "Alicia", color: "#f5222d" })));
+        expect(created.name).toBe("Alicia");
+
+        const renamed = await json(await app.request(patch(`/api/v2/owners/${created.id}`, { name: "Alice" })));
+        expect(renamed.name).toBe("Alice");
+        expect(renamed.color).toBe("#f5222d");
+
+        expect((await app.request(del(`/api/v2/owners/${created.id}`))).status).toBe(204);
+        expect((await json(await app.request("/api/v2/owners"))).owners).toEqual([]);
+    });
+
+    test("weist einen doppelten Namen mit 409 ab", async () => {
+        await app.request(post("/api/v2/owners", { name: "Papa" }));
+        const response = await app.request(post("/api/v2/owners", { name: "papa" }));
+
+        expect(response.status).toBe(409);
+        expect((await json(response)).error).toBe("conflict");
+    });
+
+    test("weist eine ungueltige Farbe mit 422 ab", async () => {
+        expect((await app.request(post("/api/v2/owners", { name: "Bunt", color: "rot" }))).status).toBe(422);
+    });
+
+    test("weist ein leeres PATCH mit 422 ab", async () => {
+        const created = await json(await app.request(post("/api/v2/owners", { name: "Da" })));
+        expect((await app.request(patch(`/api/v2/owners/${created.id}`, {}))).status).toBe(422);
+    });
+
+    test("liefert 404 fuer einen unbekannten Besitzer", async () => {
+        expect((await app.request(del("/api/v2/owners/999"))).status).toBe(404);
+        expect((await app.request("/api/v2/owners/999/tonies")).status).toBe(404);
+    });
+
+    test("weist eine unsinnige Besitzer-ID mit 400 ab", async () => {
+        expect((await app.request(del("/api/v2/owners/abc"))).status).toBe(400);
+    });
+
+    test("/api/info meldet das Feature", async () => {
+        expect((await json(await app.request("/api/info"))).features.owners).toBe(true);
+    });
+});
+
+describe("Zuordnung Figur zu Besitzer", () => {
+    const anlegen = async (name: string): Promise<number> =>
+        (await json(await app.request(post("/api/v2/owners", { name })))).id;
+
+    test("weist zu, liest und loest wieder", async () => {
+        const id = await anlegen("Alice");
+
+        const zugewiesen = await json(await app.request(put(`/api/v2/tonies/${RUID}/owner`, { ownerId: id })));
+        expect(zugewiesen.owner.name).toBe("Alice");
+
+        expect((await json(await app.request(`/api/v2/tonies/${RUID}/owner`))).owner.id).toBe(id);
+
+        expect((await app.request(del(`/api/v2/tonies/${RUID}/owner`))).status).toBe(204);
+        expect((await json(await app.request(`/api/v2/tonies/${RUID}/owner`))).owner).toBeNull();
+        expect((await app.request(del(`/api/v2/tonies/${RUID}/owner`))).status).toBe(404);
+    });
+
+    test("ein zweiter Besitzer ersetzt den ersten", async () => {
+        const alice = await anlegen("Alice");
+        const papa = await anlegen("Papa");
+
+        await app.request(put(`/api/v2/tonies/${RUID}/owner`, { ownerId: alice }));
+        await app.request(put(`/api/v2/tonies/${RUID}/owner`, { ownerId: papa }));
+
+        expect((await json(await app.request(`/api/v2/tonies/${RUID}/owner`))).owner.name).toBe("Papa");
+        expect((await json(await app.request(`/api/v2/owners/${alice}/tonies`))).tonieUids).toEqual([]);
+    });
+
+    test("ownerId null loest die Zuordnung", async () => {
+        const id = await anlegen("Oma");
+        await app.request(put(`/api/v2/tonies/${RUID}/owner`, { ownerId: id }));
+
+        const geloest = await json(await app.request(put(`/api/v2/tonies/${RUID}/owner`, { ownerId: null })));
+        expect(geloest.owner).toBeNull();
+    });
+
+    test("meldet einen unbekannten Besitzer als 404", async () => {
+        expect((await app.request(put(`/api/v2/tonies/${RUID}/owner`, { ownerId: 4711 }))).status).toBe(404);
+    });
+
+    test("weist ein fehlendes ownerId-Feld mit 422 ab", async () => {
+        expect((await app.request(put(`/api/v2/tonies/${RUID}/owner`, {}))).status).toBe(422);
+    });
+
+    test("Zuordnung an eine unbekannte Figur wird abgewiesen", async () => {
+        const id = await anlegen("Alice");
+        expect((await app.request(put(`/api/v2/tonies/${UNBEKANNT}/owner`, { ownerId: id }))).status).toBe(404);
+    });
+
+    test("Filter liefert die Figuren eines Besitzers", async () => {
+        const id = await anlegen("Alice");
+        await app.request(put(`/api/v2/tonies/${RUID}/owner`, { ownerId: id }));
+
+        expect((await json(await app.request(`/api/v2/owners/${id}/tonies`))).tonieUids).toEqual([RUID]);
+    });
+
+    test("assignments liefert alle Zuordnungen auf einmal", async () => {
+        const id = await anlegen("Alice");
+        await app.request(put(`/api/v2/tonies/${RUID}/owner`, { ownerId: id }));
+
+        const body = await json(await app.request("/api/v2/owners/assignments"));
+        expect(body.assignments).toEqual([{ tonieUid: RUID, ownerId: id, ownerName: "Alice", color: null }]);
     });
 });
