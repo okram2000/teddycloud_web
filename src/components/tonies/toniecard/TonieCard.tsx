@@ -24,6 +24,7 @@ import { EditTonieModal } from "./modals/EditTonieModal";
 import { SelectFileModal } from "./modals/SelectFileModal";
 import { useAudioContext } from "../../../contexts/AudioContext";
 import { TonieBffEditSection } from "../../bff/TonieBffEditSection";
+import { TonieOwnerTag } from "../../bff/TonieOwnerTag";
 import type { BffEditorHandle } from "../../bff/bffEditorTypes";
 
 const api = new TeddyCloudApi(defaultAPIConfig());
@@ -676,7 +677,17 @@ export const TonieCard: React.FC<{
                 }
                 actions={actions}
             >
-                <Meta title={`${tonieCard.tonieInfo.episode}`} description={tonieCard.uid} />
+                <Meta
+                    title={`${tonieCard.tonieInfo.episode}`}
+                    description={
+                        <>
+                            <div>{tonieCard.uid}</div>
+                            {/* BFF-Sidecar: wem gehoert die Figur? Blendet sich
+                                weg, wenn niemand zugeordnet ist. */}
+                            <TonieOwnerTag tonieUid={tonieCard.ruid} variant="compact" />
+                        </>
+                    }
+                />
             </Card>
 
             <TonieInformationModal

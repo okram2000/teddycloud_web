@@ -16,6 +16,7 @@ import { NotificationTypeEnum } from "../../../../types/teddyCloudNotificationTy
 import { useAudioContext } from "../../../../contexts/AudioContext";
 import { TonieNotes } from "../../../bff/TonieNotes";
 import { TonieCategoryChips } from "../../../bff/TonieCategoryChips";
+import { TonieOwnerTag } from "../../../bff/TonieOwnerTag";
 
 const api = new TeddyCloudApi(defaultAPIConfig());
 
@@ -422,12 +423,13 @@ const TonieInformationModal: React.FC<InformationModalProps> = ({
                     ) : (
                         ""
                     )}
-                    {/* BFF-Sidecar: Kategorien und Notizen - hier bewusst nur
+                    {/* BFF-Sidecar: Besitzer, Kategorien und Notizen - hier bewusst nur
                         lesend. Bearbeitet wird im Edit-Dialog der Figur
                         (TonieCard -> EditTonieModal). Rendern sich selbst weg,
                         wenn der Sidecar nicht laeuft. */}
                     {"ruid" in tonieCardOrTAFRecord && tonieCardOrTAFRecord.ruid ? (
                         <>
+                            <TonieOwnerTag tonieUid={tonieCardOrTAFRecord.ruid} />
                             <TonieCategoryChips tonieUid={tonieCardOrTAFRecord.ruid} />
                             <TonieNotes tonieUid={tonieCardOrTAFRecord.ruid} />
                         </>

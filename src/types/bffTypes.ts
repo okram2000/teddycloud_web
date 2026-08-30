@@ -16,6 +16,7 @@ export interface BffInfo {
     features: {
         notes: boolean;
         categories: boolean;
+        owners: boolean;
         customTonies: boolean;
         customImages: boolean;
     };
@@ -37,6 +38,27 @@ export interface BffCategory {
     createdAt: string;
     /** Nur bei der Liste gefuellt. */
     tonieCount?: number;
+}
+
+/**
+ * Besitzer einer Figur - "Multi-User light": mehrere Leute teilen dieselbe
+ * Cloud und wollen sehen, wem welche Figur gehoert. Kein Login, kein Konto.
+ */
+export interface BffOwner {
+    id: number;
+    name: string;
+    color: string | null;
+    createdAt: string;
+    /** Nur bei der Liste gefuellt. */
+    tonieCount?: number;
+}
+
+/** Zuordnung Figur -> Besitzer, wie sie die Uebersicht am Stueck holt. */
+export interface BffOwnerAssignment {
+    tonieUid: string;
+    ownerId: number;
+    ownerName: string;
+    color: string | null;
 }
 
 /** Ein Eintrag aus tonies.custom.json im Format des offiziellen Katalogs. */

@@ -14,6 +14,7 @@ import { useBff } from "../../bff/BffContext";
 import type { BffEditorHandle } from "./bffEditorTypes";
 import { TonieCategoryEditor } from "./TonieCategoryEditor";
 import { TonieNotesEditor } from "./TonieNotesEditor";
+import { TonieOwnerEditor } from "./TonieOwnerEditor";
 
 interface TonieBffEditSectionProps {
     /** RUID der Figur (16 Hex-Zeichen). */
@@ -29,20 +30,23 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
         const { t } = useTranslation();
         const { available } = useBff();
 
+        const ownerRef = useRef<BffEditorHandle>(null);
         const categoryRef = useRef<BffEditorHandle>(null);
         const notesRef = useRef<BffEditorHandle>(null);
 
+        const [ownerDirty, setOwnerDirty] = useState(false);
         const [categoriesDirty, setCategoriesDirty] = useState(false);
         const [notesDirty, setNotesDirty] = useState(false);
 
         useEffect(() => {
-            onDirtyChange?.(categoriesDirty || notesDirty);
-        }, [categoriesDirty, notesDirty, onDirtyChange]);
+            onDirtyChange?.(ownerDirty || categoriesDirty || notesDirty);
+        }, [ownerDirty, categoriesDirty, notesDirty, onDirtyChange]);
 
         // Reason: der Dialog haelt seinen Entwurf beim Schliessen nicht -
         // sonst haengt "ungespeichert" nach dem Abbrechen weiter am Knopf.
         useEffect(() => {
             if (open) return;
+            setOwnerDirty(false);
             setCategoriesDirty(false);
             setNotesDirty(false);
         }, [open]);
@@ -51,6 +55,7 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
             ref,
             () => ({
                 save: async () => {
+                    await ownerRef.current?.save();
                     await categoryRef.current?.save();
                     await notesRef.current?.save();
                 },
@@ -58,6 +63,7 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
             []
         );
 
+        const handleOwnerDirty = useCallback((dirty: boolean) => setOwnerDirty(dirty), []);
         const handleCategoriesDirty = useCallback((dirty: boolean) => setCategoriesDirty(dirty), []);
         const handleNotesDirty = useCallback((dirty: boolean) => setNotesDirty(dirty), []);
 
@@ -65,6 +71,11 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
 
         return (
             <>
+                <Divider orientation="horizontal" titlePlacement="left">
+                    {t("bff.owners.title")}
+                </Divider>
+                <TonieOwnerEditor ref={ownerRef} tonieUid={tonieUid} open={open} onDirtyChange={handleOwnerDirty} />
+
                 <Divider orientation="horizontal" titlePlacement="left">
                     {t("bff.categories.title")}
                 </Divider>

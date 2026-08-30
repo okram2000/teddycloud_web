@@ -51,6 +51,23 @@
             "placeholder": "Pick categories or type a new one",
             "title": "Categories"
         },
+        "owners": {
+            "title": "Owner",
+            "none": "Not assigned to anyone.",
+            "placeholder": "Pick an owner or type a new one",
+            "filterPlaceholder": "Filter by owner",
+            "manageTitle": "Manage owners",
+            "newPlaceholder": "Name of the new owner",
+            "create": "Create",
+            "noneYet": "No owners yet.",
+            "assignedCount": "{{count}} tonies",
+            "assignedCount_one": "1 tonie",
+            "assignedCount_other": "{{count}} tonies",
+            "confirmDelete": "Delete owner? Its assignment to {{count}} tonies is lost with it; the tonies stay.",
+            "confirmDelete_one": "Delete owner? Its assignment to one tonie is lost with it; the tonie stays.",
+            "confirmDelete_other": "Delete owner? Its assignment to {{count}} tonies is lost with it; the tonies stay.",
+            "errorTitle": "Could not save owner"
+        },
         "customTonies": {
             "title": "Custom tonies",
             "manageTitle": "Custom tonie models",

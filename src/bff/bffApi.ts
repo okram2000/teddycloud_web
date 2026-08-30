@@ -9,7 +9,16 @@
  * Vertrag steht in docs/adr/0001-bff-sidecar.md.
  */
 
-import type { BffCategory, BffCustomTonie, BffError, BffImage, BffInfo, BffNote } from "../types/bffTypes";
+import type {
+    BffCategory,
+    BffCustomTonie,
+    BffError,
+    BffImage,
+    BffInfo,
+    BffNote,
+    BffOwner,
+    BffOwnerAssignment,
+} from "../types/bffTypes";
 
 export const bffBaseUrl = (): string =>
     (import.meta.env.VITE_APP_TEDDYCLOUD_BFF_URL || "").replace(/\/+$/, "");
@@ -106,6 +115,32 @@ export const bffApi = {
         categoryIds: number[]
     ): Promise<{ tonieUid: string; categories: BffCategory[] }> =>
         request(`/api/v2/tonies/${encodeURIComponent(tonieUid)}/categories`, jsonInit("PUT", { categoryIds })),
+
+    /* ---- Besitzer ---- */
+
+    listOwners: (): Promise<{ owners: BffOwner[] }> => request("/api/v2/owners"),
+
+    createOwner: (name: string, color?: string | null): Promise<BffOwner> =>
+        request("/api/v2/owners", jsonInit("POST", { name, color: color ?? null })),
+
+    updateOwner: (id: number, patch: { name?: string; color?: string | null }): Promise<BffOwner> =>
+        request(`/api/v2/owners/${id}`, jsonInit("PATCH", patch)),
+
+    deleteOwner: (id: number): Promise<void> => request(`/api/v2/owners/${id}`, { method: "DELETE" }),
+
+    listToniesOfOwner: (id: number): Promise<{ ownerId: number; tonieUids: string[] }> =>
+        request(`/api/v2/owners/${id}/tonies`),
+
+    /** Alle Zuordnungen am Stueck - die Uebersicht zeigt sie an jeder Karte. */
+    listOwnerAssignments: (): Promise<{ assignments: BffOwnerAssignment[] }> =>
+        request("/api/v2/owners/assignments"),
+
+    getOwnerOfTonie: (tonieUid: string): Promise<{ tonieUid: string; owner: BffOwner | null }> =>
+        request(`/api/v2/tonies/${encodeURIComponent(tonieUid)}/owner`),
+
+    /** `null` loest die Zuordnung - "gehoert niemandem" ist ein gueltiger Zustand. */
+    setOwnerOfTonie: (tonieUid: string, ownerId: number | null): Promise<{ tonieUid: string; owner: BffOwner | null }> =>
+        request(`/api/v2/tonies/${encodeURIComponent(tonieUid)}/owner`, jsonInit("PUT", { ownerId })),
 
     /* ---- Eigene Tonies ---- */
 

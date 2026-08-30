@@ -51,6 +51,23 @@
             "placeholder": "Kategorien wählen oder neue eingeben",
             "title": "Kategorien"
         },
+        "owners": {
+            "title": "Besitzer",
+            "none": "Keinem Besitzer zugeordnet.",
+            "placeholder": "Besitzer wählen oder neuen eingeben",
+            "filterPlaceholder": "Nach Besitzer filtern",
+            "manageTitle": "Besitzer verwalten",
+            "newPlaceholder": "Name des neuen Besitzers",
+            "create": "Anlegen",
+            "noneYet": "Noch keine Besitzer angelegt.",
+            "assignedCount": "{{count}} Figuren",
+            "assignedCount_one": "1 Figur",
+            "assignedCount_other": "{{count}} Figuren",
+            "confirmDelete": "Besitzer löschen? Die Zuordnung zu {{count}} Figuren geht mit verloren, die Figuren bleiben.",
+            "confirmDelete_one": "Besitzer löschen? Die Zuordnung zu einer Figur geht mit verloren, die Figur bleibt.",
+            "confirmDelete_other": "Besitzer löschen? Die Zuordnung zu {{count}} Figuren geht mit verloren, die Figuren bleiben.",
+            "errorTitle": "Besitzer konnte nicht gespeichert werden"
+        },
         "customTonies": {
             "title": "Eigene Tonies",
             "manageTitle": "Eigene Tonie-Modelle",

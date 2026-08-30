@@ -12,6 +12,7 @@ import { TonieboxOverlaySelect } from "../../components/tonies/common/elements/T
 import { useTonieboxContentOverlay } from "../../hooks/useTonieboxContentOverlay";
 import { useTonies } from "../../hooks/useTonies";
 import { TonieCategoryFilter } from "../../components/bff/TonieCategoryFilter";
+import { TonieOwnerFilter } from "../../components/bff/TonieOwnerFilter";
 
 export const ToniesPage = () => {
     const { t } = useTranslation();
@@ -34,14 +35,22 @@ export const ToniesPage = () => {
         filter: "tag",
     });
 
-    // Kategorie-Filter des BFF-Sidecars: null = kein Filter aktiv.
+    // Filter des BFF-Sidecars: null = der jeweilige Filter ist nicht aktiv.
     const [categoryRuids, setCategoryRuids] = useState<string[] | null>(null);
+    const [ownerRuids, setOwnerRuids] = useState<string[] | null>(null);
 
     const visibleTonies = useMemo(() => {
-        if (categoryRuids === null) return tonies;
-        const erlaubt = new Set(categoryRuids.map((ruid) => ruid.toLowerCase()));
-        return tonies.filter((tonie) => erlaubt.has((tonie.ruid || "").toLowerCase()));
-    }, [tonies, categoryRuids]);
+        // Reason: beide Filter zusammen sind ein UND ("Alices Hoerspiele"),
+        // deshalb Schnittmenge statt Vereinigung.
+        const filter = [categoryRuids, ownerRuids].filter((liste): liste is string[] => liste !== null);
+        if (filter.length === 0) return tonies;
+
+        const erlaubt = filter.map((liste) => new Set(liste.map((ruid) => ruid.toLowerCase())));
+        return tonies.filter((tonie) => {
+            const ruid = (tonie.ruid || "").toLowerCase();
+            return erlaubt.every((menge) => menge.has(ruid));
+        });
+    }, [tonies, categoryRuids, ownerRuids]);
 
     const handleUpdate = (updatedTonieCard: TonieCardProps) => {
         setTonies((prevTonies) =>
@@ -75,6 +84,7 @@ export const ToniesPage = () => {
                     >
                         <h1 style={{ width: "100px" }}>{t("tonies.title")}</h1>
                         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                            <TonieOwnerFilter onFilterChange={setOwnerRuids} />
                             <TonieCategoryFilter onFilterChange={setCategoryRuids} />
                             <TonieboxOverlaySelect
                                 tonieBoxContentDirs={tonieBoxContentDirs}
