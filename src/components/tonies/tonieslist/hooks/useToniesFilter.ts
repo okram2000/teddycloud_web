@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { languageOptions } from "../../../common/icons/LanguageFlagIcon";
 import type { TonieCardProps } from "../../../../types/tonieTypes";
@@ -599,6 +599,26 @@ export function useToniesFilter(params: UseToniesFilterParams) {
         }
         setFilteredTonies(filtered);
     };
+
+    /**
+     * Identitaet der hereingereichten Kartenmenge.
+     *
+     * Bewusst ueber die RUIDs statt ueber die Array-Referenz: eine Aenderung an
+     * einer einzelnen Karte (z. B. nach dem Speichern im Edit-Dialog) pflegt
+     * ToniesList direkt in `filteredTonies` ein - die soll den Filter nicht
+     * erneut ueber alles laufen lassen.
+     */
+    const tonieCardsKey = useMemo(() => tonieCards.map((tonie) => tonie.ruid).join(","), [tonieCards]);
+
+    // Reason: die Uebersicht reicht bereits vorgefilterte Karten herein (die
+    // BFF-Filter fuer Besitzer und Kategorie sitzen ausserhalb dieser Liste).
+    // Ohne diesen Abgleich bliebe `filteredTonies` auf dem Stand von vorher und
+    // getBaseList() zeigte weiter die alte, vollstaendige Menge - der Filter
+    // haette erst nach einem zusaetzlichen Klick auf "Filter anwenden" gewirkt.
+    useEffect(() => {
+        applyFiltersInternal();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [tonieCardsKey]);
 
     const validateCustomFilter = (input: string) => {
         const result = validateCustomFilterInternal(input);
