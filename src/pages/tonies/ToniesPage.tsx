@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
@@ -36,8 +36,27 @@ export const ToniesPage = () => {
     });
 
     // Filter des BFF-Sidecars: null = der jeweilige Filter ist nicht aktiv.
+    // Auswahl (id) und Ergebnis (ruids) liegen hier, damit ein Zuruecksetzen
+    // beides zugleich loswird - die Selects sind darauf nur die Anzeige.
+    const [categoryId, setCategoryId] = useState<number | undefined>(undefined);
+    const [ownerId, setOwnerId] = useState<number | undefined>(undefined);
     const [categoryRuids, setCategoryRuids] = useState<string[] | null>(null);
     const [ownerRuids, setOwnerRuids] = useState<string[] | null>(null);
+
+    const bffFiltersActive = categoryId !== undefined || ownerId !== undefined;
+
+    /**
+     * Reason: das Zuruecksetzen kommt aus dem Filterpanel der Liste, damit es
+     * genau *einen* Weg zurueck zur vollen Liste gibt. Die ruids werden mit
+     * zurueckgesetzt und nicht nur die Auswahl - sonst bliebe die Liste bis
+     * zum naechsten Render der Selects eingeschraenkt.
+     */
+    const resetBffFilters = useCallback(() => {
+        setCategoryId(undefined);
+        setOwnerId(undefined);
+        setCategoryRuids(null);
+        setOwnerRuids(null);
+    }, []);
 
     const visibleTonies = useMemo(() => {
         // Reason: beide Filter zusammen sind ein UND ("Alices Hoerspiele"),
@@ -84,8 +103,16 @@ export const ToniesPage = () => {
                     >
                         <h1 style={{ width: "100px" }}>{t("tonies.title")}</h1>
                         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                            <TonieOwnerFilter onFilterChange={setOwnerRuids} />
-                            <TonieCategoryFilter onFilterChange={setCategoryRuids} />
+                            <TonieOwnerFilter
+                                selectedOwnerId={ownerId}
+                                onSelectOwner={setOwnerId}
+                                onFilterChange={setOwnerRuids}
+                            />
+                            <TonieCategoryFilter
+                                selectedCategoryId={categoryId}
+                                onSelectCategory={setCategoryId}
+                                onFilterChange={setCategoryRuids}
+                            />
                             <TonieboxOverlaySelect
                                 tonieBoxContentDirs={tonieBoxContentDirs}
                                 overlay={overlay}
@@ -105,6 +132,8 @@ export const ToniesPage = () => {
                             readOnly={false}
                             defaultLanguage={defaultLanguage}
                             onToniesCardUpdate={handleUpdate}
+                            externalFiltersActive={bffFiltersActive}
+                            onResetExternalFilters={resetBffFilters}
                         />
                     )}
                 </StyledContent>

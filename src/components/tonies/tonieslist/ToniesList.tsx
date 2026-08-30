@@ -33,6 +33,14 @@ export const ToniesList: React.FC<{
     defaultLanguage?: string;
     noLastRuid?: boolean;
     onToniesCardUpdate?: (updatedTonieCard: TonieCardProps) => void;
+    /**
+     * Filter, die *ausserhalb* dieser Liste sitzen (Besitzer, Kategorie): ob
+     * gerade einer gesetzt ist und wie man sie loswird. Reason: "Filter
+     * zuruecksetzen" soll ein Weg zurueck zur vollen Liste sein und nicht die
+     * halbe Vorauswahl stehen lassen.
+     */
+    externalFiltersActive?: boolean;
+    onResetExternalFilters?: () => void;
 }> = ({
     tonieCards,
     showFilter,
@@ -42,6 +50,8 @@ export const ToniesList: React.FC<{
     defaultLanguage = "",
     noLastRuid = false,
     onToniesCardUpdate,
+    externalFiltersActive = false,
+    onResetExternalFilters,
 }) => {
     const { t } = useTranslation();
     const location = useLocation();
@@ -125,6 +135,7 @@ export const ToniesList: React.FC<{
         loadFilterSettings,
         deleteFilter,
         setFilteredTonies,
+        hasActiveFilters,
     } = useToniesFilter({
         tonieCards,
         lastTonieboxRUIDs,
@@ -308,8 +319,13 @@ export const ToniesList: React.FC<{
         filterActions.applyFilters();
     };
 
+    const filtersActive = hasActiveFilters || externalFiltersActive;
+
     const handleResetFilters = () => {
         filterActions.resetFilters();
+        // Reason: ein Reset, der alles mitnimmt - Panel *und* die Filter der
+        // Uebersicht. Zwei getrennte Knoepfe wuerden sich widersprechen.
+        onResetExternalFilters?.();
         const urlWithoutParams = window.location.pathname;
         window.history.pushState({}, "", urlWithoutParams);
         location.search = "";
@@ -491,6 +507,7 @@ export const ToniesList: React.FC<{
                 showFilter={showFilter}
                 collapsed={collapsed}
                 setCollapsed={setCollapsed}
+                filtersActive={filtersActive}
             />
             <div className="selectionPanel">
                 <div

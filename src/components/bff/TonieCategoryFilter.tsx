@@ -21,19 +21,32 @@ import { CategoryManagerModal } from "./CategoryManagerModal";
 
 interface TonieCategoryFilterProps {
     /**
+     * Gewaehlte Kategorie, undefined = kein Filter.
+     *
+     * Reason: die Auswahl liegt bewusst aussen (ToniesPage) und nicht hier -
+     * nur so kann "alle Filter zuruecksetzen" sie mitnehmen.
+     */
+    selectedCategoryId?: number;
+    /** Auswahl geaendert (auch beim Leeren ueber das x). */
+    onSelectCategory: (categoryId?: number) => void;
+    /**
      * Gefilterte RUID-Menge, oder null wenn kein Filter aktiv ist.
      * null und "leere Menge" muessen unterscheidbar bleiben.
+     * Muss referenzstabil sein (z. B. ein useState-Setter).
      */
     onFilterChange: (ruids: string[] | null) => void;
 }
 
-export const TonieCategoryFilter = ({ onFilterChange }: TonieCategoryFilterProps) => {
+export const TonieCategoryFilter = ({
+    selectedCategoryId,
+    onSelectCategory,
+    onFilterChange,
+}: TonieCategoryFilterProps) => {
     const { t } = useTranslation();
     const { available } = useBff();
     const { addNotification } = useTeddyCloud();
 
     const [categories, setCategories] = useState<BffCategory[]>([]);
-    const [selected, setSelected] = useState<number | undefined>(undefined);
     const [managerOpen, setManagerOpen] = useState(false);
     const [busy, setBusy] = useState(false);
 
@@ -58,25 +71,35 @@ export const TonieCategoryFilter = ({ onFilterChange }: TonieCategoryFilterProps
         void reload();
     }, [available, reload]);
 
-    const applyFilter = useCallback(
-        async (categoryId: number | undefined) => {
-            setSelected(categoryId);
-            if (categoryId === undefined) {
-                onFilterChange(null);
-                return;
-            }
-            setBusy(true);
-            try {
-                onFilterChange((await bffApi.listToniesInCategory(categoryId)).tonieUids);
-            } catch (err) {
+    // Reason: die RUID-Menge haengt allein an der Auswahl. Als Effekt statt im
+    // onChange-Handler, damit ein Zuruecksetzen von aussen genauso greift wie
+    // ein Klick auf das x - kein haengenbleibender Zwischenstand.
+    useEffect(() => {
+        if (!available) return;
+        if (selectedCategoryId === undefined) {
+            onFilterChange(null);
+            return;
+        }
+
+        let aktuell = true;
+        setBusy(true);
+        bffApi
+            .listToniesInCategory(selectedCategoryId)
+            .then((res) => aktuell && onFilterChange(res.tonieUids))
+            .catch((err) => {
+                if (!aktuell) return;
                 notify(err);
                 onFilterChange(null);
-            } finally {
-                setBusy(false);
-            }
-        },
-        [onFilterChange, notify]
-    );
+            })
+            .finally(() => {
+                if (aktuell) setBusy(false);
+            });
+
+        // schnelles Umschalten: eine ueberholte Antwort darf nicht gewinnen
+        return () => {
+            aktuell = false;
+        };
+    }, [available, selectedCategoryId, onFilterChange, notify]);
 
     if (!available) return null;
 
@@ -88,13 +111,13 @@ export const TonieCategoryFilter = ({ onFilterChange }: TonieCategoryFilterProps
                     size="small"
                     style={{ minWidth: 200 }}
                     loading={busy}
-                    value={selected}
+                    value={selectedCategoryId}
                     placeholder={t("bff.categories.filterPlaceholder")}
                     options={categories.map((category) => ({
                         label: `${category.name} (${category.tonieCount ?? 0})`,
                         value: category.id,
                     }))}
-                    onChange={(value?: number) => void applyFilter(value)}
+                    onChange={(value?: number) => onSelectCategory(value)}
                 />
                 <Tooltip title={t("bff.categories.manageTitle")}>
                     <Button size="small" icon={<SettingOutlined />} onClick={() => setManagerOpen(true)} />
@@ -108,7 +131,7 @@ export const TonieCategoryFilter = ({ onFilterChange }: TonieCategoryFilterProps
                     void reload();
                     // Reason: nach dem Loeschen einer Kategorie waere der aktive
                     // Filter sonst auf eine verschwundene id gesetzt.
-                    void applyFilter(undefined);
+                    onSelectCategory(undefined);
                 }}
             />
         </>

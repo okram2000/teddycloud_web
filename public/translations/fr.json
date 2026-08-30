@@ -2262,6 +2262,7 @@
                 "noSavedFilters": "Aucun filtre enregistré disponible",
                 "notExists": "N'existe pas",
                 "resetFilters": "Réinitialiser le filtre",
+                "resetAllFilters": "Réinitialiser tous les filtres",
                 "saveFilter": "Enregistrer",
                 "searchPlaceholder": "Entrez les critères de recherche",
                 "selectExistingFilter": "Sélectionner un filtre existant",

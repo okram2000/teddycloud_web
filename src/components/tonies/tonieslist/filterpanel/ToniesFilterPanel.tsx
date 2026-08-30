@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Button, Card, Collapse, Dropdown, Input, Select, Switch, Tooltip, theme } from "antd";
 import {
+    ClearOutlined,
     DeleteOutlined,
     FilterOutlined,
     QuestionCircleOutlined,
@@ -29,6 +30,12 @@ export interface ToniesFilterPanelProps {
     showFilter: boolean;
     collapsed: boolean;
     setCollapsed: (collapsed: boolean) => void;
+    /**
+     * Ist ueberhaupt ein Filter gesetzt - inklusive der Filter ausserhalb
+     * dieses Panels (Besitzer, Kategorie)? Steuert, ob "Filter zuruecksetzen"
+     * anfassbar ist.
+     */
+    filtersActive: boolean;
 }
 
 export const ToniesFilterPanel: React.FC<ToniesFilterPanelProps> = ({
@@ -41,6 +48,7 @@ export const ToniesFilterPanel: React.FC<ToniesFilterPanelProps> = ({
     showFilter,
     collapsed,
     setCollapsed,
+    filtersActive,
 }) => {
     const { t } = useTranslation();
     const { token } = useToken();
@@ -386,7 +394,9 @@ export const ToniesFilterPanel: React.FC<ToniesFilterPanelProps> = ({
                     flexWrap: "wrap",
                 }}
             >
-                <Button onClick={() => resetFilters()}>{t("tonies.tonies.filterBar.resetFilters")}</Button>
+                <Button disabled={!filtersActive} onClick={() => resetFilters()}>
+                    {t("tonies.tonies.filterBar.resetFilters")}
+                </Button>
                 <Button type="primary" onClick={() => applyFilters()}>
                     {t("tonies.tonies.filterBar.applyFilters")}
                 </Button>
@@ -446,6 +456,17 @@ export const ToniesFilterPanel: React.FC<ToniesFilterPanelProps> = ({
                     marginBottom: 8,
                 }}
             >
+                {/*
+                 * Reason: der Reset im aufgeklappten Panel allein reicht nicht -
+                 * die Filter fuer Besitzer und Kategorie sitzen ueber der Liste,
+                 * das Panel ist zugeklappt. Deshalb hier, immer sichtbar, sobald
+                 * wirklich etwas gefiltert ist (sonst gar nicht).
+                 */}
+                {filtersActive && (
+                    <Button size="small" icon={<ClearOutlined />} onClick={() => resetFilters()}>
+                        {t("tonies.tonies.filterBar.resetAllFilters")}
+                    </Button>
+                )}
                 <Button size="small" icon={<QuestionCircleOutlined />} onClick={() => setIsHelpModalOpen(true)}>
                     {t("fileBrowser.help.showHelp")}
                 </Button>

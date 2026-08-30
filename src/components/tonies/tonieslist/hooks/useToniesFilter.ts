@@ -45,6 +45,34 @@ const LOGICALS = ["and", "or", "&&", "||"];
 const FUNCTIONS = ["unique(series)", "unique(episode)", "unique(model)", "tracksecondscount", "trackcount", "track"];
 const EMPTYABLE_FIELDS = ["series", "episode", "model", "source", "language", "picture"];
 
+/**
+ * Der "kein Filter gesetzt"-Zustand an genau einer Stelle.
+ *
+ * Reason: resetFilters() und die Erkennung, *ob* ueberhaupt ein Filter aktiv
+ * ist, duerfen nicht auseinanderlaufen - sonst gibt es wieder einen Knopf, der
+ * behauptet zurueckzusetzen, und einen Rest, der stehen bleibt.
+ * `hiddenRuids` steht bewusst nicht darin: ausgeblendete Figuren sind kein
+ * Filter, sie ueberleben ein Zuruecksetzen.
+ */
+const EMPTY_FILTERS: Omit<ToniesFilterSettings, "hiddenRuids"> = {
+    seriesFilter: "",
+    episodeFilter: "",
+    selectedLanguages: [],
+    validFilter: false,
+    invalidFilter: false,
+    existsFilter: false,
+    notExistsFilter: false,
+    liveFilter: false,
+    unsetLiveFilter: false,
+    nocloudFilter: false,
+    unsetNocloudFilter: false,
+    hasCloudAuthFilter: false,
+    unsetHasCloudAuthFilter: false,
+    searchText: "",
+    filterLastTonieboxRUIDs: false,
+    customFilter: "",
+};
+
 type ValidateResult = { valid: boolean; error?: string };
 
 export function useToniesFilter(params: UseToniesFilterParams) {
@@ -53,22 +81,8 @@ export function useToniesFilter(params: UseToniesFilterParams) {
 
     const [filteredTonies, setFilteredTonies] = useState<TonieCardProps[]>(tonieCards);
     const [state, setState] = useState<ToniesFilterState>({
-        seriesFilter: "",
-        episodeFilter: "",
+        ...EMPTY_FILTERS,
         selectedLanguages: [],
-        validFilter: false,
-        invalidFilter: false,
-        existsFilter: false,
-        notExistsFilter: false,
-        liveFilter: false,
-        unsetLiveFilter: false,
-        nocloudFilter: false,
-        unsetNocloudFilter: false,
-        hasCloudAuthFilter: false,
-        unsetHasCloudAuthFilter: false,
-        searchText: "",
-        filterLastTonieboxRUIDs: false,
-        customFilter: "",
         hiddenRuids: [],
         customFilterValid: true,
         customFilterError: undefined,
@@ -633,43 +647,12 @@ export function useToniesFilter(params: UseToniesFilterParams) {
     const resetFilters = () => {
         setState((prev) => ({
             ...prev,
-            seriesFilter: "",
-            episodeFilter: "",
+            ...EMPTY_FILTERS,
             selectedLanguages: [],
-            validFilter: false,
-            invalidFilter: false,
-            existsFilter: false,
-            notExistsFilter: false,
-            liveFilter: false,
-            unsetLiveFilter: false,
-            nocloudFilter: false,
-            unsetNocloudFilter: false,
-            hasCloudAuthFilter: false,
-            unsetHasCloudAuthFilter: false,
-            searchText: "",
-            filterLastTonieboxRUIDs: false,
-            customFilter: "",
             customFilterValid: true,
             customFilterError: undefined,
         }));
-        applyFiltersInternal({
-            seriesFilter: "",
-            episodeFilter: "",
-            selectedLanguages: [],
-            validFilter: false,
-            invalidFilter: false,
-            existsFilter: false,
-            notExistsFilter: false,
-            liveFilter: false,
-            unsetLiveFilter: false,
-            nocloudFilter: false,
-            unsetNocloudFilter: false,
-            hasCloudAuthFilter: false,
-            unsetHasCloudAuthFilter: false,
-            searchText: "",
-            filterLastTonieboxRUIDs: false,
-            customFilter: "",
-        });
+        applyFiltersInternal({ ...EMPTY_FILTERS, selectedLanguages: [] });
     };
 
     const hideTonieCard = (ruid: string) => {
@@ -716,6 +699,26 @@ export function useToniesFilter(params: UseToniesFilterParams) {
         return true;
     };
 
+    /**
+     * Ist ueberhaupt ein Filter gesetzt?
+     *
+     * Reason: der Zuruecksetzen-Knopf soll kein toter Knopf sein - er ist nur
+     * dann aktiv, wenn es wirklich etwas zurueckzusetzen gibt. Verglichen wird
+     * gegen EMPTY_FILTERS, damit ein neu hinzugekommenes Filterfeld hier nicht
+     * vergessen werden kann.
+     */
+    const hasActiveFilters = useMemo(
+        () =>
+            (Object.keys(EMPTY_FILTERS) as Array<keyof typeof EMPTY_FILTERS>).some((key) => {
+                const leer = EMPTY_FILTERS[key];
+                const jetzt = state[key];
+                if (Array.isArray(leer)) return (jetzt as unknown[]).length > 0;
+                if (typeof leer === "string") return (jetzt as string).trim() !== "";
+                return jetzt !== leer;
+            }),
+        [state]
+    );
+
     const actions: ToniesFilterActions = {
         setSearchText: (v) => setPartial({ searchText: v }),
         setSeriesFilter: (v) => setPartial({ seriesFilter: v }),
@@ -747,6 +750,7 @@ export function useToniesFilter(params: UseToniesFilterParams) {
         filteredTonies,
         filterState: state,
         filterActions: actions,
+        hasActiveFilters,
         existingFilters,
         saveFilterSettings,
         loadFilterSettings,

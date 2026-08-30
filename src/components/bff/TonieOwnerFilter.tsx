@@ -20,19 +20,28 @@ import { OwnerManagerModal } from "./OwnerManagerModal";
 
 interface TonieOwnerFilterProps {
     /**
+     * Gewaehlter Besitzer, undefined = kein Filter.
+     *
+     * Reason: die Auswahl liegt bewusst aussen (ToniesPage) und nicht hier -
+     * nur so kann "alle Filter zuruecksetzen" sie mitnehmen.
+     */
+    selectedOwnerId?: number;
+    /** Auswahl geaendert (auch beim Leeren ueber das x). */
+    onSelectOwner: (ownerId?: number) => void;
+    /**
      * Gefilterte RUID-Menge, oder null wenn kein Filter aktiv ist.
      * null und "leere Menge" muessen unterscheidbar bleiben.
+     * Muss referenzstabil sein (z. B. ein useState-Setter).
      */
     onFilterChange: (ruids: string[] | null) => void;
 }
 
-export const TonieOwnerFilter = ({ onFilterChange }: TonieOwnerFilterProps) => {
+export const TonieOwnerFilter = ({ selectedOwnerId, onSelectOwner, onFilterChange }: TonieOwnerFilterProps) => {
     const { t } = useTranslation();
     const { available } = useBff();
     const { addNotification } = useTeddyCloud();
 
     const [owners, setOwners] = useState<BffOwner[]>([]);
-    const [selected, setSelected] = useState<number | undefined>(undefined);
     const [managerOpen, setManagerOpen] = useState(false);
     const [busy, setBusy] = useState(false);
 
@@ -57,25 +66,35 @@ export const TonieOwnerFilter = ({ onFilterChange }: TonieOwnerFilterProps) => {
         void reload();
     }, [available, reload]);
 
-    const applyFilter = useCallback(
-        async (ownerId: number | undefined) => {
-            setSelected(ownerId);
-            if (ownerId === undefined) {
-                onFilterChange(null);
-                return;
-            }
-            setBusy(true);
-            try {
-                onFilterChange((await bffApi.listToniesOfOwner(ownerId)).tonieUids);
-            } catch (err) {
+    // Reason: die RUID-Menge haengt allein an der Auswahl. Als Effekt statt im
+    // onChange-Handler, damit ein Zuruecksetzen von aussen genauso greift wie
+    // ein Klick auf das x - kein haengenbleibender Zwischenstand.
+    useEffect(() => {
+        if (!available) return;
+        if (selectedOwnerId === undefined) {
+            onFilterChange(null);
+            return;
+        }
+
+        let aktuell = true;
+        setBusy(true);
+        bffApi
+            .listToniesOfOwner(selectedOwnerId)
+            .then((res) => aktuell && onFilterChange(res.tonieUids))
+            .catch((err) => {
+                if (!aktuell) return;
                 notify(err);
                 onFilterChange(null);
-            } finally {
-                setBusy(false);
-            }
-        },
-        [onFilterChange, notify]
-    );
+            })
+            .finally(() => {
+                if (aktuell) setBusy(false);
+            });
+
+        // schnelles Umschalten: eine ueberholte Antwort darf nicht gewinnen
+        return () => {
+            aktuell = false;
+        };
+    }, [available, selectedOwnerId, onFilterChange, notify]);
 
     if (!available) return null;
 
@@ -87,13 +106,13 @@ export const TonieOwnerFilter = ({ onFilterChange }: TonieOwnerFilterProps) => {
                     size="small"
                     style={{ minWidth: 200 }}
                     loading={busy}
-                    value={selected}
+                    value={selectedOwnerId}
                     placeholder={t("bff.owners.filterPlaceholder")}
                     options={owners.map((owner) => ({
                         label: `${owner.name} (${owner.tonieCount ?? 0})`,
                         value: owner.id,
                     }))}
-                    onChange={(value?: number) => void applyFilter(value)}
+                    onChange={(value?: number) => onSelectOwner(value)}
                 />
                 <Tooltip title={t("bff.owners.manageTitle")}>
                     <Button size="small" icon={<SettingOutlined />} onClick={() => setManagerOpen(true)} />
@@ -107,7 +126,7 @@ export const TonieOwnerFilter = ({ onFilterChange }: TonieOwnerFilterProps) => {
                     void reload();
                     // Reason: nach dem Loeschen eines Besitzers waere der aktive
                     // Filter sonst auf eine verschwundene id gesetzt.
-                    void applyFilter(undefined);
+                    onSelectOwner(undefined);
                 }}
             />
         </>
