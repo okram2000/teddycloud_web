@@ -1,13 +1,15 @@
 /**
- * Kategorien einer Figur als Chips, mit Auswahl zum Aendern.
+ * Kategorien einer Figur - reine Anzeige fuer die Info-/Detailansicht.
  *
- * Neue Kategorien lassen sich direkt hier anlegen (Freitext im Select) - der
- * Umweg ueber die Verwaltung soll nicht noetig sein, um schnell zu sortieren.
+ * Bearbeitet wird ausschliesslich im Edit-Dialog der Figur
+ * (components/bff/TonieCategoryEditor.tsx). Diese Trennung ist bewusst: die
+ * Info-Ansicht wird auch dort geoeffnet, wo es gar keinen Edit-Dialog gibt
+ * (Dateibrowser, Player-Footer), und soll ueberall dasselbe zeigen.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Select, Spin, Tag, Typography } from "antd";
+import { Spin, Tag, Typography } from "antd";
 
 import { bffApi, BffRequestError } from "../../bff/bffApi";
 import { useBff } from "../../bff/BffContext";
@@ -18,21 +20,17 @@ import { NotificationTypeEnum } from "../../types/teddyCloudNotificationTypes";
 const { Text } = Typography;
 
 interface TonieCategoryChipsProps {
+    /** RUID der Figur (16 Hex-Zeichen). */
     tonieUid: string;
-    readOnly?: boolean;
-    /** Wird nach jeder Aenderung gerufen, damit Filterlisten neu laden koennen. */
-    onChanged?: () => void;
 }
 
-export const TonieCategoryChips = ({ tonieUid, readOnly = false, onChanged }: TonieCategoryChipsProps) => {
+export const TonieCategoryChips = ({ tonieUid }: TonieCategoryChipsProps) => {
     const { t } = useTranslation();
     const { available } = useBff();
     const { addNotification } = useTeddyCloud();
 
-    const [all, setAll] = useState<BffCategory[]>([]);
     const [assigned, setAssigned] = useState<BffCategory[]>([]);
     const [loading, setLoading] = useState(true);
-    const [saving, setSaving] = useState(false);
 
     const notify = useCallback(
         (err: unknown) => {
@@ -45,12 +43,7 @@ export const TonieCategoryChips = ({ tonieUid, readOnly = false, onChanged }: To
     const reload = useCallback(async () => {
         setLoading(true);
         try {
-            const [categories, mine] = await Promise.all([
-                bffApi.listCategories(),
-                bffApi.listCategoriesOfTonie(tonieUid),
-            ]);
-            setAll(categories.categories);
-            setAssigned(mine.categories);
+            setAssigned((await bffApi.listCategoriesOfTonie(tonieUid)).categories);
         } catch (err) {
             notify(err);
         } finally {
@@ -63,47 +56,16 @@ export const TonieCategoryChips = ({ tonieUid, readOnly = false, onChanged }: To
         void reload();
     }, [available, tonieUid, reload]);
 
-    const options = useMemo(
-        () => all.map((category) => ({ label: category.name, value: category.id })),
-        [all]
-    );
-
     if (!available || !tonieUid) return null;
 
-    const handleChange = async (ids: number[]) => {
-        setSaving(true);
-        try {
-            const result = await bffApi.setCategoriesOfTonie(tonieUid, ids);
-            setAssigned(result.categories);
-            onChanged?.();
-        } catch (err) {
-            notify(err);
-        } finally {
-            setSaving(false);
-        }
-    };
-
-    /** Freitext im Select: erst Kategorie anlegen, dann zuordnen. */
-    const handleCreate = async (name: string) => {
-        setSaving(true);
-        try {
-            const created = await bffApi.createCategory(name);
-            const ids = [...assigned.map((category) => category.id), created.id];
-            const result = await bffApi.setCategoriesOfTonie(tonieUid, ids);
-            setAll((await bffApi.listCategories()).categories);
-            setAssigned(result.categories);
-            onChanged?.();
-        } catch (err) {
-            notify(err);
-        } finally {
-            setSaving(false);
-        }
-    };
-
-    if (readOnly) {
-        return (
-            <div style={{ marginTop: 16 }}>
-                <strong>{t("bff.categories.title")}</strong>
+    return (
+        <div style={{ marginTop: 16 }}>
+            <strong>{t("bff.categories.title")}</strong>
+            {loading ? (
+                <div style={{ padding: 8 }}>
+                    <Spin size="small" />
+                </div>
+            ) : (
                 <div style={{ marginTop: 4 }}>
                     {assigned.length === 0 ? (
                         <Text type="secondary">{t("bff.categories.empty")}</Text>
@@ -115,49 +77,6 @@ export const TonieCategoryChips = ({ tonieUid, readOnly = false, onChanged }: To
                         ))
                     )}
                 </div>
-            </div>
-        );
-    }
-
-    return (
-        <div style={{ marginTop: 16 }}>
-            <strong>{t("bff.categories.title")}</strong>
-            {loading ? (
-                <div style={{ padding: 8 }}>
-                    <Spin size="small" />
-                </div>
-            ) : (
-                <Select
-                    mode="tags"
-                    style={{ width: "100%", marginTop: 4 }}
-                    placeholder={t("bff.categories.placeholder")}
-                    loading={saving}
-                    value={assigned.map((category) => category.id)}
-                    options={options}
-                    // Reason: mode="tags" liefert bei Freitext einen String statt
-                    // einer id - genau daran erkennen wir "neu anlegen".
-                    onChange={(values: (number | string)[]) => {
-                        const neu = values.find((value) => typeof value === "string") as string | undefined;
-                        if (neu !== undefined) {
-                            void handleCreate(neu);
-                            return;
-                        }
-                        void handleChange(values as number[]);
-                    }}
-                    tagRender={({ label, value, closable, onClose }) => {
-                        const category = all.find((candidate) => candidate.id === value);
-                        return (
-                            <Tag
-                                color={category?.color ?? undefined}
-                                closable={closable}
-                                onClose={onClose}
-                                style={{ marginInlineEnd: 4 }}
-                            >
-                                {label}
-                            </Tag>
-                        );
-                    }}
-                />
             )}
         </div>
     );

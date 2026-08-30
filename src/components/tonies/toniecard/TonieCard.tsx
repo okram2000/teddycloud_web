@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Card, Checkbox, Tooltip, Typography, theme } from "antd";
 import {
@@ -23,6 +23,8 @@ import { NotificationTypeEnum } from "../../../types/teddyCloudNotificationTypes
 import { EditTonieModal } from "./modals/EditTonieModal";
 import { SelectFileModal } from "./modals/SelectFileModal";
 import { useAudioContext } from "../../../contexts/AudioContext";
+import { TonieBffEditSection } from "../../bff/TonieBffEditSection";
+import type { BffEditorHandle } from "../../bff/bffEditorTypes";
 
 const api = new TeddyCloudApi(defaultAPIConfig());
 
@@ -92,6 +94,11 @@ export const TonieCard: React.FC<{
         setTempSelectedSource(tonieCard.source || "");
     }, [tonieCard.source]);
 
+    // BFF-Sidecar: Kategorien und Notizen werden erst mit dem Speichern-Knopf
+    // des Dialogs geschrieben, deshalb Handle plus eigener "offen"-Zustand.
+    const bffEditRef = useRef<BffEditorHandle>(null);
+    const [bffDirty, setBffDirty] = useState(false);
+
     const [inputValidationModel, setInputValidationModel] = useState<{
         validateStatus: ValidateStatus;
         help: string;
@@ -135,7 +142,9 @@ export const TonieCard: React.FC<{
     const pictureLooksUnknown = picture.endsWith("img_unknown.png");
 
     const hasPendingChanges =
-        selectedSource !== (tonieCard.source || "") || selectedModel !== (tonieCard.tonieInfo.model || "");
+        selectedSource !== (tonieCard.source || "") ||
+        selectedModel !== (tonieCard.tonieInfo.model || "") ||
+        bffDirty;
 
     // ------------------------
     // API helper
@@ -394,6 +403,22 @@ export const TonieCard: React.FC<{
             await fetchUpdatedTonieCard();
             return;
         }
+
+        // Reason: der BFF ist optional - schlaegt er fehl, bleibt der Dialog
+        // offen, die Core-Aenderungen sind aber schon durch.
+        try {
+            await bffEditRef.current?.save();
+        } catch (error) {
+            addNotification(
+                NotificationTypeEnum.Error,
+                t("bff.errors.saveFailedTitle"),
+                t("bff.errors.saveFailedDetails") + error,
+                t("tonies.title")
+            );
+            await fetchUpdatedTonieCard();
+            return;
+        }
+
         setIsEditModalOpen(false);
         await fetchUpdatedTonieCard();
     };
@@ -701,6 +726,14 @@ export const TonieCard: React.FC<{
                 onSearchModelChange={searchModelResultChanged}
                 hasPendingChanges={hasPendingChanges}
                 onOpenFileSelectModal={showFileSelectModal}
+                bffSection={
+                    <TonieBffEditSection
+                        ref={bffEditRef}
+                        tonieUid={tonieCard.ruid}
+                        open={isEditModalOpen}
+                        onDirtyChange={setBffDirty}
+                    />
+                }
             />
         </>
     );

@@ -21,7 +21,9 @@
         },
         "errors": {
             "unknown": "Unknown error while talking to the BFF sidecar.",
-            "unreachable": "The BFF sidecar is not reachable."
+            "unreachable": "The BFF sidecar is not reachable.",
+            "saveFailedTitle": "Saving to the BFF failed",
+            "saveFailedDetails": "Categories or notes could not be saved: "
         },
         "notes": {
             "title": "Notes",
@@ -29,7 +31,8 @@
             "add": "Add",
             "placeholder": "Note about this tonie …",
             "confirmDelete": "Really delete this note?",
-            "errorTitle": "Could not save note"
+            "errorTitle": "Could not save note",
+            "restore": "Undo delete"
         },
         "categories": {
             "assignedCount": "{{count}} tonies",

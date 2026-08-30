@@ -21,7 +21,9 @@
         },
         "errors": {
             "unknown": "Unbekannter Fehler beim Zugriff auf den BFF-Sidecar.",
-            "unreachable": "Der BFF-Sidecar ist nicht erreichbar."
+            "unreachable": "Der BFF-Sidecar ist nicht erreichbar.",
+            "saveFailedTitle": "Speichern im BFF fehlgeschlagen",
+            "saveFailedDetails": "Kategorien oder Notizen konnten nicht gespeichert werden: "
         },
         "notes": {
             "title": "Notizen",
@@ -29,7 +31,8 @@
             "add": "Hinzufügen",
             "placeholder": "Notiz zu dieser Figur …",
             "confirmDelete": "Diese Notiz wirklich löschen?",
-            "errorTitle": "Notiz konnte nicht gespeichert werden"
+            "errorTitle": "Notiz konnte nicht gespeichert werden",
+            "restore": "Löschen rückgängig machen"
         },
         "categories": {
             "assignedCount": "{{count}} Figuren",

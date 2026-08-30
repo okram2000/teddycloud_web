@@ -44,6 +44,13 @@ interface EditTonieModalProps {
 
     // File selection
     onOpenFileSelectModal: () => void;
+
+    /**
+     * Zusaetzliche Abschnitte aus dem BFF-Sidecar (Kategorien, Notizen, Besitzer).
+     * Als Slot, damit dieser Dialog rein darstellend bleibt und nichts vom
+     * optionalen Sidecar wissen muss.
+     */
+    bffSection?: React.ReactNode;
 }
 
 export const EditTonieModal: React.FC<EditTonieModalProps> = ({
@@ -67,6 +74,7 @@ export const EditTonieModal: React.FC<EditTonieModalProps> = ({
     onSearchModelChange,
     hasPendingChanges,
     onOpenFileSelectModal,
+    bffSection,
 }) => {
     const { t } = useTranslation();
     const { token } = useToken();
@@ -189,6 +197,8 @@ export const EditTonieModal: React.FC<EditTonieModalProps> = ({
                     />
                 </Form.Item>
             </div>
+
+            {bffSection}
         </Modal>
     );
 };

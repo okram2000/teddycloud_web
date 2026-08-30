@@ -422,12 +422,14 @@ const TonieInformationModal: React.FC<InformationModalProps> = ({
                     ) : (
                         ""
                     )}
-                    {/* BFF-Sidecar: Kategorien und Notizen. Rendern sich selbst
-                        weg, wenn der Sidecar nicht laeuft. */}
+                    {/* BFF-Sidecar: Kategorien und Notizen - hier bewusst nur
+                        lesend. Bearbeitet wird im Edit-Dialog der Figur
+                        (TonieCard -> EditTonieModal). Rendern sich selbst weg,
+                        wenn der Sidecar nicht laeuft. */}
                     {"ruid" in tonieCardOrTAFRecord && tonieCardOrTAFRecord.ruid ? (
                         <>
-                            <TonieCategoryChips tonieUid={tonieCardOrTAFRecord.ruid} readOnly={readOnly} />
-                            <TonieNotes tonieUid={tonieCardOrTAFRecord.ruid} readOnly={readOnly} />
+                            <TonieCategoryChips tonieUid={tonieCardOrTAFRecord.ruid} />
+                            <TonieNotes tonieUid={tonieCardOrTAFRecord.ruid} />
                         </>
                     ) : (
                         ""
