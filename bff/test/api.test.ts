@@ -101,6 +101,7 @@ describe("Meta", () => {
             customTonies: true,
             customImages: true,
             auth: true,
+            boxes: true,
         });
     });
 

@@ -9,6 +9,7 @@ import { config } from "./config.ts";
 import { initDb, schemaVersion, closeDb } from "./db/database.ts";
 import { bootstrapAdminFromEnv } from "./auth/bootstrap.ts";
 import { sessionsRepo } from "./db/sessions-repo.ts";
+import { startBoxWatcher } from "./lib/box-watcher.ts";
 
 initDb();
 
@@ -19,6 +20,7 @@ sessionsRepo.purgeExpired();
 setInterval(() => sessionsRepo.purgeExpired(), 3_600_000).unref();
 
 const app = createApp();
+const stopBoxWatcher = startBoxWatcher();
 
 const server = Bun.serve({
     port: config.port,
@@ -34,6 +36,7 @@ console.log(
 
 const shutdown = (signal: string): void => {
     console.log(`[bff] ${signal} empfangen, fahre herunter`);
+    stopBoxWatcher();
     void server.stop(false).then(() => {
         closeDb();
         process.exit(0);
