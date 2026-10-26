@@ -7,6 +7,7 @@ import { useToniesJsonSearch } from "../hooks/useToniesJsonSearch";
 import { useTeddyCloud } from "../../../../contexts/TeddyCloudContext";
 import { NotificationTypeEnum } from "../../../../types/teddyCloudNotificationTypes";
 import ToniesCustomJsonEditor from "../../ToniesCustomJsonEditor";
+import { useAuth } from "../../../../bff/AuthContext";
 import { SearchDropdownOption, SearchDropdown } from "../../../common/elements/SearchDropdown";
 import { canHover } from "../../../../utils/browser/browserUtils";
 
@@ -39,6 +40,7 @@ export const ToniesJsonSearch: React.FC<ToniesJsonSearchProps> = ({
     onSelectResult,
 }) => {
     const { t } = useTranslation();
+    const { isAdmin } = useAuth();
     const { addNotification } = useTeddyCloud();
 
     const [showAddCustomTonieModal, setShowAddCustomTonieModal] = useState<boolean>(false);
@@ -121,7 +123,7 @@ export const ToniesJsonSearch: React.FC<ToniesJsonSearchProps> = ({
                 style={{ marginTop: 8 }}
             />
 
-            {showAddCustomTonieButton && (
+            {showAddCustomTonieButton && isAdmin && (
                 <>
                     <ToniesCustomJsonEditor
                         open={showAddCustomTonieModal}

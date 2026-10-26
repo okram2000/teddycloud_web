@@ -66,7 +66,8 @@
             "confirmDelete": "Besitzer löschen? Die Zuordnung zu {{count}} Figuren geht mit verloren, die Figuren bleiben.",
             "confirmDelete_one": "Besitzer löschen? Die Zuordnung zu einer Figur geht mit verloren, die Figur bleibt.",
             "confirmDelete_other": "Besitzer löschen? Die Zuordnung zu {{count}} Figuren geht mit verloren, die Figuren bleiben.",
-            "errorTitle": "Besitzer konnte nicht gespeichert werden"
+            "errorTitle": "Besitzer konnte nicht gespeichert werden",
+            "myTonies": "Meine Tonies"
         },
         "customTonies": {
             "title": "Eigene Tonies",
@@ -94,7 +95,76 @@
             "coreVisible": "Im Core sichtbar",
             "coreNotVisible": "Im Core noch nicht sichtbar"
         },
-        "unavailable": "Der BFF-Sidecar läuft nicht - dieser Bereich ist deshalb ausgeblendet."
+        "unavailable": "Der BFF-Sidecar läuft nicht - dieser Bereich ist deshalb ausgeblendet.",
+        "auth": {
+            "loginTitle": "TeddyCloud – Anmelden",
+            "username": "Benutzername",
+            "password": "Passwort",
+            "usernameRequired": "Bitte Benutzernamen eingeben.",
+            "passwordRequired": "Bitte Passwort eingeben.",
+            "login": "Anmelden",
+            "logout": "Abmelden",
+            "changePassword": "Passwort ändern",
+            "currentPassword": "Aktuelles Passwort",
+            "newPassword": "Neues Passwort",
+            "repeatPassword": "Neues Passwort wiederholen",
+            "passwordPolicy": "Mindestens 10 Zeichen.",
+            "passwordMismatch": "Die Passwörter stimmen nicht überein.",
+            "passwordChanged": "Passwort geändert. Andere Geräte wurden abgemeldet.",
+            "errors": {
+                "invalid_credentials": "Benutzername oder Passwort falsch.",
+                "account_locked": "Zu viele Fehlversuche – das Konto ist vorübergehend gesperrt. Bitte später erneut versuchen oder einen Admin fragen.",
+                "rate_limited": "Zu viele Fehlversuche von diesem Gerät. Bitte später erneut versuchen.",
+                "unreachable": "Der Anmeldedienst ist nicht erreichbar.",
+                "unknown": "Anmeldung fehlgeschlagen."
+            }
+        },
+        "users": {
+            "title": "Benutzer",
+            "create": "Benutzer anlegen",
+            "created": "Benutzer „{{name}}“ angelegt.",
+            "role": "Rolle",
+            "roles": {
+                "admin": "Admin",
+                "user": "Benutzer"
+            },
+            "libraryWrite": "Library-Upload",
+            "libraryWriteHint": "Darf Dateien in die Library hochladen (Löschen bleibt Admins vorbehalten).",
+            "active": "Aktiv",
+            "disabled": "deaktiviert",
+            "locked": "gesperrt",
+            "lastLogin": "Letzte Anmeldung",
+            "resetPassword": "Passwort zurücksetzen",
+            "resetPasswordFor": "Neues Passwort für {{name}}",
+            "passwordReset": "Passwort für {{name}} gesetzt, alle Sitzungen beendet.",
+            "unlock": "Sperre aufheben",
+            "confirmDelete": "Konto „{{name}}“ löschen? Tonies und Boxen bleiben dem Besitzer zugeordnet.",
+            "usernameRule": "2–32 Zeichen: Buchstaben, Ziffern, Punkt, Unterstrich, Bindestrich.",
+            "linkOwner": "Vorhandener Besitzer",
+            "linkOwnerHint": "Ein Besitzer ohne Konto (z. B. aus der bisherigen Zuordnung) wird mit allen Tonies übernommen. Leer lassen = neuer Besitzer.",
+            "newOwner": "Neuen Besitzer anlegen",
+            "adminOnly": "Die Benutzerverwaltung ist nur für Admins."
+        },
+        "boxes": {
+            "title": "Box-Besitzer",
+            "poll": "Jetzt prüfen",
+            "pollHint": "Fragt sofort ab, welcher Tonie zuletzt auf welcher Box stand.",
+            "explanation": "Ein Tonie ohne Besitzer, der auf eine Box gestellt wird, gehört danach automatisch dem Besitzer dieser Box. Tonies, die schon jemandem gehören, werden nicht umgehängt.",
+            "none": "Der Server kennt noch keine Box.",
+            "noneOwn": "Dir ist noch keine Box zugeordnet.",
+            "name": "Box",
+            "id": "ID",
+            "owner": "Besitzer",
+            "noOwner": "kein Besitzer",
+            "lastTonie": "Zuletzt aufgelegt"
+        },
+        "hints": {
+            "autoAssigned": "„{{tonie}}“ wurde automatisch {{boxOwner}} zugeordnet (stand auf Box {{box}}).",
+            "reassigned": "„{{tonie}}“ wurde von {{boxOwner}} zu {{tonieOwner}} umgehängt.",
+            "foreign": "Tonie „{{tonie}}“ von {{tonieOwner}} stand auf der Box von {{boxOwner}} ({{box}}).",
+            "foreignRepeated": "Tonie „{{tonie}}“ von {{tonieOwner}} stand {{count}}× auf der Box von {{boxOwner}} ({{box}}).",
+            "acknowledge": "Gesehen"
+        }
     },
     "community": {
         "attribution": {

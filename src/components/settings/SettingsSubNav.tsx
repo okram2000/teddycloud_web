@@ -14,7 +14,9 @@ import {
     MinusOutlined,
     PlusOutlined,
     ExportOutlined,
+    TeamOutlined,
 } from "@ant-design/icons";
+import { useAuth } from "../../bff/AuthContext";
 
 import { TeddyCloudApi } from "../../api";
 import { defaultAPIConfig } from "../../config/defaultApiConfig";
@@ -39,6 +41,7 @@ export const SettingsSubNav = () => {
         closeLoadingNotification,
     } = useTeddyCloud();
     const currentLanguage = i18n.language;
+    const { authEnabled, isAdmin } = useAuth();
     const location = useLocation();
     const [openKeys, setOpenKeys] = useState<string[]>([]);
 
@@ -190,6 +193,27 @@ export const SettingsSubNav = () => {
                 },
             ],
         },
+        // Benutzerverwaltung (ADR 0002) - nur mit Login-faehigem BFF und nur fuer Admins.
+        ...(authEnabled && isAdmin
+            ? [
+                  {
+                      key: "users",
+                      label: (
+                          <Link
+                              to="/settings/users"
+                              onClick={() => {
+                                  setNavOpen(false);
+                                  setSubNavOpen(false);
+                              }}
+                          >
+                              {t("bff.users.title")}
+                          </Link>
+                      ),
+                      icon: React.createElement(TeamOutlined),
+                      title: t("bff.users.title"),
+                  },
+              ]
+            : []),
         {
             key: "certificates",
             label: (

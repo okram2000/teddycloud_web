@@ -66,7 +66,8 @@
             "confirmDelete": "Delete owner? Its assignment to {{count}} tonies is lost with it; the tonies stay.",
             "confirmDelete_one": "Delete owner? Its assignment to one tonie is lost with it; the tonie stays.",
             "confirmDelete_other": "Delete owner? Its assignment to {{count}} tonies is lost with it; the tonies stay.",
-            "errorTitle": "Could not save owner"
+            "errorTitle": "Could not save owner",
+            "myTonies": "My tonies"
         },
         "customTonies": {
             "title": "Custom tonies",
@@ -94,7 +95,76 @@
             "coreVisible": "Visible in core",
             "coreNotVisible": "Not visible in core yet"
         },
-        "unavailable": "The BFF sidecar is not running, so this section is hidden."
+        "unavailable": "The BFF sidecar is not running, so this section is hidden.",
+        "auth": {
+            "loginTitle": "TeddyCloud – Sign in",
+            "username": "Username",
+            "password": "Password",
+            "usernameRequired": "Please enter your username.",
+            "passwordRequired": "Please enter your password.",
+            "login": "Sign in",
+            "logout": "Sign out",
+            "changePassword": "Change password",
+            "currentPassword": "Current password",
+            "newPassword": "New password",
+            "repeatPassword": "Repeat new password",
+            "passwordPolicy": "At least 10 characters.",
+            "passwordMismatch": "The passwords do not match.",
+            "passwordChanged": "Password changed. Other devices have been signed out.",
+            "errors": {
+                "invalid_credentials": "Wrong username or password.",
+                "account_locked": "Too many failed attempts – the account is temporarily locked. Try again later or ask an admin.",
+                "rate_limited": "Too many failed attempts from this device. Please try again later.",
+                "unreachable": "The sign-in service is not reachable.",
+                "unknown": "Sign-in failed."
+            }
+        },
+        "users": {
+            "title": "Users",
+            "create": "Create user",
+            "created": "User \"{{name}}\" created.",
+            "role": "Role",
+            "roles": {
+                "admin": "Admin",
+                "user": "User"
+            },
+            "libraryWrite": "Library upload",
+            "libraryWriteHint": "May upload files to the library (deleting stays admin-only).",
+            "active": "Active",
+            "disabled": "disabled",
+            "locked": "locked",
+            "lastLogin": "Last sign-in",
+            "resetPassword": "Reset password",
+            "resetPasswordFor": "New password for {{name}}",
+            "passwordReset": "Password for {{name}} set, all sessions ended.",
+            "unlock": "Unlock",
+            "confirmDelete": "Delete account \"{{name}}\"? Tonies and boxes stay assigned to the owner.",
+            "usernameRule": "2–32 characters: letters, digits, dot, underscore, hyphen.",
+            "linkOwner": "Existing owner",
+            "linkOwnerHint": "An owner without an account (e.g. from the previous assignment) is taken over with all tonies. Leave empty = new owner.",
+            "newOwner": "Create new owner",
+            "adminOnly": "User management is for admins only."
+        },
+        "boxes": {
+            "title": "Box owners",
+            "poll": "Check now",
+            "pollHint": "Immediately checks which tonie was last placed on which box.",
+            "explanation": "A tonie without an owner that is placed on a box automatically belongs to that box's owner. Tonies that already belong to someone are not reassigned.",
+            "none": "The server does not know any box yet.",
+            "noneOwn": "No box is assigned to you yet.",
+            "name": "Box",
+            "id": "ID",
+            "owner": "Owner",
+            "noOwner": "no owner",
+            "lastTonie": "Last placed"
+        },
+        "hints": {
+            "autoAssigned": "\"{{tonie}}\" was automatically assigned to {{boxOwner}} (placed on box {{box}}).",
+            "reassigned": "\"{{tonie}}\" was moved from {{boxOwner}} to {{tonieOwner}}.",
+            "foreign": "Tonie \"{{tonie}}\" of {{tonieOwner}} was placed on {{boxOwner}}'s box ({{box}}).",
+            "foreignRepeated": "Tonie \"{{tonie}}\" of {{tonieOwner}} was placed {{count}}× on {{boxOwner}}'s box ({{box}}).",
+            "acknowledge": "Got it"
+        }
     },
     "community": {
         "attribution": {

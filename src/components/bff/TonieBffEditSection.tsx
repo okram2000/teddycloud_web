@@ -8,9 +8,10 @@
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Divider } from "antd";
+import { Divider, Tag } from "antd";
 
 import { useBff } from "../../bff/BffContext";
+import { useAuth } from "../../bff/AuthContext";
 import type { BffEditorHandle } from "./bffEditorTypes";
 import { TonieCategoryEditor } from "./TonieCategoryEditor";
 import { TonieNotesEditor } from "./TonieNotesEditor";
@@ -29,6 +30,7 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
     ({ tonieUid, open, onDirtyChange }, ref) => {
         const { t } = useTranslation();
         const { available } = useBff();
+        const { isAdmin, user } = useAuth();
 
         const ownerRef = useRef<BffEditorHandle>(null);
         const categoryRef = useRef<BffEditorHandle>(null);
@@ -74,7 +76,13 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
                 <Divider orientation="horizontal" titlePlacement="left">
                     {t("bff.owners.title")}
                 </Divider>
-                <TonieOwnerEditor ref={ownerRef} tonieUid={tonieUid} open={open} onDirtyChange={handleOwnerDirty} />
+                {/* Umhaengen darf nur der Admin (ADR 0002); ein Benutzer sieht hier
+                    nur eigene Figuren, also ist er selbst der Besitzer. */}
+                {isAdmin ? (
+                    <TonieOwnerEditor ref={ownerRef} tonieUid={tonieUid} open={open} onDirtyChange={handleOwnerDirty} />
+                ) : (
+                    <Tag>{user?.ownerName}</Tag>
+                )}
 
                 <Divider orientation="horizontal" titlePlacement="left">
                     {t("bff.categories.title")}

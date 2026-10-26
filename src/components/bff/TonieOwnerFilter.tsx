@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Flex, Select, Tooltip } from "antd";
-import { SettingOutlined } from "@ant-design/icons";
+import { SettingOutlined, UserOutlined } from "@ant-design/icons";
 
 import { bffApi, BffRequestError } from "../../bff/bffApi";
 import { useBff } from "../../bff/BffContext";
@@ -17,6 +17,7 @@ import type { BffOwner } from "../../types/bffTypes";
 import { useTeddyCloud } from "../../contexts/TeddyCloudContext";
 import { NotificationTypeEnum } from "../../types/teddyCloudNotificationTypes";
 import { OwnerManagerModal } from "./OwnerManagerModal";
+import { useAuth } from "../../bff/AuthContext";
 
 interface TonieOwnerFilterProps {
     /**
@@ -40,6 +41,7 @@ export const TonieOwnerFilter = ({ selectedOwnerId, onSelectOwner, onFilterChang
     const { t } = useTranslation();
     const { available } = useBff();
     const { addNotification } = useTeddyCloud();
+    const { authEnabled, user, isAdmin } = useAuth();
 
     const [owners, setOwners] = useState<BffOwner[]>([]);
     const [managerOpen, setManagerOpen] = useState(false);
@@ -101,6 +103,18 @@ export const TonieOwnerFilter = ({ selectedOwnerId, onSelectOwner, onFilterChang
     return (
         <>
             <Flex gap={8} align="center">
+                {/* "Meine Tonies" (ADR 0002): Abkuerzung auf den eigenen Besitzer. */}
+                {authEnabled && user !== null && (
+                    <Button
+                        size="small"
+                        id="filter-my-tonies"
+                        icon={<UserOutlined />}
+                        type={selectedOwnerId === user.ownerId ? "primary" : "default"}
+                        onClick={() => onSelectOwner(selectedOwnerId === user.ownerId ? undefined : user.ownerId)}
+                    >
+                        {t("bff.owners.myTonies")}
+                    </Button>
+                )}
                 <Select
                     allowClear
                     size="small"
@@ -114,9 +128,11 @@ export const TonieOwnerFilter = ({ selectedOwnerId, onSelectOwner, onFilterChang
                     }))}
                     onChange={(value?: number) => onSelectOwner(value)}
                 />
-                <Tooltip title={t("bff.owners.manageTitle")}>
-                    <Button size="small" icon={<SettingOutlined />} onClick={() => setManagerOpen(true)} />
-                </Tooltip>
+                {isAdmin && (
+                    <Tooltip title={t("bff.owners.manageTitle")}>
+                        <Button size="small" icon={<SettingOutlined />} onClick={() => setManagerOpen(true)} />
+                    </Tooltip>
+                )}
             </Flex>
 
             <OwnerManagerModal

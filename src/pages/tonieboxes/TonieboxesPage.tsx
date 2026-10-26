@@ -9,12 +9,16 @@ import { TonieboxesList } from "../../components/tonieboxes/tonieboxeslist/Tonie
 
 import { useNewBoxesAllowed } from "../../hooks/getsettings/useGetSettingNewBoxesAllowed";
 import { useTonieboxes } from "../../hooks/useTonieboxes";
+import { useRef } from "react";
+import { BoxOwnersPanel } from "../../components/bff/BoxOwnersPanel";
+import { OwnershipHints, type OwnershipHintsHandle } from "../../components/bff/OwnershipHints";
 
 export const TonieboxesPage = () => {
     const { t } = useTranslation();
 
     const newBoxesAllowed = useNewBoxesAllowed();
     const { tonieboxes } = useTonieboxes();
+    const hintsRef = useRef<OwnershipHintsHandle>(null);
 
     return (
         <>
@@ -42,6 +46,9 @@ export const TonieboxesPage = () => {
                             style={{ margin: "16px 0" }}
                         />
                     )}
+
+                    <OwnershipHints ref={hintsRef} />
+                    <BoxOwnersPanel onPolled={() => hintsRef.current?.reload()} />
 
                     <TonieboxesList tonieboxCards={tonieboxes} />
                 </StyledContent>

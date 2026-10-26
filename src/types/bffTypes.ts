@@ -19,6 +19,9 @@ export interface BffInfo {
         owners: boolean;
         customTonies: boolean;
         customImages: boolean;
+        /** Login und Rechte (ADR 0002). Fehlt bei aelteren BFF-Versionen. */
+        auth?: boolean;
+        boxes?: boolean;
     };
     ownership: string[];
 }
@@ -41,8 +44,8 @@ export interface BffCategory {
 }
 
 /**
- * Besitzer einer Figur - "Multi-User light": mehrere Leute teilen dieselbe
- * Cloud und wollen sehen, wem welche Figur gehoert. Kein Login, kein Konto.
+ * Besitzer einer Figur. Seit ADR 0002 kann ein Besitzer mit einem Konto
+ * verknuepft sein (userId/username), muss aber nicht ("Oma" ohne Login).
  */
 export interface BffOwner {
     id: number;
@@ -51,6 +54,8 @@ export interface BffOwner {
     createdAt: string;
     /** Nur bei der Liste gefuellt. */
     tonieCount?: number;
+    userId?: number | null;
+    username?: string | null;
 }
 
 /** Zuordnung Figur -> Besitzer, wie sie die Uebersicht am Stueck holt. */
@@ -59,6 +64,50 @@ export interface BffOwnerAssignment {
     ownerId: number;
     ownerName: string;
     color: string | null;
+}
+
+/** Ein Benutzerkonto. Jeder Benutzer ist zugleich ein Besitzer (ownerId). */
+export interface BffUser {
+    id: number;
+    username: string;
+    role: "admin" | "user";
+    ownerId: number;
+    ownerName: string;
+    disabled: boolean;
+    /** Darf in die Library hochladen. */
+    libraryWrite: boolean;
+    lockedUntil: string | null;
+    lastLoginAt: string | null;
+    createdAt: string;
+    updatedAt: string;
+}
+
+/** Eine Box aus /api/v2/boxes - Core-Daten plus Besitz. */
+export interface BffBox {
+    id: string;
+    name: string;
+    commonName: string;
+    model: string;
+    owner: { id: number; name: string; color: string | null } | null;
+    lastRuid: string | null;
+    lastRuidTime: number | null;
+}
+
+/** Hinweis zur Besitz-Zuordnung, siehe docs/adr/0002 im Projekt-Root. */
+export interface BffOwnershipEvent {
+    id: number;
+    kind: "auto_assigned" | "foreign_tonie" | "reassigned";
+    tonieUid: string;
+    boxId: string | null;
+    tonieOwnerId: number | null;
+    tonieOwnerName: string | null;
+    /** Bei "reassigned": der vorherige Besitzer. */
+    boxOwnerId: number | null;
+    boxOwnerName: string | null;
+    occurrences: number;
+    firstAt: string;
+    lastAt: string;
+    acknowledgedAt: string | null;
 }
 
 /** Ein Eintrag aus tonies.custom.json im Format des offiziellen Katalogs. */

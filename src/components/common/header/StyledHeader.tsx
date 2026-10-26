@@ -18,6 +18,8 @@ import { CommunitySubNav } from "../../community/CommunitySubNav";
 import { SettingsSubNav } from "../../settings/SettingsSubNav";
 import { ToniesSubNav } from "../../tonies/ToniesSubNav";
 import { TonieboxesSubNav } from "../../tonieboxes/TonieboxesSubNav";
+import { UserMenu } from "../../bff/auth/UserMenu";
+import { useAuth } from "../../../bff/AuthContext";
 
 const { useToken } = theme;
 
@@ -138,16 +140,22 @@ export const StyledHeader = ({ themeSwitch, themeMode }: { themeSwitch: React.Re
         [isMobile, setCurrentTCSection, setSubNavOpen, setNavOpen]
     );
 
+    const { isAdmin } = useAuth();
+
     // Main Navigation Items
     const mainNav: MenuProps["items"] = useMemo(
         () => [
             { key: "/", label: <NavItem title={t("home.navigationTitle")} to="/" /> },
             { key: "tonies", label: <NavItem title={t("tonies.navigationTitle")} to="/tonies" /> },
             { key: "tonieboxes", label: <NavItem title={t("tonieboxes.navigationTitle")} to="/tonieboxes" /> },
-            { key: "settings", label: <NavItem title={t("settings.navigationTitle")} to="/settings" /> },
+            // Reason: die Core-Einstellungen darf nur ein Admin aendern (ADR 0002) -
+            // fuer Benutzer waere der Bereich eine Sammlung von 403-Fehlern.
+            ...(isAdmin
+                ? [{ key: "settings", label: <NavItem title={t("settings.navigationTitle")} to="/settings" /> }]
+                : []),
             { key: "community", label: <NavItem title={t("community.navigationTitle")} to="/community" /> },
         ],
-        [NavItem, t]
+        [NavItem, t, isAdmin]
     );
 
     // Get selected navigation key
@@ -185,7 +193,7 @@ export const StyledHeader = ({ themeSwitch, themeMode }: { themeSwitch: React.Re
                     mode="horizontal"
                     items={mainNav}
                     selectedKeys={[selectedKey]}
-                    style={{ width: "calc(100vw - 510px)" }}
+                    style={{ width: "calc(100vw - 610px)" }}
                 />
             </HiddenMobile>
 
@@ -194,6 +202,7 @@ export const StyledHeader = ({ themeSwitch, themeMode }: { themeSwitch: React.Re
                 {themeSwitch}
                 <StyledLanguageSwitcher />
                 <NotificationButton notificationCount={unconfirmedCount} />
+                <UserMenu />
 
                 <HiddenDesktop style={{ marginLeft: 8 }}>
                     <Button type="primary" icon={<MenuOutlined />} onClick={() => setNavOpen(true)} />

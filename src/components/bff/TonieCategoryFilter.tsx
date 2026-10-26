@@ -14,6 +14,7 @@ import { SettingOutlined } from "@ant-design/icons";
 
 import { bffApi, BffRequestError } from "../../bff/bffApi";
 import { useBff } from "../../bff/BffContext";
+import { useAuth } from "../../bff/AuthContext";
 import type { BffCategory } from "../../types/bffTypes";
 import { useTeddyCloud } from "../../contexts/TeddyCloudContext";
 import { NotificationTypeEnum } from "../../types/teddyCloudNotificationTypes";
@@ -43,6 +44,8 @@ export const TonieCategoryFilter = ({
     onFilterChange,
 }: TonieCategoryFilterProps) => {
     const { t } = useTranslation();
+    // Umbenennen/Loeschen globaler Kategorien ist Admin-Sache (ADR 0002).
+    const { isAdmin } = useAuth();
     const { available } = useBff();
     const { addNotification } = useTeddyCloud();
 
@@ -119,9 +122,11 @@ export const TonieCategoryFilter = ({
                     }))}
                     onChange={(value?: number) => onSelectCategory(value)}
                 />
-                <Tooltip title={t("bff.categories.manageTitle")}>
-                    <Button size="small" icon={<SettingOutlined />} onClick={() => setManagerOpen(true)} />
-                </Tooltip>
+                {isAdmin && (
+                    <Tooltip title={t("bff.categories.manageTitle")}>
+                        <Button size="small" icon={<SettingOutlined />} onClick={() => setManagerOpen(true)} />
+                    </Tooltip>
+                )}
             </Flex>
 
             <CategoryManagerModal

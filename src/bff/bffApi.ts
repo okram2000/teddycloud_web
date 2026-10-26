@@ -18,7 +18,16 @@ import type {
     BffNote,
     BffOwner,
     BffOwnerAssignment,
+    BffUser,
+    BffBox,
+    BffOwnershipEvent,
 } from "../types/bffTypes";
+
+/**
+ * Wird gefeuert, wenn der BFF 401 meldet (Session abgelaufen, abgemeldet).
+ * AuthContext hoert darauf und zeigt wieder die Login-Seite.
+ */
+export const BFF_UNAUTHORIZED_EVENT = "bff-unauthorized";
 
 export const bffBaseUrl = (): string =>
     (import.meta.env.VITE_APP_TEDDYCLOUD_BFF_URL || "").replace(/\/+$/, "");
@@ -49,7 +58,9 @@ const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
 
     let response: Response;
     try {
-        response = await fetch(`${base}${path}`, init);
+        // Reason: das Session-Cookie (ADR 0002) muss auch im Dev-Stack mit, wo
+        // der BFF ein anderer Origin (Port) ist als die Oberflaeche.
+        response = await fetch(`${base}${path}`, { credentials: "include", ...init });
     } catch (err) {
         // Reason: ein nicht laufender Sidecar darf die Oberflaeche nicht
         // haerter treffen als noetig - er ist optional.
@@ -61,6 +72,9 @@ const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
             error: "unknown",
             message: response.statusText,
         }))) as BffError;
+        if (response.status === 401 && !path.startsWith("/api/v2/auth/")) {
+            window.dispatchEvent(new Event(BFF_UNAUTHORIZED_EVENT));
+        }
         throw new BffRequestError(response.status, body);
     }
 
@@ -77,6 +91,50 @@ const jsonInit = (method: string, body: unknown): RequestInit => ({
 export const bffApi = {
     /** Feature-Discovery. Wirft, wenn der Sidecar nicht laeuft. */
     info: (): Promise<BffInfo> => request<BffInfo>("/api/info"),
+
+    /* ---- Anmeldung und Konten (ADR 0002) ---- */
+
+    login: (username: string, password: string): Promise<{ user: BffUser }> =>
+        request("/api/v2/auth/login", jsonInit("POST", { username, password })),
+
+    logout: (): Promise<void> => request("/api/v2/auth/logout", { method: "POST" }),
+
+    me: (): Promise<{ user: BffUser }> => request("/api/v2/auth/me"),
+
+    changePassword: (currentPassword: string, newPassword: string): Promise<void> =>
+        request("/api/v2/auth/password", jsonInit("POST", { currentPassword, newPassword })),
+
+    listUsers: (): Promise<{ users: BffUser[] }> => request("/api/v2/users"),
+
+    createUser: (input: {
+        username: string;
+        password: string;
+        role: "admin" | "user";
+        ownerId?: number;
+        libraryWrite?: boolean;
+    }): Promise<BffUser> => request("/api/v2/users", jsonInit("POST", input)),
+
+    updateUser: (
+        id: number,
+        patch: { role?: "admin" | "user"; disabled?: boolean; libraryWrite?: boolean; password?: string; unlock?: boolean }
+    ): Promise<BffUser> => request(`/api/v2/users/${id}`, jsonInit("PATCH", patch)),
+
+    deleteUser: (id: number): Promise<void> => request(`/api/v2/users/${id}`, { method: "DELETE" }),
+
+    /* ---- Boxen und Besitz-Hinweise ---- */
+
+    listBoxes: (): Promise<{ boxes: BffBox[] }> => request("/api/v2/boxes"),
+
+    setBoxOwner: (boxId: string, ownerId: number | null): Promise<{ boxId: string; owner: BffBox["owner"] }> =>
+        request(`/api/v2/boxes/${encodeURIComponent(boxId)}/owner`, jsonInit("PUT", { ownerId })),
+
+    pollBoxes: (): Promise<{ results: unknown[] }> => request("/api/v2/boxes/poll", { method: "POST" }),
+
+    listOwnershipEvents: (openOnly = true): Promise<{ events: BffOwnershipEvent[] }> =>
+        request(`/api/v2/ownership-events${openOnly ? "?open=1" : ""}`),
+
+    acknowledgeOwnershipEvent: (id: number): Promise<BffOwnershipEvent> =>
+        request(`/api/v2/ownership-events/${id}/ack`, { method: "POST" }),
 
     /* ---- Notizen ---- */
 

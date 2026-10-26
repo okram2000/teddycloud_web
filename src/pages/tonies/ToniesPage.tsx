@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
@@ -13,6 +13,7 @@ import { useTonieboxContentOverlay } from "../../hooks/useTonieboxContentOverlay
 import { useTonies } from "../../hooks/useTonies";
 import { TonieCategoryFilter } from "../../components/bff/TonieCategoryFilter";
 import { TonieOwnerFilter } from "../../components/bff/TonieOwnerFilter";
+import { OwnershipHints, type OwnershipHintsHandle } from "../../components/bff/OwnershipHints";
 
 export const ToniesPage = () => {
     const { t } = useTranslation();
@@ -71,6 +72,16 @@ export const ToniesPage = () => {
         });
     }, [tonies, categoryRuids, ownerRuids]);
 
+    const hintsRef = useRef<OwnershipHintsHandle>(null);
+    const tonieName = useCallback(
+        (ruid: string) => {
+            const tonie = tonies.find((candidate) => (candidate.ruid || "").toLowerCase() === ruid);
+            if (!tonie) return undefined;
+            return [tonie.tonieInfo.series, tonie.tonieInfo.episode].filter(Boolean).join(" – ") || undefined;
+        },
+        [tonies]
+    );
+
     const handleUpdate = (updatedTonieCard: TonieCardProps) => {
         setTonies((prevTonies) =>
             prevTonies.map((tonie) => (tonie.ruid === updatedTonieCard.ruid ? updatedTonieCard : tonie))
@@ -121,6 +132,7 @@ export const ToniesPage = () => {
                             />
                         </div>
                     </div>
+                    <OwnershipHints ref={hintsRef} tonieName={tonieName} />
                     {loading ? (
                         <LoadingSpinner />
                     ) : (

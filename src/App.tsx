@@ -8,6 +8,8 @@ import { StyledHeader } from "./components/common/header/StyledHeader";
 import { AudioProvider } from "./contexts/AudioContext";
 import { TeddyCloudProvider } from "./contexts/TeddyCloudContext";
 import { BffProvider } from "./bff/BffContext";
+import { AuthProvider } from "./bff/AuthContext";
+import { AuthGate } from "./components/bff/auth/AuthGate";
 
 import { Error404Page } from "./pages/Error404Page";
 import { ChangelogPage } from "./pages/community/ChangelogPage";
@@ -32,6 +34,7 @@ import { NotificationsListPage } from "./pages/settings/NotificationsListPage";
 import { RtnlPage } from "./pages/settings/RtnlPage";
 import { SettingsPage } from "./pages/settings/SettingsPage";
 import { CertificatesPage } from "./pages/settings/certificates/CertificatesPage";
+import { UsersPage } from "./pages/settings/UsersPage";
 
 import { TonieboxesPage } from "./pages/tonieboxes/TonieboxesPage";
 import { BoxSetupPage } from "./pages/tonieboxes/boxsetup/BoxSetupPage";
@@ -151,8 +154,12 @@ function App() {
             }}
         >
             {effectiveThemeMode === "matrix" && <MatrixRain />}
+            {/* Reason: BFF und Login stehen vor dem TeddyCloudProvider - der fragt
+                beim Start schon Core-Endpunkte ab, die ohne Session 401 liefern. */}
+            <BffProvider>
+            <AuthProvider>
+            <AuthGate>
             <TeddyCloudProvider>
-                <BffProvider>
                 <div className="App">
                     <Layout style={{ minHeight: "100vh" }}>
                         <Router basename={import.meta.env.VITE_APP_TEDDYCLOUD_WEB_BASE}>
@@ -219,6 +226,7 @@ function App() {
                                         <Route path="/settings" element={<SettingsPage />} />
                                         <Route path="/settings/guisettings" element={<GUISettingsPage />} />
                                         <Route path="/settings/certificates" element={<CertificatesPage />} />
+                                        <Route path="/settings/users" element={<UsersPage />} />
                                         <Route path="/settings/rtnl" element={<RtnlPage />} />
                                         <Route path="/settings/notifications" element={<NotificationsListPage />} />
                                         <Route path="/settings/plugin/:pluginId" element={<PluginPage />} />
@@ -253,8 +261,10 @@ function App() {
                         </Router>
                     </Layout>
                 </div>
-                </BffProvider>
             </TeddyCloudProvider>
+            </AuthGate>
+            </AuthProvider>
+            </BffProvider>
         </ConfigProvider>
     );
 }

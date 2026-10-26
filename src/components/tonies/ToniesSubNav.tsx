@@ -19,10 +19,12 @@ import i18n from "../../i18n";
 import { useTeddyCloud } from "../../contexts/TeddyCloudContext";
 import { StyledSubMenu } from "../common/StyledComponents";
 import ToniesCustomJsonEditor from "./ToniesCustomJsonEditor";
+import { useAuth } from "../../bff/AuthContext";
 import { TeddyCloudSection } from "../../types/pluginsMetaTypes";
 
 export const ToniesSubNav = () => {
     const { t } = useTranslation();
+    const { isAdmin } = useAuth();
     const { setNavOpen, setSubNavOpen, setCurrentTCSection, plugins } = useTeddyCloud();
     const [showAddCustomTonieModal, setShowAddCustomTonieModal] = useState<boolean>(false);
     const [selectedKey, setSelectedKey] = useState("");
@@ -196,7 +198,8 @@ export const ToniesSubNav = () => {
             icon: React.createElement(SettingOutlined),
             title: t("tonies.system-sounds.navigationTitle"),
         },
-        {
+        // tonies.custom.json ist ein globaler Katalog - schreiben nur Admins (ADR 0002).
+        ...(isAdmin ? [{
             key: "custom-json",
             label: (
                 <label
@@ -217,7 +220,7 @@ export const ToniesSubNav = () => {
             },
             icon: React.createElement(UserAddOutlined),
             title: t("tonies.addToniesCustomJsonEntry"),
-        },
+        }] : []),
 
         ...pluginItems,
     ];
