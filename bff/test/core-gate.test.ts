@@ -91,11 +91,15 @@ const CORE_ROUTES: [string, string, Expect][] = [
     ["GET", "/robots.txt", open],
     ["POST", "/web/irgendwas", adminOnly],
     // Box-API und Cloud-Proxy ueber HTTP: nie
-    ["GET", "/v1/time", blocked],
     ["GET", "/v2/content/0123456789abcdef", blocked],
     ["POST", "/v3/freshness-check", blocked],
     ["GET", "/reverse/x", blocked],
     ["GET", "/V1/claim", blocked],
+    // Ausnahme: Statusanzeige im Header
+    ["GET", "/v1/time", loggedIn],
+    ["GET", "/reverse/v1/time", loggedIn],
+    ["POST", "/v1/time", blocked],
+    ["GET", "/api/plugins/getPlugins", loggedIn],
     ["GET", "/%76%31/claim", blocked],
     // lesend fuer alle Eingeloggten
     ["GET", "/api/toniesJson", loggedIn],
