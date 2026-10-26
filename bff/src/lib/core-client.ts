@@ -46,6 +46,14 @@ export interface CoreTonieInfo {
     tracks: string[];
 }
 
+/** Eine Box aus /api/getBoxes (src/src/handler_api.c:346). */
+export interface CoreBox {
+    ID: string;
+    commonName: string;
+    boxName: string;
+    boxModel: string;
+}
+
 /** Ein Tag-Verzeichnis aus /api/getTagIndex. */
 export interface CoreTag {
     ruid: string;
@@ -121,6 +129,33 @@ export const coreClient = {
         if (text !== "OK") {
             throw new CoreError(`Reload-Trigger lieferte '${text}' statt 'OK'`);
         }
+    },
+
+    /**
+     * Holt einen JSON-Endpunkt des Cores unveraendert (fuer die gefilterten
+     * Durchreichungen in routes/core-gate.ts).
+     */
+    async getRawJson<T>(pathWithQuery: string): Promise<T> {
+        const response = await request(pathWithQuery);
+        return (await response.json()) as T;
+    },
+
+    /** Box-Liste aus /api/getBoxes (Overlay-IDs und Namen). */
+    async getBoxes(): Promise<CoreBox[]> {
+        const body = await this.getRawJson<{ boxes?: CoreBox[] }>("/api/getBoxes");
+        return body.boxes ?? [];
+    },
+
+    /**
+     * Liest einen Wert aus dem Overlay einer Box.
+     *
+     * @param overlay Overlay-ID aus /api/getBoxes.
+     */
+    async getBoxSetting(key: string, overlay: string): Promise<string> {
+        const response = await request(
+            `/api/settings/get/${encodeURIComponent(key)}?overlay=${encodeURIComponent(overlay)}`
+        );
+        return (await response.text()).trim();
     },
 
     /** Liest einen einzelnen Konfigurationswert (nur lesend, nie schreibend ueber die Datei). */

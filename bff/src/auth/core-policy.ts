@@ -1,0 +1,145 @@
+/**
+ * Zugriffsregeln fuer die rohe Core-API hinter Caddy `forward_auth`
+ * (ADR 0002, Entscheidung 2).
+ *
+ * Caddy fragt fuer jede Anfrage an den Core GET /api/v2/auth/forward und
+ * reicht Methode und URI in X-Forwarded-Method / X-Forwarded-Uri mit. Diese
+ * reine Funktion entscheidet. Grundsatz: **Whitelist fuer Benutzer**, alles
+ * Unbekannte ist 403 - auch GET, weil der Core schreibende Trigger als GET
+ * anbietet (/api/triggerWriteConfig, /api/toniesJsonUpdate ...).
+ */
+
+import type { User } from "../db/users-repo.ts";
+
+export type CoreDecision = { allow: true } | { allow: false; status: 401 | 403; reason: string };
+
+const ALLOW: CoreDecision = { allow: true };
+const deny = (status: 401 | 403, reason: string): CoreDecision => ({ allow: false, status, reason });
+
+/**
+ * Box-API und Cloud-Reverse-Proxy: der Core beantwortet sie auch auf dem
+ * Web-Port, ohne Client-Zertifikat. Ueber Caddy gibt es dafuer keinen Grund.
+ */
+const BOX_API = /^\/(v1|v2|v3)(\/|$)|^\/reverse/i;
+
+/** Pfade mit API-Charakter; alles andere ist statische Auslieferung (UI, Bilder). */
+const API_SPACE = /^\/(api|content|cache)(\/|$)/i;
+
+/** Lesende Core-Endpunkte, die jeder eingeloggte Benutzer braucht. */
+const USER_READ_EXACT = new Set([
+    "/api/stats",
+    "/api/toniesJson",
+    "/api/toniesCustomJson",
+    "/api/toniesJsonSearch",
+    "/api/tonieboxesJson",
+    "/api/tonieboxesCustomJson",
+    "/api/fileIndex",
+    "/api/fileIndexV2",
+    "/api/settings/getIndex",
+    "/api/sse",
+    "/api/plugins/get",
+    "/api/cacheStats",
+]);
+
+const USER_READ_PREFIX = [
+    "/api/settings/get/",
+    // Musik bleibt fuer alle: Audio, Library-Downloads, Cache-Bilder.
+    "/content/download/",
+    "/cache/",
+];
+
+/** Uploads in die Library - nur mit dem Recht library_write (ADR 0002). */
+const LIBRARY_WRITE = new Set(["/api/fileUpload", "/api/pcmUpload", "/api/tafUpload", "/api/dirCreate", "/api/fileEncode"]);
+
+const CONTENT_JSON = /^\/content\/json\/(get|set)\/([0-9a-f]{16})$/i;
+
+export type TonieOwnerLookup = (ruid: string) => number | null;
+
+const isRead = (method: string): boolean => method === "GET" || method === "HEAD";
+
+/**
+ * Zerlegt die weitergereichte URI.
+ *
+ * @returns null, wenn sie nicht sauber dekodierbar ist oder Pfad-Tricks enthaelt.
+ */
+export const parseForwardedUri = (uri: string): { path: string; query: URLSearchParams } | null => {
+    if (!uri.startsWith("/")) return null;
+    const [rawPath = "", rawQuery = ""] = uri.split(/\?(.*)/s, 2);
+    let path: string;
+    try {
+        path = decodeURIComponent(rawPath);
+    } catch {
+        return null;
+    }
+    // Reason: der Core kanonisiert Pfade selbst, aber die Entscheidung hier
+    // muss auf genau dem Pfad fallen, den der Core am Ende bedient.
+    if (path.includes("..") || path.includes("\\") || path.includes("\0") || path.includes("//")) return null;
+    return { path, query: new URLSearchParams(rawQuery) };
+};
+
+/**
+ * Entscheidet ueber eine Anfrage an den Core.
+ *
+ * @param method Urspruengliche HTTP-Methode.
+ * @param uri Urspruengliche URI inkl. Query (X-Forwarded-Uri).
+ * @param user Eingeloggter Benutzer oder null.
+ * @param lookup Besitzer einer Figur (Owner-ID oder null).
+ */
+export const coreDecision = (
+    method: string,
+    uri: string,
+    user: User | null,
+    lookup: TonieOwnerLookup
+): CoreDecision => {
+    const verb = method.toUpperCase();
+    const parsed = parseForwardedUri(uri);
+    if (parsed === null) return deny(403, "Ungueltiger Pfad.");
+    const { path, query } = parsed;
+
+    if (BOX_API.test(path)) return deny(403, "Box-API nur ueber mTLS auf Port 443.");
+
+    if (!API_SPACE.test(path)) {
+        // Statische Dateien (Web-UI, custom_img, Plugins) braucht schon die Login-Seite.
+        if (isRead(verb)) return ALLOW;
+        if (user === null) return deny(401, "Bitte zuerst anmelden.");
+        return user.role === "admin" ? ALLOW : deny(403, "Nur fuer Admins.");
+    }
+
+    if (user === null) return deny(401, "Bitte zuerst anmelden.");
+    if (user.role === "admin") return ALLOW;
+
+    const ownsTonie = (ruid: string): boolean => lookup(ruid.toLowerCase()) === user.ownerId;
+
+    const contentJson = CONTENT_JSON.exec(path);
+    if (contentJson !== null) {
+        const [, action, ruid = ""] = contentJson;
+        if (action === "get" && !isRead(verb)) return deny(403, "Methode nicht erlaubt.");
+        if (action === "set" && verb !== "POST") return deny(403, "Methode nicht erlaubt.");
+        // Reason: overlay waehlt die Einstellungen einer anderen Box und damit
+        // ggf. ein anderes Content-Verzeichnis - das ist Admin-Sache.
+        if (query.has("overlay")) return deny(403, "overlay nur fuer Admins.");
+        return ownsTonie(ruid) ? ALLOW : deny(403, "Diese Figur gehoert dir nicht.");
+    }
+
+    if (isRead(verb)) {
+        if (path === "/api/getTagInfo") {
+            const ruid = query.get("ruid") ?? "";
+            return /^[0-9a-f]{16}$/i.test(ruid) && ownsTonie(ruid) ? ALLOW : deny(403, "Diese Figur gehoert dir nicht.");
+        }
+        if (USER_READ_EXACT.has(path)) return ALLOW;
+        if (USER_READ_PREFIX.some((prefix) => path.startsWith(prefix))) return ALLOW;
+        // Reine Lese-Auslieferung von Content-Dateien (Audio-Streaming im Player).
+        if (/^\/content\/(?!json\/(get|set)\/)/.test(path)) return ALLOW;
+        return deny(403, "Nur fuer Admins.");
+    }
+
+    if (verb === "POST" && LIBRARY_WRITE.has(path)) {
+        if (!user.libraryWrite) return deny(403, "Hochladen in die Library ist nicht freigegeben.");
+        if (query.get("special") !== "library" || query.has("overlay")) {
+            return deny(403, "Uploads nur in die Library.");
+        }
+        return ALLOW;
+    }
+
+    return deny(403, "Nur fuer Admins.");
+};
