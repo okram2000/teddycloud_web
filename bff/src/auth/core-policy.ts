@@ -60,6 +60,13 @@ const LIBRARY_WRITE = new Set(["/api/fileUpload", "/api/pcmUpload", "/api/tafUpl
  */
 const STATUS_PROBES = new Set(["/v1/time", "/reverse/v1/time"]);
 
+/**
+ * Feste Zielliste im Core (src/src/handler_reverse.c:64: GitHub-Versionen,
+ * MAC-Hersteller) - kein offener Proxy. Die UI nutzt sie fuer den
+ * Update-Hinweis und die Box-Erkennung.
+ */
+const REVERSE_GENERIC = /^\/reverseGeneric\/[A-Za-z0-9_]+(\/[^/]*)?$/;
+
 const CONTENT_JSON = /^\/content\/json\/(get|set)\/([0-9a-f]{16})$/i;
 
 export type TonieOwnerLookup = (ruid: string) => number | null;
@@ -105,7 +112,7 @@ export const coreDecision = (
     if (parsed === null) return deny(403, "Ungueltiger Pfad.");
     const { path, query } = parsed;
 
-    if (STATUS_PROBES.has(path) && isRead(verb)) {
+    if ((STATUS_PROBES.has(path) || REVERSE_GENERIC.test(path)) && isRead(verb)) {
         return user === null ? deny(401, "Bitte zuerst anmelden.") : ALLOW;
     }
     if (BOX_API.test(path)) return deny(403, "Box-API nur ueber mTLS auf Port 443.");
