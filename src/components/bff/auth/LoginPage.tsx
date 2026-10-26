@@ -9,6 +9,7 @@ import { Alert, Button, Card, Form, Input, Typography } from "antd";
 import { LockOutlined, UserOutlined } from "@ant-design/icons";
 
 import { useAuth } from "../../../bff/AuthContext";
+import logoImg from "../../../assets/logo.png";
 import { BffRequestError } from "../../../bff/bffApi";
 
 const { Title } = Typography;
@@ -50,14 +51,7 @@ export const LoginPage = () => {
         >
             <Card style={{ width: "100%", maxWidth: 380 }}>
                 <div style={{ textAlign: "center", marginBottom: 16 }}>
-                    <img
-                        src={`${import.meta.env.VITE_APP_TEDDYCLOUD_WEB_BASE}/img/logo.png`}
-                        alt=""
-                        style={{ height: 56 }}
-                        onError={(event) => {
-                            event.currentTarget.style.display = "none";
-                        }}
-                    />
+                    <img src={logoImg} alt="" style={{ height: 56 }} />
                     <Title level={3} style={{ marginTop: 8 }}>
                         {t("bff.auth.loginTitle")}
                     </Title>

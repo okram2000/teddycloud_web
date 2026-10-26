@@ -583,6 +583,8 @@ export const TonieCard: React.FC<{
             <Card
                 hoverable={false}
                 key={tonieCard.ruid}
+                // Fuer die E2E-Tests (e2e/ im Superrepo): Karten eindeutig finden.
+                data-ruid={tonieCard.ruid}
                 size="small"
                 style={{
                     background: selected ? token.colorBgTextHover : token.colorBgContainerDisabled,
