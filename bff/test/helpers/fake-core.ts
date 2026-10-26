@@ -14,6 +14,12 @@ export interface FakeCore {
     failReload: boolean;
     /** Antwort auf /api/getTagIndex. */
     tags: { ruid: string; uid: string }[];
+    /** Antwort auf /api/getBoxes. */
+    boxes: { ID: string; commonName: string; boxName: string; boxModel: string }[];
+    /** Werte fuer /api/settings/get/<key>?overlay=<id>, Schluessel "<key>|<overlay>". */
+    settings: Map<string, string>;
+    /** Simuliert "Tonie auf Box": setzt last_ruid und last_ruid_time des Overlays. */
+    placeTonie: (boxId: string, ruid: string, unixTime?: number) => void;
     stop: () => void;
 }
 
@@ -22,6 +28,9 @@ export const startFakeCore = (): FakeCore => {
         reloadCount: 0,
         failReload: false,
         tags: [] as { ruid: string; uid: string }[],
+        boxes: [] as FakeCore["boxes"],
+        settings: new Map<string, string>(),
+        clock: 1_700_000_000,
     };
 
     const server = Bun.serve({
@@ -38,6 +47,14 @@ export const startFakeCore = (): FakeCore => {
             }
             if (pathname === "/api/getTagIndex") {
                 return Response.json({ tags: state.tags });
+            }
+            if (pathname === "/api/getBoxes") {
+                return Response.json({ boxes: state.boxes });
+            }
+            if (pathname.startsWith("/api/settings/get/")) {
+                const key = decodeURIComponent(pathname.slice("/api/settings/get/".length));
+                const value = state.settings.get(`${key}|${searchParams.get("overlay") ?? ""}`);
+                return value === undefined ? new Response("not found", { status: 404 }) : new Response(value);
             }
             if (pathname === "/api/stats") {
                 return Response.json({ ok: true });
@@ -66,6 +83,18 @@ export const startFakeCore = (): FakeCore => {
         },
         set tags(value: { ruid: string; uid: string }[]) {
             state.tags = value;
+        },
+        get boxes() {
+            return state.boxes;
+        },
+        set boxes(value: FakeCore["boxes"]) {
+            state.boxes = value;
+        },
+        settings: state.settings,
+        placeTonie: (boxId: string, ruid: string, unixTime?: number) => {
+            state.clock = unixTime ?? state.clock + 1;
+            state.settings.set(`internal.last_ruid|${boxId}`, ruid);
+            state.settings.set(`internal.last_ruid_time|${boxId}`, String(state.clock));
         },
         stop: () => server.stop(true),
     };
