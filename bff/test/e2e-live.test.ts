@@ -5,7 +5,10 @@
  * von einer laufenden Umgebung abhaengig:
  *
  *   BFF_E2E_URL=http://localhost:3010 CORE_E2E_URL=http://localhost \
- *     bun test test/e2e-live.test.ts
+ *   E2E_USER=e2e-admin E2E_PASSWORD=... bun test test/e2e-live.test.ts
+ *
+ * Seit ADR 0002 braucht jede /api/v2-Route ein Login; die Suite meldet sich
+ * deshalb einmal als Admin an (E2E_USER/E2E_PASSWORD).
  *
  * Voraussetzung: die beiden synthetischen Tags aus docs/TESTBERICHT-bff.md
  * liegen unter data/content/default/.
@@ -20,7 +23,20 @@ const RUID = Bun.env.E2E_RUID ?? "e0040350c0ffee01";
 /** Praefix fuer alles, was dieser Lauf anlegt - erleichtert das Aufraeumen. */
 const PREFIX = "E2E-";
 
-const bff = async (path: string, init?: RequestInit): Promise<Response> => fetch(`${BFF}${path}`, init);
+let sessionCookie = "";
+
+const bff = async (path: string, init?: RequestInit): Promise<Response> =>
+    fetch(`${BFF}${path}`, { ...init, headers: { ...(init?.headers ?? {}), cookie: sessionCookie } });
+
+const login = async (): Promise<void> => {
+    const response = await fetch(`${BFF}/api/v2/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: Bun.env.E2E_USER ?? "e2e-admin", password: Bun.env.E2E_PASSWORD ?? "" }),
+    });
+    if (!response.ok) throw new Error(`Login fuer die E2E-Suite scheiterte: ${response.status}`);
+    sessionCookie = (response.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+};
 
 const bffJson = async <T>(path: string, init?: RequestInit): Promise<T> => {
     const response = await bff(path, init);
@@ -69,6 +85,7 @@ const describeLive = BFF === "" ? describe.skip : describe;
 
 describeLive("E2E gegen den laufenden Stack", () => {
     beforeAll(async () => {
+        await login();
         await cleanup();
     });
     afterAll(async () => {
