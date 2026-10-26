@@ -12,6 +12,8 @@ import { categoriesRepo, DuplicateCategoryError } from "../db/categories-repo.ts
 import { normalizeRuid, assertTonieExists } from "../lib/tonie-uid.ts";
 import { parseBody, parseIdParam } from "../lib/validate.ts";
 import { conflict, notFound, badRequest } from "../lib/http-errors.ts";
+import { ownersRepo } from "../db/owners-repo.ts";
+import { currentUser, isAdmin } from "../auth/session.ts";
 
 /** Farben kommen als Hex aus dem Ant-Design-Picker; null = keine Farbe. */
 const colorSchema = z
@@ -75,7 +77,13 @@ categoriesRoutes.delete("/categories/:id", (c) => {
 categoriesRoutes.get("/categories/:id/tonies", (c) => {
     const id = parseIdParam(c.req.param("id"), "Kategorie-ID");
     if (categoriesRepo.get(id) === null) throw notFound(`Keine Kategorie ${id}.`);
-    return c.json({ categoryId: id, tonieUids: categoriesRepo.listToniesForCategory(id) });
+    const user = currentUser(c);
+    const uids = categoriesRepo.listToniesForCategory(id);
+    if (isAdmin(user)) return c.json({ categoryId: id, tonieUids: uids });
+    // Reason: Kategorien sind global, ihre Figuren nicht - ein Benutzer sieht
+    // nur die eigenen darin.
+    const own = new Set(ownersRepo.listToniesForOwner(user.ownerId));
+    return c.json({ categoryId: id, tonieUids: uids.filter((uid) => own.has(uid)) });
 });
 
 /* ---------- Zuordnung ---------- */

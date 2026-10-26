@@ -7,8 +7,16 @@
 import { createApp } from "./app.ts";
 import { config } from "./config.ts";
 import { initDb, schemaVersion, closeDb } from "./db/database.ts";
+import { bootstrapAdminFromEnv } from "./auth/bootstrap.ts";
+import { sessionsRepo } from "./db/sessions-repo.ts";
 
 initDb();
+
+const bootstrap = await bootstrapAdminFromEnv();
+console.log(`[bff] ${bootstrap.message}`);
+// Abgelaufene Sessions einmal je Stunde wegraeumen.
+sessionsRepo.purgeExpired();
+setInterval(() => sessionsRepo.purgeExpired(), 3_600_000).unref();
 
 const app = createApp();
 
