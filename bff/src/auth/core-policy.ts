@@ -38,6 +38,9 @@ const USER_READ_EXACT = new Set([
     "/api/settings/getIndex",
     "/api/sse",
     "/api/plugins/get",
+    // Reason: der Core matcht per Praefix ("/api/plugins/get"); die UI ruft
+    // tatsaechlich diese laengere Form auf (TeddyCloudContext.fetchPlugins).
+    "/api/plugins/getPlugins",
     "/api/cacheStats",
 ]);
 
@@ -50,6 +53,12 @@ const USER_READ_PREFIX = [
 
 /** Uploads in die Library - nur mit dem Recht library_write (ADR 0002). */
 const LIBRARY_WRITE = new Set(["/api/fileUpload", "/api/pcmUpload", "/api/tafUpload", "/api/dirCreate", "/api/fileEncode"]);
+
+/**
+ * Ausnahme von der Box-API-Sperre: die Statusanzeige im Header fragt die Zeit
+ * vom Core und (per Reverse-Proxy) von der Tonie-Cloud ab. Rein lesend.
+ */
+const STATUS_PROBES = new Set(["/v1/time", "/reverse/v1/time"]);
 
 const CONTENT_JSON = /^\/content\/json\/(get|set)\/([0-9a-f]{16})$/i;
 
@@ -96,6 +105,9 @@ export const coreDecision = (
     if (parsed === null) return deny(403, "Ungueltiger Pfad.");
     const { path, query } = parsed;
 
+    if (STATUS_PROBES.has(path) && isRead(verb)) {
+        return user === null ? deny(401, "Bitte zuerst anmelden.") : ALLOW;
+    }
     if (BOX_API.test(path)) return deny(403, "Box-API nur ueber mTLS auf Port 443.");
 
     if (!API_SPACE.test(path)) {
