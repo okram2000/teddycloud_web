@@ -51,6 +51,7 @@ metaRoutes.get("/api/info", (c) =>
             owners: true,
             customTonies: true,
             customImages: true,
+            auth: true,
         },
         /** Was der BFF exklusiv besitzt - zur Dokumentation im Frontend. */
         ownership: ["tonies.custom.json", "tonieboxes.custom.json", "custom_img/**", "bff.db"],

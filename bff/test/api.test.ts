@@ -7,8 +7,8 @@ import { describe, expect, test, beforeEach, afterEach } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Hono } from "hono";
 import { createApp } from "../src/app.ts";
+import { asAccount, createAccount, type RequestTarget } from "./helpers/auth.ts";
 import { expectedSchemaVersion } from "../src/db/database.ts";
 import { freshDb } from "./helpers/db.ts";
 import { startFakeCore, type FakeCore } from "./helpers/fake-core.ts";
@@ -17,7 +17,9 @@ const RUID = "e0040350c0ffee01";
 const UNBEKANNT = "e0040350deadbeef";
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
 
-let app: Hono;
+// Reason: seit ADR 0002 braucht jede /api/v2-Route ein Login. Diese Datei
+// prueft die fachlichen Ablaeufe als Admin; Rechte stehen in auth-api.test.ts.
+let app: RequestTarget;
 let core: FakeCore;
 let dir: string;
 
@@ -57,7 +59,9 @@ beforeEach(async () => {
     Bun.env.BFF_CORE_URL = core.url;
 
     freshDb();
-    app = createApp();
+    const raw = createApp();
+    const admin = await createAccount(raw, "admin", "admin");
+    app = asAccount(raw, admin.cookie);
 });
 
 afterEach(async () => {
@@ -96,6 +100,7 @@ describe("Meta", () => {
             owners: true,
             customTonies: true,
             customImages: true,
+            auth: true,
         });
     });
 
@@ -366,7 +371,9 @@ describe("Besitzer", () => {
         expect(renamed.color).toBe("#f5222d");
 
         expect((await app.request(del(`/api/v2/owners/${created.id}`))).status).toBe(204);
-        expect((await json(await app.request("/api/v2/owners"))).owners).toEqual([]);
+        // Uebrig bleibt nur der Besitzer des Admin-Kontos, mit dem der Test laeuft.
+        const rest = (await json(await app.request("/api/v2/owners"))).owners;
+        expect(rest.map((owner: { name: string }) => owner.name)).toEqual(["admin"]);
     });
 
     test("weist einen doppelten Namen mit 409 ab", async () => {

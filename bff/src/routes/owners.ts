@@ -1,5 +1,8 @@
 /**
- * Besitzer und ihre Zuordnung zu Figuren ("Multi-User light", ohne Login).
+ * Besitzer und ihre Zuordnung zu Figuren.
+ *
+ * Seit ADR 0002 mit Rechten: schreiben und umhaengen nur Admins
+ * (auth/bff-policy.ts), ein Benutzer sieht nur sich selbst und seine Figuren.
  *
  *   /api/v2/owners                       Verwaltung
  *   /api/v2/owners/assignments           Alle Zuordnungen fuer die Uebersicht
@@ -17,6 +20,9 @@ import { ownersRepo, DuplicateOwnerError } from "../db/owners-repo.ts";
 import { normalizeRuid, assertTonieExists } from "../lib/tonie-uid.ts";
 import { parseBody, parseIdParam } from "../lib/validate.ts";
 import { conflict, notFound } from "../lib/http-errors.ts";
+import { OwnerHasAccountError } from "../db/owners-repo.ts";
+import { eventsRepo } from "../db/events-repo.ts";
+import { currentUser, isAdmin, type AppEnv } from "../auth/session.ts";
 
 /** Farben kommen als Hex aus dem Ant-Design-Picker; null = keine Farbe. */
 const colorSchema = z
@@ -43,15 +49,22 @@ const assignSchema = z.object({
     ownerId: z.number().int().positive().nullable(),
 });
 
-export const ownersRoutes = new Hono();
+export const ownersRoutes = new Hono<AppEnv>();
 
 /* ---------- Verwaltung ---------- */
 
-ownersRoutes.get("/owners", (c) => c.json({ owners: ownersRepo.list() }));
+ownersRoutes.get("/owners", (c) => {
+    const user = currentUser(c);
+    const owners = ownersRepo.list();
+    return c.json({ owners: isAdmin(user) ? owners : owners.filter((owner) => owner.id === user.ownerId) });
+});
 
 // Reason: vor "/owners/:id" registriert, damit 'assignments' nicht als ID
 // interpretiert wird.
-ownersRoutes.get("/owners/assignments", (c) => c.json({ assignments: ownersRepo.listAssignments() }));
+ownersRoutes.get("/owners/assignments", (c) => {
+    const user = currentUser(c);
+    return c.json({ assignments: ownersRepo.listAssignments(undefined, isAdmin(user) ? undefined : user.ownerId) });
+});
 
 ownersRoutes.post("/owners", async (c) => {
     const input = await parseBody(c, createSchema);
@@ -78,7 +91,12 @@ ownersRoutes.patch("/owners/:id", async (c) => {
 
 ownersRoutes.delete("/owners/:id", (c) => {
     const id = parseIdParam(c.req.param("id"), "Besitzer-ID");
-    if (!ownersRepo.remove(id)) throw notFound(`Keinen Besitzer ${id}.`);
+    try {
+        if (!ownersRepo.remove(id)) throw notFound(`Keinen Besitzer ${id}.`);
+    } catch (err) {
+        if (err instanceof OwnerHasAccountError) throw conflict(err.message);
+        throw err;
+    }
     return c.body(null, 204);
 });
 
@@ -106,7 +124,20 @@ ownersRoutes.put("/tonies/:uid/owner", async (c) => {
     // nicht kennt, waere eine Karteileiche.
     await assertTonieExists(ruid);
 
-    return c.json({ tonieUid: ruid, owner: ownersRepo.setForTonie(ruid, input.ownerId) });
+    const previous = ownersRepo.getForTonie(ruid);
+    const owner = ownersRepo.setForTonie(ruid, input.ownerId);
+    // Reason: Umhaengen ist der Admin-Weg fuer "Tonie von X stand auf Box von
+    // Y" - es wird protokolliert, damit nachvollziehbar bleibt, wer es war.
+    if (previous !== null && previous.id !== owner?.id) {
+        eventsRepo.record({
+            kind: "reassigned",
+            tonieUid: ruid,
+            tonieOwner: owner === null ? null : { id: owner.id, name: owner.name },
+            boxOwner: { id: previous.id, name: previous.name },
+            actorUserId: currentUser(c).id,
+        });
+    }
+    return c.json({ tonieUid: ruid, owner });
 });
 
 ownersRoutes.delete("/tonies/:uid/owner", (c) => {

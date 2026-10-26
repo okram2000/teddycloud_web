@@ -7,6 +7,13 @@
 import type { Database } from "bun:sqlite";
 import { getDb } from "./database.ts";
 
+/**
+ * - auto_assigned: Tonie ohne Besitzer stand auf Box -> tonieOwner = boxOwner = Box-Besitzer.
+ * - foreign_tonie: Tonie von tonieOwner stand auf Box von boxOwner, nichts geaendert.
+ * - reassigned:    Admin hat umgehaengt; tonieOwner = neuer Besitzer (null = keiner),
+ *                  boxOwner = **vorheriger** Besitzer, boxId leer. So sehen beide
+ *                  Beteiligten den Eintrag ueber denselben Besitzer-Filter.
+ */
 export type EventKind = "auto_assigned" | "foreign_tonie" | "reassigned";
 
 export interface OwnershipEvent {

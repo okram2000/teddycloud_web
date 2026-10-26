@@ -59,7 +59,41 @@ export const config = {
     },
 
     /** CORS. Im Dev-Stack spricht der Browser BFF und Core direkt an. */
-    corsOrigin: env("BFF_CORS_ORIGIN", "*"),
+    get corsOrigin(): string {
+        return env("BFF_CORS_ORIGIN", "*");
+    },
+
+    /* ---------- Login und Sessions (ADR 0002) ---------- */
+
+    auth: {
+        cookieName: "teddy_session",
+        /** Secure-Flag am Cookie. Nur im Dev-Stack ohne TLS auf false setzen. */
+        get cookieSecure(): boolean {
+            return env("BFF_COOKIE_SECURE", "true") !== "false";
+        },
+        get sessionTtlMs(): number {
+            return envInt("BFF_SESSION_TTL_HOURS", 24 * 30) * 3_600_000;
+        },
+        /** Falsche Passwoerter, ab denen ein Konto gesperrt wird. */
+        get maxFailedLogins(): number {
+            return envInt("BFF_LOGIN_MAX_FAILURES", 5);
+        },
+        get lockMs(): number {
+            return envInt("BFF_LOGIN_LOCK_MINUTES", 15) * 60_000;
+        },
+        /** Fehlversuche je Client-IP im Fenster, danach 429. */
+        get ipMaxFailures(): number {
+            return envInt("BFF_LOGIN_IP_MAX_FAILURES", 30);
+        },
+        get ipWindowMs(): number {
+            return envInt("BFF_LOGIN_IP_WINDOW_MINUTES", 15) * 60_000;
+        },
+    },
+
+    /** Abfrageintervall fuer "Tonie auf Box" (ADR 0002, Entscheidung 3); 0 = aus. */
+    get boxPollMs(): number {
+        return envInt("BFF_BOX_POLL_MS", 5_000);
+    },
 
     /** Maximale Groesse eines Bild-Uploads fuer custom_img. */
     get maxImageBytes(): number {
