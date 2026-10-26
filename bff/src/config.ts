@@ -22,7 +22,7 @@ const envInt = (key: string, fallback: number): number => {
 
 export const config = {
     /** Version des BFF, wird von /health und /api/info ausgeliefert. */
-    version: "0.1.0",
+    version: "0.2.0",
 
     port: envInt("BFF_PORT", 3001),
 
