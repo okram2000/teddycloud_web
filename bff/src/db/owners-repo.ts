@@ -1,9 +1,9 @@
 /**
  * Repository fuer Besitzer und ihre Zuordnung zu Figuren.
  *
- * "Multi-User light": mehrere Leute teilen dieselbe Cloud und wollen sehen, wem
- * welche Figur gehoert. Kein Login, keine Rechte - nur eine Zuordnung, genau wie
- * Kategorien eine sind.
+ * Urspruenglich "Multi-User light" (Schema v2): freie Namen ohne Login. Seit
+ * Schema v3 (ADR 0002) kann ein Besitzer mit einem Benutzerkonto verknuepft
+ * sein (users.owner_id) - die Zuordnung selbst bleibt unveraendert hier.
  *
  * Aktuell gilt **ein Besitzer je Figur** (n:1). Die Tabelle darunter ist aber
  * schon n:m (siehe Migration 2): der Unterschied ist allein der UNIQUE-Index auf
@@ -22,6 +22,9 @@ export interface Owner {
     createdAt: string;
     /** Anzahl zugeordneter Figuren. Nur bei list() gefuellt. */
     tonieCount?: number;
+    /** Verknuepftes Konto (ADR 0002); null = Besitzer ohne Login. Nur bei list() gefuellt. */
+    userId?: number | null;
+    username?: string | null;
 }
 
 /** Eine Figur mit ihrem Besitzer - fuer die Uebersicht, die alles auf einmal braucht. */
@@ -38,6 +41,8 @@ interface OwnerRow {
     color: string | null;
     created_at: string;
     tonie_count?: number;
+    user_id?: number | null;
+    username?: string | null;
 }
 
 const toOwner = (row: OwnerRow): Owner => ({
@@ -46,6 +51,7 @@ const toOwner = (row: OwnerRow): Owner => ({
     color: row.color,
     createdAt: row.created_at,
     ...(row.tonie_count === undefined ? {} : { tonieCount: row.tonie_count }),
+    ...(row.user_id === undefined ? {} : { userId: row.user_id, username: row.username ?? null }),
 });
 
 /** SQLite meldet Verstoesse gegen den UNIQUE-Index als SQLITE_CONSTRAINT_UNIQUE. */
@@ -53,6 +59,14 @@ export class DuplicateOwnerError extends Error {
     constructor(name: string) {
         super(`Es gibt bereits einen Besitzer namens '${name}'.`);
         this.name = "DuplicateOwnerError";
+    }
+}
+
+/** Der Besitzer haengt an einem Konto und darf erst nach dessen Loeschung weg. */
+export class OwnerHasAccountError extends Error {
+    constructor(id: number) {
+        super(`Besitzer ${id} ist mit einem Benutzerkonto verknuepft - erst das Konto loeschen.`);
+        this.name = "OwnerHasAccountError";
     }
 }
 
@@ -64,9 +78,10 @@ export const ownersRepo = {
     list(db: Database = getDb()): Owner[] {
         const rows = db
             .query(
-                `SELECT o.*, COUNT(t.tonie_uid) AS tonie_count
+                `SELECT o.*, COUNT(t.tonie_uid) AS tonie_count, u.id AS user_id, u.username
                  FROM owners o
                  LEFT JOIN tonie_owners t ON t.owner_id = o.id
+                 LEFT JOIN users u ON u.owner_id = o.id
                  GROUP BY o.id
                  ORDER BY o.name COLLATE NOCASE ASC`
             )
@@ -127,6 +142,9 @@ export const ownersRepo = {
      * @returns true, wenn tatsaechlich eine Zeile entfernt wurde.
      */
     remove(id: number, db: Database = getDb()): boolean {
+        if (db.query("SELECT 1 FROM users WHERE owner_id = ?").get(id) !== null) {
+            throw new OwnerHasAccountError(id);
+        }
         const row = db.query("DELETE FROM owners WHERE id = ? RETURNING id").get(id) as { id: number } | null;
         return row !== null;
     },
@@ -163,15 +181,16 @@ export const ownersRepo = {
      * Reason: die Uebersicht zeigt an jeder Karte den Besitzer. Ein Aufruf je
      * Figur waere bei 50 Figuren 50 Requests - deshalb einer fuer alle.
      */
-    listAssignments(db: Database = getDb()): OwnerAssignment[] {
+    listAssignments(db: Database = getDb(), ownerId?: number): OwnerAssignment[] {
         const rows = db
             .query(
                 `SELECT t.tonie_uid, o.id AS owner_id, o.name AS owner_name, o.color
                  FROM tonie_owners t
                  JOIN owners o ON o.id = t.owner_id
+                 WHERE ?1 IS NULL OR o.id = ?1
                  ORDER BY t.tonie_uid`
             )
-            .all() as { tonie_uid: string; owner_id: number; owner_name: string; color: string | null }[];
+            .all(ownerId ?? null) as { tonie_uid: string; owner_id: number; owner_name: string; color: string | null }[];
         return rows.map((row) => ({
             tonieUid: row.tonie_uid,
             ownerId: row.owner_id,

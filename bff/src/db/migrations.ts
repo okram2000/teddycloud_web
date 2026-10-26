@@ -77,6 +77,82 @@ export const migrations: Migration[] = [
             CREATE INDEX idx_tonie_owners_owner ON tonie_owners (owner_id);
         `,
     },
+    {
+        version: 3,
+        name: "benutzer-boxen-ereignisse",
+        // Rein additiv: owners und tonie_owners bleiben, wie sie sind. Ein
+        // Benutzer ist ein Besitzer mit Login (users.owner_id), siehe ADR 0002.
+        up: `
+            CREATE TABLE users (
+                id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+                username            TEXT    NOT NULL,
+                password_hash       TEXT    NOT NULL,
+                role                TEXT    NOT NULL CHECK (role IN ('admin', 'user')),
+                -- Reason: RESTRICT statt CASCADE - ein Besitzer mit Konto darf
+                -- nicht beilaeufig verschwinden; erst das Konto loeschen.
+                owner_id            INTEGER NOT NULL REFERENCES owners (id) ON DELETE RESTRICT,
+                disabled            INTEGER NOT NULL DEFAULT 0,
+                library_write       INTEGER NOT NULL DEFAULT 0,
+                failed_logins       INTEGER NOT NULL DEFAULT 0,
+                locked_until        TEXT,
+                last_login_at       TEXT,
+                password_changed_at TEXT    NOT NULL,
+                created_at          TEXT    NOT NULL,
+                updated_at          TEXT    NOT NULL
+            );
+            CREATE UNIQUE INDEX idx_users_username ON users (username COLLATE NOCASE);
+            CREATE UNIQUE INDEX idx_users_owner ON users (owner_id);
+
+            -- Nur der SHA-256 des Tokens liegt hier; das Token selbst kennt nur der Browser.
+            CREATE TABLE sessions (
+                token_hash   TEXT    PRIMARY KEY,
+                user_id      INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+                created_at   TEXT    NOT NULL,
+                expires_at   TEXT    NOT NULL,
+                last_seen_at TEXT    NOT NULL,
+                user_agent   TEXT,
+                ip           TEXT
+            );
+            CREATE INDEX idx_sessions_user ON sessions (user_id);
+
+            -- box_id ist die Overlay-ID des Cores (/api/getBoxes, Feld ID).
+            CREATE TABLE box_owners (
+                box_id     TEXT    PRIMARY KEY,
+                owner_id   INTEGER NOT NULL REFERENCES owners (id) ON DELETE CASCADE,
+                created_at TEXT    NOT NULL
+            );
+            CREATE INDEX idx_box_owners_owner ON box_owners (owner_id);
+
+            -- Zuletzt gesehener Stand je Box, damit ein BFF-Neustart kein
+            -- Ereignis doppelt verarbeitet.
+            CREATE TABLE box_state (
+                box_id         TEXT    PRIMARY KEY,
+                last_ruid      TEXT,
+                last_ruid_time INTEGER,
+                checked_at     TEXT    NOT NULL
+            );
+
+            CREATE TABLE ownership_events (
+                id             INTEGER PRIMARY KEY AUTOINCREMENT,
+                kind           TEXT    NOT NULL CHECK (kind IN ('auto_assigned', 'foreign_tonie', 'reassigned')),
+                tonie_uid      TEXT    NOT NULL,
+                box_id         TEXT,
+                tonie_owner_id INTEGER REFERENCES owners (id) ON DELETE SET NULL,
+                box_owner_id   INTEGER REFERENCES owners (id) ON DELETE SET NULL,
+                actor_user_id  INTEGER REFERENCES users (id) ON DELETE SET NULL,
+                -- Namen zum Zeitpunkt des Ereignisses, damit der Hinweis auch
+                -- nach dem Loeschen eines Besitzers lesbar bleibt.
+                tonie_owner_name TEXT,
+                box_owner_name   TEXT,
+                occurrences    INTEGER NOT NULL DEFAULT 1,
+                first_at       TEXT    NOT NULL,
+                last_at        TEXT    NOT NULL,
+                acknowledged_at TEXT
+            );
+            CREATE INDEX idx_events_tonie ON ownership_events (tonie_uid);
+            CREATE INDEX idx_events_open ON ownership_events (acknowledged_at, last_at);
+        `,
+    },
 ];
 
 export const latestVersion = (): number => migrations.reduce((max, m) => Math.max(max, m.version), 0);
