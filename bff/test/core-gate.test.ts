@@ -99,6 +99,10 @@ const CORE_ROUTES: [string, string, Expect][] = [
     ["GET", "/v1/time", loggedIn],
     ["GET", "/reverse/v1/time", loggedIn],
     ["POST", "/v1/time", blocked],
+    ["GET", "/reverseGeneric/teddycloud_develop", loggedIn],
+    ["GET", "/reverseGeneric/macvendor/AA%3ABB%3ACC", loggedIn],
+    ["POST", "/reverseGeneric/teddycloud_develop", blocked],
+    ["GET", "/reverseGeneric/a/b/c", blocked],
     ["GET", "/api/plugins/getPlugins", loggedIn],
     ["GET", "/%76%31/claim", blocked],
     // lesend fuer alle Eingeloggten
