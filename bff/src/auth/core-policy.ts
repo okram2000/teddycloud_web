@@ -22,6 +22,18 @@ const deny = (status: 401 | 403, reason: string): CoreDecision => ({ allow: fals
  */
 const BOX_API = /^\/(v1|v2|v3)(\/|$)|^\/reverse/i;
 
+/**
+ * Ohne Login nur die Oberflaeche selbst (Login-Seite und ihre Assets). Alles
+ * andere Statische (custom_img, Plugins, Bibliotheks-Cover) erst nach Login.
+ */
+const ANON_STATIC = /^\/$|^\/web(\/|$)/i;
+
+/**
+ * Der Core sperrt sich bei jedem Zugriff auf /robots.txt bis zum Neustart
+ * (security_mit.onRobotsTxt). Caddy beantwortet ihn selbst; hier landet er nie beim Core.
+ */
+const CORE_LOCK_TRIGGERS = /^\/robots\.txt$/i;
+
 /** Pfade mit API-Charakter; alles andere ist statische Auslieferung (UI, Bilder). */
 const API_SPACE = /^\/(api|content|cache)(\/|$)/i;
 
@@ -116,11 +128,13 @@ export const coreDecision = (
         return user === null ? deny(401, "Bitte zuerst anmelden.") : ALLOW;
     }
     if (BOX_API.test(path)) return deny(403, "Box-API nur ueber mTLS auf Port 443.");
+    if (CORE_LOCK_TRIGGERS.test(path)) return deny(403, "Sperrt den Core - nur Caddy beantwortet robots.txt.");
 
     if (!API_SPACE.test(path)) {
-        // Statische Dateien (Web-UI, custom_img, Plugins) braucht schon die Login-Seite.
-        if (isRead(verb)) return ALLOW;
+        // Reason: anonym erreichte am 27.10. ein Scanner ueber diese Regel den Core.
+        if (isRead(verb) && ANON_STATIC.test(path)) return ALLOW;
         if (user === null) return deny(401, "Bitte zuerst anmelden.");
+        if (isRead(verb)) return ALLOW;
         return user.role === "admin" ? ALLOW : deny(403, "Nur fuer Admins.");
     }
 

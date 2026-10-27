@@ -84,11 +84,21 @@ const blocked: Expect = { admin: 403, owner: 403, foreign: 403, uploader: 403, a
 const library: Expect = { admin: 200, owner: 403, foreign: 403, uploader: 200, anon: 401 };
 
 const CORE_ROUTES: [string, string, Expect][] = [
-    // statisch: braucht schon die Login-Seite
+    // statisch: anonym nur die Oberflaeche (Login-Seite), sonst erst nach Login
+    ["GET", "/", open],
+    ["GET", "/web", open],
     ["GET", "/web/", open],
     ["GET", "/web/assets/index-abc.js", open],
-    ["GET", "/custom_img/bild.png", open],
-    ["GET", "/robots.txt", open],
+    ["HEAD", "/web/index.html", open],
+    ["GET", "/custom_img/bild.png", loggedIn],
+    ["GET", "/plugins/x/index.html", loggedIn],
+    ["GET", "/.git/config", loggedIn],
+    ["GET", "/js/antibot-client.js", loggedIn],
+    ["GET", "/webx/a.js", loggedIn],
+    // /robots.txt sperrt den Core bis zum Neustart - nie weiterreichen
+    ["GET", "/robots.txt", blocked],
+    ["GET", "/ROBOTS.TXT", blocked],
+    ["HEAD", "/robots.txt", blocked],
     ["POST", "/web/irgendwas", adminOnly],
     // Box-API und Cloud-Proxy ueber HTTP: nie
     ["GET", "/v2/content/0123456789abcdef", blocked],
