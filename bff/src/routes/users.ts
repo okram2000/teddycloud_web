@@ -3,7 +3,7 @@
  *
  *   GET    /api/v2/users
  *   POST   /api/v2/users          { username, password, role, ownerId?, libraryWrite? }
- *   PATCH  /api/v2/users/:id      { role?, disabled?, libraryWrite?, password?, unlock? }
+ *   PATCH  /api/v2/users/:id      { username?, role?, disabled?, libraryWrite?, password?, unlock? }
  *   DELETE /api/v2/users/:id      Konto weg, Besitzer mit Tonies/Boxen bleibt
  */
 
@@ -35,6 +35,7 @@ const createSchema = z.object({
 
 const updateSchema = z
     .object({
+        username: usernameSchema.optional(),
         role: roleSchema.optional(),
         disabled: z.boolean().optional(),
         libraryWrite: z.boolean().optional(),
@@ -90,16 +91,27 @@ usersRoutes.patch("/users/:id", async (c) => {
     }
 
     if (input.password !== undefined) checkPassword(input.password);
-    const updated = usersRepo.update(id, {
-        role: input.role,
-        disabled: input.disabled,
-        libraryWrite: input.libraryWrite,
-        unlock: input.unlock,
-        passwordHash: input.password === undefined ? undefined : await hashPassword(input.password),
-    });
+    let updated: ReturnType<typeof usersRepo.update>;
+    try {
+        updated = usersRepo.update(id, {
+            username: input.username,
+            role: input.role,
+            disabled: input.disabled,
+            libraryWrite: input.libraryWrite,
+            unlock: input.unlock,
+            passwordHash: input.password === undefined ? undefined : await hashPassword(input.password),
+        });
+    } catch (err) {
+        if (err instanceof DuplicateUserError) throw conflict(err.message);
+        throw err;
+    }
 
-    // Deaktivieren oder fremdes Passwort-Reset beendet alle Sitzungen des Kontos.
-    if (input.disabled === true || input.password !== undefined) sessionsRepo.removeForUser(id);
+    // Deaktivieren oder Passwort-Reset beendet alle Sitzungen des Kontos -
+    // beim eigenen Konto bis auf die laufende, sonst sperrt sich der Admin aus.
+    if (input.disabled === true || input.password !== undefined) {
+        const keep = id === currentUser(c).id ? (c.get("session")?.tokenHash ?? null) : null;
+        sessionsRepo.removeForUser(id, keep);
+    }
     return c.json(updated);
 });
 

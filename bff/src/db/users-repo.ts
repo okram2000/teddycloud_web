@@ -101,6 +101,8 @@ export interface CreateUserInput {
 }
 
 export interface UpdateUserInput {
+    /** Neuer Anmeldename; der gleichnamige Besitzer wird mit umbenannt (siehe update). */
+    username?: string;
     role?: Role;
     disabled?: boolean;
     libraryWrite?: boolean;
@@ -202,10 +204,17 @@ export const usersRepo = {
         }
     },
 
-    /** @returns Das geaenderte Konto oder null, wenn es nicht existiert. */
+    /**
+     * @returns Das geaenderte Konto oder null, wenn es nicht existiert.
+     * @throws DuplicateUserError wenn der neue Name schon vergeben ist (case-insensitiv).
+     */
     update(id: number, patch: UpdateUserInput, db: Database = getDb()): User | null {
         const sets: string[] = [];
         const values: (string | number | null)[] = [];
+        if (patch.username !== undefined) {
+            sets.push("username = ?");
+            values.push(patch.username);
+        }
         if (patch.role !== undefined) {
             sets.push("role = ?");
             values.push(patch.role);
@@ -228,10 +237,36 @@ export const usersRepo = {
         sets.push("updated_at = ?");
         values.push(now(), id);
 
-        const row = db.query(`UPDATE users SET ${sets.join(", ")} WHERE id = ? RETURNING id`).get(...values) as {
-            id: number;
-        } | null;
-        return row === null ? null : this.get(id, db);
+        const run = db.transaction((): boolean => {
+            const before = this.get(id, db);
+            if (before === null) return false;
+            db.query(`UPDATE users SET ${sets.join(", ")} WHERE id = ?`).run(...values);
+            // Reason: beim Anlegen heisst der Besitzer wie das Konto. Traegt er noch
+            // den alten Namen, folgt er der Umbenennung - sonst zeigen Tonie-Listen
+            // und Filter weiter den alten Namen. Ein von Hand vergebener Besitzername
+            // bleibt stehen, ebenso wenn ein anderer Besitzer den neuen Namen schon hat.
+            if (
+                patch.username !== undefined &&
+                before.ownerName.toLowerCase() === before.username.toLowerCase()
+            ) {
+                const clash = db
+                    .query("SELECT id FROM owners WHERE name = ? COLLATE NOCASE AND id <> ?")
+                    .get(patch.username, before.ownerId);
+                if (clash === null) {
+                    db.query("UPDATE owners SET name = ? WHERE id = ?").run(patch.username, before.ownerId);
+                }
+            }
+            return true;
+        });
+
+        try {
+            return run() ? this.get(id, db) : null;
+        } catch (err) {
+            if (patch.username !== undefined && isUniqueViolation(err, "users.username")) {
+                throw new DuplicateUserError(patch.username);
+            }
+            throw err;
+        }
     },
 
     /**

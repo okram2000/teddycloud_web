@@ -223,6 +223,51 @@ describe("Benutzerverwaltung", () => {
         expect((await asAccount(app, ben.cookie).request("/api/v2/auth/me")).status).toBe(401);
     });
 
+    test("Admin benennt um und setzt Passwort, Login danach nur mit neuen Daten", async () => {
+        const admin = asAccount(app, (await createAccount(app, "chef", "admin")).cookie);
+        const ben = await createAccount(app, "ben");
+        const patched = await admin.request(
+            jsonReq("PATCH", `/api/v2/users/${ben.user.id}`, { username: "benjamin", password: "ganz-neu-123" })
+        );
+        expect(patched.status).toBe(200);
+        const body = await patched.json() as any;
+        expect(body.username).toBe("benjamin");
+        expect(body.ownerName).toBe("benjamin");
+        expect(body.passwordHash).toBeUndefined();
+
+        expect((await app.request(loginReq("ben", TEST_PASSWORD))).status).toBe(401);
+        expect((await app.request(loginReq("ben", "ganz-neu-123"))).status).toBe(401);
+        expect((await app.request(loginReq("benjamin", TEST_PASSWORD))).status).toBe(401);
+        const login = await app.request(loginReq("benjamin", "ganz-neu-123"));
+        expect(login.status).toBe(200);
+        expect((await login.json() as any).user.username).toBe("benjamin");
+    });
+
+    test("Umbenennen: belegter Name 409, ungueltiger Name 422, schwaches Passwort 400", async () => {
+        const chef = await createAccount(app, "chef", "admin");
+        const admin = asAccount(app, chef.cookie);
+        const ben = await createAccount(app, "ben");
+        const patch = (body: unknown) => admin.request(jsonReq("PATCH", `/api/v2/users/${ben.user.id}`, body));
+        expect((await patch({ username: "CHEF" })).status).toBe(409);
+        expect((await patch({ username: "a b" })).status).toBe(422);
+        expect((await patch({ username: "benno", password: "kurz" })).status).toBe(400);
+        // Nichts davon wurde teilweise uebernommen.
+        expect(usersRepo.get(ben.user.id)?.username).toBe("ben");
+        expect((await app.request(loginReq("ben", TEST_PASSWORD))).status).toBe(200);
+    });
+
+    test("Admin aendert eigenes Konto und bleibt angemeldet", async () => {
+        const chef = await createAccount(app, "chef", "admin");
+        const admin = asAccount(app, chef.cookie);
+        const patched = await admin.request(
+            jsonReq("PATCH", `/api/v2/users/${chef.user.id}`, { username: "boss", password: "ganz-neu-123" })
+        );
+        expect(patched.status).toBe(200);
+        const me = await admin.request("/api/v2/auth/me");
+        expect(me.status).toBe(200);
+        expect((await me.json() as any).user.username).toBe("boss");
+    });
+
     test("Admin entsperrt ein gesperrtes Konto", async () => {
         const admin = asAccount(app, (await createAccount(app, "chef", "admin")).cookie);
         const ben = await createAccount(app, "ben");

@@ -73,6 +73,33 @@ describe("usersRepo", () => {
         expect(usersRepo.countActiveAdmins(db)).toBe(1);
     });
 
+    test("Umbenennen nimmt den gleichnamigen Besitzer mit", () => {
+        const anna = usersRepo.create({ username: "anna", passwordHash: "h", role: "user" }, db);
+        const renamed = usersRepo.update(anna.id, { username: "Anna-Lena" }, db);
+        expect(renamed?.username).toBe("Anna-Lena");
+        expect(renamed?.ownerName).toBe("Anna-Lena");
+        expect(renamed?.ownerId).toBe(anna.ownerId);
+        expect(usersRepo.findByUsername("anna", db)).toBeNull();
+    });
+
+    test("Umbenennen laesst einen abweichenden Besitzernamen stehen", () => {
+        const oma = ownersRepo.create("Oma", null, db);
+        const user = usersRepo.create({ username: "helga", passwordHash: "h", role: "user", ownerId: oma.id }, db);
+        expect(usersRepo.update(user.id, { username: "helga2" }, db)?.ownerName).toBe("Oma");
+    });
+
+    test("Umbenennen: belegter Kontoname wirft, belegter Besitzername bleibt", () => {
+        usersRepo.create({ username: "ben", passwordHash: "h", role: "user" }, db);
+        const anna = usersRepo.create({ username: "anna", passwordHash: "h", role: "user" }, db);
+        expect(() => usersRepo.update(anna.id, { username: "BEN" }, db)).toThrow(DuplicateUserError);
+        expect(usersRepo.get(anna.id, db)?.username).toBe("anna");
+
+        ownersRepo.create("Oma", null, db);
+        const renamed = usersRepo.update(anna.id, { username: "oma" }, db);
+        expect(renamed?.username).toBe("oma");
+        expect(renamed?.ownerName).toBe("anna");
+    });
+
     test("update auf unbekanntes Konto liefert null", () => {
         expect(usersRepo.update(999, { role: "admin" }, db)).toBeNull();
     });
