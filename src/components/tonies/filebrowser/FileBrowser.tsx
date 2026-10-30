@@ -16,6 +16,9 @@ import { useNavigate } from "react-router-dom";
 
 import TeddyAudioPlaylistEditor from "./modals/TeddyAudioPlaylistEditorModal";
 import TonieInformationModal from "../common/modals/TonieInformationModal";
+import { SongMetadataModal } from "../../bff/catalog/SongMetadataModal";
+import { useAuth } from "../../../bff/AuthContext";
+import { useBff } from "../../../bff/BffContext";
 
 import { ffmpegSupportedExtensions } from "../../../utils/files/ffmpegSupportedExtensions";
 
@@ -71,6 +74,9 @@ export const FileBrowser: React.FC<{
     const { token } = useToken();
 
     const navigate = useNavigate();
+    const { isAdmin } = useAuth();
+    const { info: bffInfo } = useBff();
+    const canEditCatalog = isAdmin && bffInfo?.features.catalog === true;
 
     const [currentFile, setCurrentFile] = useState<string>("");
     const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
@@ -195,9 +201,11 @@ export const FileBrowser: React.FC<{
         setTafHeaderRecord(null);
     };
 
-    // taf meta placeholder
-    const handleEditTafMetaDataClick = (path: string, record: Record) => {
-        // ToDo
+    // TAF-Metadaten: Katalog-Override im BFF (nur Admin, siehe SongMetadataModal)
+    const [songRecord, setSongRecord] = useState<Record | null>(null);
+    const handleEditTafMetaDataClick = (_path: string, record: Record) => {
+        if (record.tafHeader?.audioId === undefined || !record.tafHeader?.sha1Hash) return;
+        setSongRecord(record);
     };
 
     // unused TAFs modal
@@ -354,7 +362,8 @@ export const FileBrowser: React.FC<{
         handleFileDownload,
         migrateContent2Lib,
         handleEditTapClick: openEditTap,
-        handleEditTafMetaDataClick,
+        // Reason: ohne Recht keinen Stift anzeigen, der nichts tut.
+        handleEditTafMetaDataClick: canEditCatalog ? handleEditTafMetaDataClick : undefined,
         showRenameDialog,
         showMoveDialog,
         showDeleteConfirmDialog,
@@ -362,6 +371,20 @@ export const FileBrowser: React.FC<{
 
     return (
         <>
+            {songRecord !== null && (
+                <SongMetadataModal
+                    open
+                    fileName={songRecord.name}
+                    audioId={songRecord.tafHeader.audioId}
+                    hash={String(songRecord.tafHeader.sha1Hash)}
+                    tonieInfo={songRecord.tonieInfo}
+                    onClose={() => setSongRecord(null)}
+                    onSaved={() => {
+                        setSongRecord(null);
+                        setRebuildList((value) => !value);
+                    }}
+                />
+            )}
             <DeleteFilesModal
                 special={special}
                 overlay={overlay}

@@ -188,6 +188,34 @@
                 "foreign_tonie": "Fremde Box",
                 "reassigned": "Umgestellt"
             }
+        },
+        "catalog": {
+            "tonieImage": "Bild der Figur",
+            "tonieHint": "Gilt für alle Figuren dieses Modells und wird beim Speichern übernommen. Das Original bleibt erhalten.",
+            "uploadImage": "Bild hochladen",
+            "replaceImage": "Anderes Bild",
+            "imageHint": "PNG, JPEG, GIF oder WebP, höchstens 5 MB und 4096 × 4096 Pixel.",
+            "imageType": "Nur PNG, JPEG, GIF oder WebP.",
+            "imageTooLarge": "Das Bild ist größer als 5 MB.",
+            "pendingImage": "neues Bild – wird beim Speichern übernommen",
+            "pendingReset": "wird beim Speichern auf das Original zurückgesetzt",
+            "resetImage": "Original wiederherstellen",
+            "songTitle": "Metadaten: {{name}}",
+            "songHint": "Die Audiodatei wird nicht verändert. Die Angaben gelten für alle Kopien dieses Inhalts und lassen sich jederzeit zurücksetzen.",
+            "saved": "Gespeichert.",
+            "reset": "Zurücksetzen",
+            "resetConfirm": "Alle Änderungen an Metadaten und Bild verwerfen und den ursprünglichen Stand wiederherstellen?",
+            "resetDone": "Ursprünglicher Stand wiederhergestellt.",
+            "fields": {
+                "episodes": "Titel",
+                "series": "Interpret",
+                "title": "Album",
+                "tracks": "Titelliste",
+                "tracksHint": "Ein Eintrag je Kapitel, mit Enter bestätigen.",
+                "language": "Sprache",
+                "category": "Kategorie",
+                "pic": "Cover"
+            }
         }
     },
     "community": {
@@ -676,7 +704,7 @@
         "series": "Serie",
         "size": "Größe",
         "tafMeta": {
-            "edit": "(WIP - not implemented yet) Metadaten editieren"
+            "edit": "Metadaten und Cover bearbeiten"
         },
         "tap": {
             "edit": "TeddyAudio Playlist editieren",

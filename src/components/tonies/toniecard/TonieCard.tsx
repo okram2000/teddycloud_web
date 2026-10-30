@@ -745,6 +745,7 @@ export const TonieCard: React.FC<{
                         tonieUid={tonieCard.ruid}
                         open={isEditModalOpen}
                         onDirtyChange={setBffDirty}
+                        currentPicture={tonieCard.tonieInfo.picture}
                     />
                 }
             />

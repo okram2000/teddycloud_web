@@ -188,6 +188,34 @@
                 "foreign_tonie": "Other box",
                 "reassigned": "Reassigned"
             }
+        },
+        "catalog": {
+            "tonieImage": "Figure image",
+            "tonieHint": "Applies to all figures of this model and takes effect on save. The original is kept.",
+            "uploadImage": "Upload image",
+            "replaceImage": "Choose another image",
+            "imageHint": "PNG, JPEG, GIF or WebP, at most 5 MB and 4096 × 4096 pixels.",
+            "imageType": "Only PNG, JPEG, GIF or WebP.",
+            "imageTooLarge": "The image is larger than 5 MB.",
+            "pendingImage": "new image – applied on save",
+            "pendingReset": "will be reset to the original on save",
+            "resetImage": "Restore original",
+            "songTitle": "Metadata: {{name}}",
+            "songHint": "The audio file is not modified. The details apply to all copies of this content and can be reset at any time.",
+            "saved": "Saved.",
+            "reset": "Reset",
+            "resetConfirm": "Discard all metadata and image changes and restore the original state?",
+            "resetDone": "Original state restored.",
+            "fields": {
+                "episodes": "Title",
+                "series": "Artist",
+                "title": "Album",
+                "tracks": "Track list",
+                "tracksHint": "One entry per chapter, confirm with Enter.",
+                "language": "Language",
+                "category": "Category",
+                "pic": "Cover"
+            }
         }
     },
     "community": {
@@ -676,7 +704,7 @@
         "series": "Series",
         "size": "Size",
         "tafMeta": {
-            "edit": "(WIP - not implemented yet) Edit metadata"
+            "edit": "Edit metadata and cover"
         },
         "tap": {
             "edit": "Edit TeddyAudio Playlist",

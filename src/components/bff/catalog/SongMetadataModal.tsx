@@ -1,0 +1,155 @@
+/**
+ * Metadaten und Cover eines Songs (TAF in der Library) bearbeiten.
+ *
+ * Ein TAF traegt keinen Titel (PROJEKT.md 3.1): gespeichert wird ein eigener
+ * Katalogeintrag zu audio_id + Hash, die Audiodatei bleibt unberuehrt.
+ * "Zuruecksetzen" stellt den Stand vor der ersten Aenderung wieder her.
+ */
+
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Alert, Button, Form, Input, Modal, Popconfirm, Select, Space, message } from "antd";
+
+import { bffApi, BffRequestError } from "../../../bff/bffApi";
+import type { BffCatalogOverride, BffSongFields } from "../../../types/bffTypes";
+import type { TonieInfo } from "../../../types/tonieTypes";
+import { CatalogImageField } from "./CatalogImageField";
+
+interface SongMetadataModalProps {
+    open: boolean;
+    fileName: string;
+    audioId: number | string;
+    hash: string;
+    /** Was der Core aktuell zu dieser Datei anzeigt - Vorbelegung ohne eigenen Eintrag. */
+    tonieInfo?: TonieInfo;
+    onClose: () => void;
+    onSaved: () => void;
+}
+
+interface SongForm {
+    series: string;
+    title: string;
+    episodes: string;
+    tracks: string[];
+    language: string;
+    category: string;
+    pic: string;
+}
+
+export const SongMetadataModal = ({ open, fileName, audioId, hash, tonieInfo, onClose, onSaved }: SongMetadataModalProps) => {
+    const { t } = useTranslation();
+    const [form] = Form.useForm<SongForm>();
+    const [override, setOverride] = useState<BffCatalogOverride | null>(null);
+    const [busy, setBusy] = useState(false);
+
+    const fail = (err: unknown) =>
+        message.error(err instanceof BffRequestError ? err.message : t("bff.errors.unknown"));
+
+    useEffect(() => {
+        if (!open) return;
+        const key = hash.toLowerCase();
+        bffApi
+            .getSongCatalog(audioId, key)
+            .then(({ entry, override: saved }) => {
+                setOverride(saved);
+                form.setFieldsValue({
+                    series: entry?.series ?? tonieInfo?.series ?? "",
+                    title: entry?.title ?? "",
+                    episodes: entry?.episodes ?? tonieInfo?.episode ?? "",
+                    tracks: entry?.tracks ?? tonieInfo?.tracks ?? [],
+                    language: entry?.language ?? tonieInfo?.language ?? "",
+                    category: entry?.category ?? "",
+                    pic: entry?.pic ?? tonieInfo?.picture ?? "",
+                });
+            })
+            .catch(fail);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open, audioId, hash]);
+
+    const save = async () => {
+        const values = await form.validateFields();
+        const fields: BffSongFields = { ...values, tracks: values.tracks.map((track) => track.trim()).filter(Boolean) };
+        setBusy(true);
+        try {
+            await bffApi.saveSongCatalog(audioId, hash.toLowerCase(), fields);
+            message.success(t("bff.catalog.saved"));
+            onSaved();
+        } catch (err) {
+            fail(err);
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const reset = async () => {
+        setBusy(true);
+        try {
+            await bffApi.resetSongCatalog(audioId, hash.toLowerCase());
+            message.success(t("bff.catalog.resetDone"));
+            onSaved();
+        } catch (err) {
+            fail(err);
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <Modal
+            open={open}
+            title={t("bff.catalog.songTitle", { name: fileName })}
+            onCancel={onClose}
+            destroyOnClose
+            footer={
+                <Space>
+                    {override !== null && (
+                        <Popconfirm
+                            title={t("bff.catalog.resetConfirm")}
+                            okText={t("bff.common.yes")}
+                            cancelText={t("bff.common.no")}
+                            onConfirm={reset}
+                        >
+                            <Button danger disabled={busy} data-testid="song-reset">
+                                {t("bff.catalog.reset")}
+                            </Button>
+                        </Popconfirm>
+                    )}
+                    <Button onClick={onClose}>{t("bff.common.cancel")}</Button>
+                    <Button type="primary" loading={busy} onClick={() => void save()} data-testid="song-save">
+                        {t("bff.common.save")}
+                    </Button>
+                </Space>
+            }
+        >
+            <Alert type="info" showIcon message={t("bff.catalog.songHint")} style={{ marginBottom: 16 }} />
+            <Form<SongForm> form={form} layout="vertical">
+                <Form.Item name="episodes" label={t("bff.catalog.fields.episodes")}>
+                    <Input id="song-episodes" />
+                </Form.Item>
+                <Form.Item name="series" label={t("bff.catalog.fields.series")}>
+                    <Input id="song-series" />
+                </Form.Item>
+                <Form.Item name="title" label={t("bff.catalog.fields.title")}>
+                    <Input id="song-title" />
+                </Form.Item>
+                <Form.Item name="tracks" label={t("bff.catalog.fields.tracks")} extra={t("bff.catalog.fields.tracksHint")}>
+                    <Select mode="tags" open={false} tokenSeparators={["\n"]} id="song-tracks" />
+                </Form.Item>
+                <Space wrap>
+                    <Form.Item name="language" label={t("bff.catalog.fields.language")}>
+                        <Input placeholder="de-de" style={{ width: 120 }} />
+                    </Form.Item>
+                    <Form.Item name="category" label={t("bff.catalog.fields.category")}>
+                        <Input style={{ width: 200 }} />
+                    </Form.Item>
+                </Space>
+                <Form.Item name="pic" label={t("bff.catalog.fields.pic")}>
+                    {/* Form.Item reicht value/onChange selbst durch. */}
+                    <CatalogImageField target={`song-${hash.toLowerCase().slice(0, 16)}`} />
+                </Form.Item>
+            </Form>
+        </Modal>
+    );
+};
+
+export default SongMetadataModal;

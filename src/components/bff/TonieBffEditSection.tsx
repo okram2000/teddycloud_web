@@ -16,6 +16,7 @@ import type { BffEditorHandle } from "./bffEditorTypes";
 import { TonieCategoryEditor } from "./TonieCategoryEditor";
 import { TonieNotesEditor } from "./TonieNotesEditor";
 import { TonieOwnerEditor } from "./TonieOwnerEditor";
+import { TonieImageEditor } from "./catalog/TonieImageEditor";
 
 interface TonieBffEditSectionProps {
     /** RUID der Figur (16 Hex-Zeichen). */
@@ -24,25 +25,31 @@ interface TonieBffEditSectionProps {
     open: boolean;
     /** Meldet, ob irgendein Abschnitt ungespeicherte Aenderungen hat. */
     onDirtyChange?: (dirty: boolean) => void;
+    /** Bild, das die Karte gerade zeigt (Vergleich im Bild-Editor). */
+    currentPicture?: string;
 }
 
 export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSectionProps>(
-    ({ tonieUid, open, onDirtyChange }, ref) => {
+    ({ tonieUid, open, onDirtyChange, currentPicture }, ref) => {
         const { t } = useTranslation();
-        const { available } = useBff();
+        const { available, info } = useBff();
         const { isAdmin, user } = useAuth();
 
         const ownerRef = useRef<BffEditorHandle>(null);
         const categoryRef = useRef<BffEditorHandle>(null);
         const notesRef = useRef<BffEditorHandle>(null);
+        const imageRef = useRef<BffEditorHandle>(null);
 
         const [ownerDirty, setOwnerDirty] = useState(false);
         const [categoriesDirty, setCategoriesDirty] = useState(false);
         const [notesDirty, setNotesDirty] = useState(false);
+        const [imageDirty, setImageDirty] = useState(false);
+        // Katalog gilt fuer alle - Bild aendern nur Admin (ADR 0002).
+        const canEditImage = isAdmin && info?.features.catalog === true;
 
         useEffect(() => {
-            onDirtyChange?.(ownerDirty || categoriesDirty || notesDirty);
-        }, [ownerDirty, categoriesDirty, notesDirty, onDirtyChange]);
+            onDirtyChange?.(ownerDirty || categoriesDirty || notesDirty || imageDirty);
+        }, [ownerDirty, categoriesDirty, notesDirty, imageDirty, onDirtyChange]);
 
         // Reason: der Dialog haelt seinen Entwurf beim Schliessen nicht -
         // sonst haengt "ungespeichert" nach dem Abbrechen weiter am Knopf.
@@ -51,6 +58,7 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
             setOwnerDirty(false);
             setCategoriesDirty(false);
             setNotesDirty(false);
+            setImageDirty(false);
         }, [open]);
 
         useImperativeHandle(
@@ -60,6 +68,7 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
                     await ownerRef.current?.save();
                     await categoryRef.current?.save();
                     await notesRef.current?.save();
+                    await imageRef.current?.save();
                 },
             }),
             []
@@ -68,6 +77,7 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
         const handleOwnerDirty = useCallback((dirty: boolean) => setOwnerDirty(dirty), []);
         const handleCategoriesDirty = useCallback((dirty: boolean) => setCategoriesDirty(dirty), []);
         const handleNotesDirty = useCallback((dirty: boolean) => setNotesDirty(dirty), []);
+        const handleImageDirty = useCallback((dirty: boolean) => setImageDirty(dirty), []);
 
         if (!available || !tonieUid) return null;
 
@@ -98,6 +108,21 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
                     {t("bff.notes.title")}
                 </Divider>
                 <TonieNotesEditor ref={notesRef} tonieUid={tonieUid} open={open} onDirtyChange={handleNotesDirty} />
+
+                {canEditImage && (
+                    <>
+                        <Divider orientation="horizontal" titlePlacement="left">
+                            {t("bff.catalog.tonieImage")}
+                        </Divider>
+                        <TonieImageEditor
+                            ref={imageRef}
+                            tonieUid={tonieUid}
+                            open={open}
+                            currentPicture={currentPicture}
+                            onDirtyChange={handleImageDirty}
+                        />
+                    </>
+                )}
             </>
         );
     }

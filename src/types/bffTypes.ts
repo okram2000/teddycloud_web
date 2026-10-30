@@ -22,6 +22,8 @@ export interface BffInfo {
         /** Login und Rechte (ADR 0002). Fehlt bei aelteren BFF-Versionen. */
         auth?: boolean;
         boxes?: boolean;
+        /** Song-Metadaten und Bilder als Katalog-Overrides (nur Admin). */
+        catalog?: boolean;
     };
     ownership: string[];
 }
@@ -139,4 +141,38 @@ export interface BffError {
     error: string;
     message: string;
     details?: { path: string; message: string }[];
+}
+
+/** Ein Katalogeintrag in tonies.custom.json, so wie der BFF ihn liefert. */
+export interface BffCatalogEntry {
+    model: string;
+    title?: string;
+    series?: string;
+    episodes?: string;
+    tracks?: string[];
+    language?: string;
+    category?: string;
+    pic?: string;
+    [key: string]: unknown;
+}
+
+/** Sicherung vor der ersten Aenderung; vorhanden = "Zuruecksetzen" moeglich. */
+export interface BffCatalogOverride {
+    id: number;
+    kind: "song" | "tonie";
+    subject: string;
+    model: string;
+    originalEntry: BffCatalogEntry | null;
+    originalTonieModel: string | null;
+    updatedAt: string;
+}
+
+export interface BffSongFields {
+    title?: string;
+    series?: string;
+    episodes?: string;
+    tracks?: string[];
+    language?: string;
+    category?: string;
+    pic?: string;
 }

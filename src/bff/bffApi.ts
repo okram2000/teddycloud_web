@@ -21,6 +21,9 @@ import type {
     BffUser,
     BffBox,
     BffOwnershipEvent,
+    BffCatalogEntry,
+    BffCatalogOverride,
+    BffSongFields,
 } from "../types/bffTypes";
 
 /**
@@ -240,6 +243,34 @@ export const bffApi = {
         form.append("file", file);
         if (name) form.append("name", name);
         return request("/api/v2/custom-images", { method: "POST", body: form });
+    },
+
+    /* ---- Katalog: Song-Metadaten und Bilder (nur Admin) ---- */
+
+    getSongCatalog: (audioId: number | string, hash: string): Promise<{ entry: BffCatalogEntry | null; override: BffCatalogOverride | null }> =>
+        request(`/api/v2/catalog/songs/${audioId}/${hash}`),
+
+    saveSongCatalog: (audioId: number | string, hash: string, fields: BffSongFields): Promise<BffCatalogEntry> =>
+        request(`/api/v2/catalog/songs/${audioId}/${hash}`, jsonInit("PUT", fields)),
+
+    resetSongCatalog: (audioId: number | string, hash: string): Promise<void> =>
+        request(`/api/v2/catalog/songs/${audioId}/${hash}`, { method: "DELETE" }),
+
+    getTonieCatalog: (ruid: string): Promise<{ model: string; entry: BffCatalogEntry | null; override: BffCatalogOverride | null }> =>
+        request(`/api/v2/catalog/tonies/${encodeURIComponent(ruid)}`),
+
+    saveTonieCatalog: (ruid: string, fields: { series?: string; episodes?: string; pic?: string }): Promise<BffCatalogEntry> =>
+        request(`/api/v2/catalog/tonies/${encodeURIComponent(ruid)}`, jsonInit("PUT", fields)),
+
+    resetTonieCatalog: (ruid: string): Promise<void> =>
+        request(`/api/v2/catalog/tonies/${encodeURIComponent(ruid)}`, { method: "DELETE" }),
+
+    /** Legt ein Bild unter eindeutigem Namen ab; `target` = "song-<hash>" | "tonie-<ruid>". */
+    uploadCatalogImage: (file: File, target: string): Promise<BffImage> => {
+        const form = new FormData();
+        form.append("file", file);
+        form.append("for", target);
+        return request("/api/v2/catalog/images", { method: "POST", body: form });
     },
 
     deleteImage: (name: string): Promise<void> =>
