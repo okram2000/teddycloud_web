@@ -13,6 +13,7 @@ import {
     FormatPainterOutlined,
     PlayCircleOutlined,
     ExportOutlined,
+    NotificationOutlined,
 } from "@ant-design/icons";
 import i18n from "../../i18n";
 
@@ -20,11 +21,13 @@ import { useTeddyCloud } from "../../contexts/TeddyCloudContext";
 import { StyledSubMenu } from "../common/StyledComponents";
 import ToniesCustomJsonEditor from "./ToniesCustomJsonEditor";
 import { useAuth } from "../../bff/AuthContext";
+import { useBff } from "../../bff/BffContext";
 import { TeddyCloudSection } from "../../types/pluginsMetaTypes";
 
 export const ToniesSubNav = () => {
     const { t } = useTranslation();
     const { isAdmin } = useAuth();
+    const { info } = useBff();
     const { setNavOpen, setSubNavOpen, setCurrentTCSection, plugins } = useTeddyCloud();
     const [showAddCustomTonieModal, setShowAddCustomTonieModal] = useState<boolean>(false);
     const [selectedKey, setSelectedKey] = useState("");
@@ -81,6 +84,24 @@ export const ToniesSubNav = () => {
             icon: React.createElement(UserOutlined),
             title: t("tonies.tonies.navigationTitle"),
         },
+        // Zuordnungs-Meldungen des BFF (ADR 0002) - nur wenn der BFF Boxen kennt.
+        ...(info?.features.boxes === true ? [{
+            key: "assignments",
+            label: (
+                <Link
+                    to="/tonies/assignments"
+                    id="nav-tonie-assignments"
+                    onClick={() => {
+                        setNavOpen(false);
+                        setSubNavOpen(false);
+                    }}
+                >
+                    {t("bff.hints.navigationTitle")}
+                </Link>
+            ),
+            icon: React.createElement(NotificationOutlined),
+            title: t("bff.hints.navigationTitle"),
+        }] : []),
         {
             key: "library",
             label: (
