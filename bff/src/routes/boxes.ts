@@ -6,6 +6,9 @@
  *   POST /api/v2/boxes/poll                  Sofort pruefen statt auf das Intervall warten - nur Admin
  *   GET  /api/v2/ownership-events?open=1     Hinweise (Benutzer: nur die eigenen)
  *   POST /api/v2/ownership-events/:id/ack    Hinweis bestaetigen
+ *   POST /api/v2/ownership-events/:id/transfer
+ *        Fremder Tonie: an den Box-Besitzer abgeben - Admin oder der bisherige
+ *        Besitzer selbst; der Box-Besitzer allein darf es nicht (siehe unten)
  */
 
 import { Hono } from "hono";
@@ -16,7 +19,8 @@ import { eventsRepo } from "../db/events-repo.ts";
 import { coreClient } from "../lib/core-client.ts";
 import { pollOnce } from "../lib/box-watcher.ts";
 import { parseBody, parseIdParam } from "../lib/validate.ts";
-import { notFound } from "../lib/http-errors.ts";
+import { conflict, notFound } from "../lib/http-errors.ts";
+import { getDb } from "../db/database.ts";
 import { currentUser, forbidden, isAdmin, type AppEnv } from "../auth/session.ts";
 
 const assignSchema = z.object({
@@ -80,4 +84,38 @@ boxesRoutes.post("/ownership-events/:id/ack", (c) => {
     const involved = event.tonieOwnerId === user.ownerId || event.boxOwnerId === user.ownerId;
     if (!isAdmin(user) && !involved) throw forbidden("Dieser Hinweis betrifft dich nicht.");
     return c.json(eventsRepo.acknowledge(id));
+});
+
+boxesRoutes.post("/ownership-events/:id/transfer", (c) => {
+    const user = currentUser(c);
+    const id = parseIdParam(c.req.param("id"), "Ereignis-ID");
+    const result = getDb().transaction(() => {
+        const event = eventsRepo.get(id);
+        if (event === null) throw notFound(`Kein Ereignis ${id}.`);
+        if (event.kind !== "foreign_tonie" || event.boxOwnerId === null) {
+            throw conflict("Nur ein fremder Tonie auf einer Box kann abgegeben werden.");
+        }
+        const current = ownersRepo.getForTonie(event.tonieUid);
+        // Reason: zwischen Meldung und Klick kann ein Admin schon umgehaengt
+        // haben - dann waere "abgeben" ein Wechsel, den niemand so gesehen hat.
+        if (current === null || current.id !== event.tonieOwnerId) {
+            throw conflict("Der Tonie hat inzwischen einen anderen Besitzer.");
+        }
+        // Reason: nur der bisherige Besitzer gibt ab. Duerfte der Box-Besitzer
+        // uebernehmen, koennte man jeden geliehenen Tonie durch Auflegen an sich ziehen.
+        if (!isAdmin(user) && current.id !== user.ownerId) {
+            throw forbidden("Abgeben kann nur der bisherige Besitzer oder ein Admin.");
+        }
+        const owner = ownersRepo.setForTonie(event.tonieUid, event.boxOwnerId);
+        eventsRepo.record({
+            kind: "reassigned",
+            tonieUid: event.tonieUid,
+            tonieOwner: owner === null ? null : { id: owner.id, name: owner.name },
+            boxOwner: { id: current.id, name: current.name },
+            actorUserId: user.id,
+        });
+        eventsRepo.acknowledge(id);
+        return { tonieUid: event.tonieUid, owner };
+    })();
+    return c.json(result);
 });

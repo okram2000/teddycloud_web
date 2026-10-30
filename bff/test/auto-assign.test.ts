@@ -194,3 +194,92 @@ describe("Box- und Hinweis-Routen", () => {
         expect((await asAccount(app, anna.cookie).request("/api/v2/ownership-events/999/ack", { method: "POST" })).status).toBe(404);
     });
 });
+
+describe("Meldungsliste: Besitzer bleibt, Wechsel nur von Hand", () => {
+    const events = async (target: RequestTarget) =>
+        ((await (await target.request("/api/v2/ownership-events?open=1")).json()) as any).events as any[];
+    const transfer = (target: RequestTarget, id: number) =>
+        target.request(new Request(`http://bff/api/v2/ownership-events/${id}/transfer`, { method: "POST" }));
+
+    test("neuer Tonie an Annas Box wird Anna zugeordnet, Meldung entsteht", async () => {
+        core.placeTonie("AA11", NEW_TONIE);
+        await pollOnce();
+        expect(ownersRepo.getForTonie(NEW_TONIE)?.name).toBe("anna");
+        const list = await events(asAccount(app, anna.cookie));
+        expect(list.map((e) => [e.kind, e.tonieUid])).toEqual([["auto_assigned", NEW_TONIE]]);
+    });
+
+    test("bekannter Tonie an fremder Box bleibt beim Besitzer, Meldung fuer beide", async () => {
+        // Bens Tonie erst auf Annas, dann auf die Gaestebox: nie ein Besitzerwechsel.
+        core.placeTonie("AA11", BENS_TONIE);
+        await pollOnce();
+        expect(ownersRepo.getForTonie(BENS_TONIE)?.name).toBe("ben");
+        boxesRepo.setOwner("CC33", anna.user.ownerId);
+        core.placeTonie("CC33", BENS_TONIE);
+        await pollOnce();
+        expect(ownersRepo.getForTonie(BENS_TONIE)?.name).toBe("ben");
+
+        const forBen = await events(asAccount(app, ben.cookie));
+        expect(forBen.map((e) => [e.kind, e.boxId])).toEqual([
+            ["foreign_tonie", "CC33"],
+            ["foreign_tonie", "AA11"],
+        ]);
+        expect(await events(asAccount(app, anna.cookie))).toHaveLength(2);
+    });
+
+    test("bisheriger Besitzer gibt ab: Tonie gehoert danach dem Box-Besitzer", async () => {
+        const event = handlePlacement("AA11", BENS_TONIE);
+        if (event.action !== "foreign") throw new Error("erwartet: foreign");
+        const id = event.event.id;
+
+        // Box-Besitzerin allein und Unbeteiligte duerfen nicht.
+        const carl = await createAccount(app, "carl");
+        expect((await transfer(asAccount(app, anna.cookie), id)).status).toBe(403);
+        expect((await transfer(asAccount(app, carl.cookie), id)).status).toBe(403);
+        expect(ownersRepo.getForTonie(BENS_TONIE)?.name).toBe("ben");
+
+        const done = await transfer(asAccount(app, ben.cookie), id);
+        expect(done.status).toBe(200);
+        expect(((await done.json()) as any).owner.name).toBe("anna");
+        expect(ownersRepo.getForTonie(BENS_TONIE)?.name).toBe("anna");
+
+        // Meldung erledigt, Wechsel protokolliert mit Akteur.
+        expect(eventsRepo.get(id)?.acknowledgedAt).not.toBeNull();
+        const reassigned = eventsRepo.list().find((e) => e.kind === "reassigned");
+        expect(reassigned?.tonieOwnerName).toBe("anna");
+        expect(reassigned?.boxOwnerName).toBe("ben");
+        expect(reassigned?.actorUserId).toBe(ben.user.id);
+
+        // Zweiter Klick auf dieselbe Meldung: Besitzer passt nicht mehr -> 409.
+        expect((await transfer(admin, id)).status).toBe(409);
+    });
+
+    test("Admin stellt aus der Meldung um; falsche Meldungsart 409, unbekannt 404", async () => {
+        const foreign = handlePlacement("AA11", BENS_TONIE);
+        const assigned = handlePlacement("BB22", NEW_TONIE);
+        if (foreign.action !== "foreign" || assigned.action !== "assigned") throw new Error("Vorbedingung");
+
+        expect((await transfer(admin, assigned.event.id)).status).toBe(409);
+        expect((await transfer(admin, 999)).status).toBe(404);
+        expect((await transfer(admin, foreign.event.id)).status).toBe(200);
+        expect(ownersRepo.getForTonie(BENS_TONIE)?.name).toBe("anna");
+
+        // Danach gilt die neue Zuordnung: erneutes Auflegen auf Annas Box ist "eigener Tonie".
+        expect(handlePlacement("AA11", BENS_TONIE).action).toBe("already_own");
+        // ... und auf Bens Box eine neue Meldung, ohne Rueckwechsel.
+        expect(handlePlacement("BB22", BENS_TONIE).action).toBe("foreign");
+        expect(ownersRepo.getForTonie(BENS_TONIE)?.name).toBe("anna");
+    });
+
+    test("Admin kann jeden Tonie direkt umhaengen (PUT /tonies/:uid/owner)", async () => {
+        const put = await admin.request(
+            new Request(`http://bff/api/v2/tonies/${BENS_TONIE}/owner`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ ownerId: anna.user.ownerId }),
+            })
+        );
+        expect(put.status).toBe(200);
+        expect(ownersRepo.getForTonie(BENS_TONIE)?.name).toBe("anna");
+    });
+});
