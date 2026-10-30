@@ -102,6 +102,7 @@ describe("Meta", () => {
             customImages: true,
             auth: true,
             boxes: true,
+            catalog: true,
         });
     });
 
