@@ -99,6 +99,11 @@ export const config = {
     get maxImageBytes(): number {
         return envInt("BFF_MAX_IMAGE_BYTES", 5 * 1024 * 1024);
     },
+
+    /** Groesste erlaubte Kantenlaenge (Pixel) fuer Song- und Tonie-Bilder. */
+    get maxImagePixels(): number {
+        return envInt("BFF_MAX_IMAGE_PIXELS", 4096);
+    },
 } as const;
 
 export type Config = typeof config;

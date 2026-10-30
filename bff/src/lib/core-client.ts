@@ -140,6 +140,25 @@ export const coreClient = {
         return (await response.json()) as T;
     },
 
+    /**
+     * tonie_model eines Tags aus seiner Sidecar-Datei (/content/json/get/<ruid>).
+     * Anders als tonieInfo.model im Tag-Index auch dann gefuellt, wenn der
+     * Schluessel im Katalog nichts findet.
+     */
+    async getTonieModel(ruid: string): Promise<string> {
+        const body = await this.getRawJson<{ tonie_model?: string }>(`/content/json/get/${encodeURIComponent(ruid)}`);
+        return typeof body.tonie_model === "string" ? body.tonie_model : "";
+    },
+
+    /** Setzt tonie_model eines Tags (POST /content/json/set/<ruid>, Formular-Body wie das Frontend). */
+    async setTonieModel(ruid: string, model: string): Promise<void> {
+        await request(`/content/json/set/${encodeURIComponent(ruid)}`, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain" },
+            body: `tonie_model=${encodeURIComponent(model)}`,
+        });
+    },
+
     /** Box-Liste aus /api/getBoxes (Overlay-IDs und Namen). */
     async getBoxes(): Promise<CoreBox[]> {
         const body = await this.getRawJson<{ boxes?: CoreBox[] }>("/api/getBoxes");

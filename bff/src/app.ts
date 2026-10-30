@@ -17,6 +17,7 @@ import { authRoutes } from "./routes/auth.ts";
 import { usersRoutes } from "./routes/users.ts";
 import { coreGateRoutes } from "./routes/core-gate.ts";
 import { boxesRoutes } from "./routes/boxes.ts";
+import { catalogRoutes } from "./routes/catalog.ts";
 import { loadSession, type AppEnv } from "./auth/session.ts";
 import { bffPolicy } from "./auth/bff-policy.ts";
 import { originGuard, allowedOrigins } from "./auth/origin.ts";
@@ -61,6 +62,7 @@ export const createApp = (): Hono<AppEnv> => {
     app.route("/api/v2", ownersRoutes);
     app.route("/api/v2", customToniesRoutes);
     app.route("/api/v2", customImagesRoutes);
+    app.route("/api/v2", catalogRoutes);
 
     return app;
 };

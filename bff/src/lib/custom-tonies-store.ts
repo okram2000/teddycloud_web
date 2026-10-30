@@ -185,6 +185,23 @@ export const customToniesStore = {
         });
     },
 
+    /**
+     * Freie Aenderung unter dem Datei-Lock - fuer Katalog-Overrides, die einen
+     * Eintrag nicht nur ueber `model`, sondern auch ueber audio_id/hash finden.
+     *
+     * @param change Bekommt den aktuellen Inhalt und liefert den neuen (oder
+     *        null = nichts schreiben) samt Ergebnis.
+     */
+    async mutate<T>(
+        change: (entries: CustomTonieEntry[]) => { next: CustomTonieEntry[] | null; result: T }
+    ): Promise<T> {
+        return withLock(filePath(), async () => {
+            const { next, result } = change(await readFileEntries());
+            if (next !== null) await writeAndReload(next);
+            return result;
+        });
+    },
+
     /** Pfad der verwalteten Datei - fuer Tests und Diagnose. */
     path: filePath,
 };
