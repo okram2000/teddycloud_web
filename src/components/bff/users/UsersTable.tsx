@@ -1,6 +1,6 @@
 /**
- * Benutzerverwaltung fuer Admins (ADR 0002): anlegen, Rolle und Rechte aendern,
- * deaktivieren, Passwort zuruecksetzen, entsperren, loeschen.
+ * Benutzerverwaltung fuer Admins (ADR 0002): anlegen, umbenennen, Passwort neu
+ * setzen, Rolle und Rechte aendern, deaktivieren, entsperren, loeschen.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -20,7 +20,7 @@ import {
     Tooltip,
     message,
 } from "antd";
-import { DeleteOutlined, KeyOutlined, PlusOutlined, UnlockOutlined } from "@ant-design/icons";
+import { DeleteOutlined, EditOutlined, PlusOutlined, UnlockOutlined } from "@ant-design/icons";
 
 import { bffApi, BffRequestError } from "../../../bff/bffApi";
 import { useAuth } from "../../../bff/AuthContext";
@@ -36,14 +36,14 @@ interface CreateForm {
 
 export const UsersTable = () => {
     const { t } = useTranslation();
-    const { user: me } = useAuth();
+    const { user: me, refresh } = useAuth();
     const [users, setUsers] = useState<BffUser[]>([]);
     const [owners, setOwners] = useState<BffOwner[]>([]);
     const [loading, setLoading] = useState(true);
     const [createOpen, setCreateOpen] = useState(false);
-    const [resetFor, setResetFor] = useState<BffUser | null>(null);
+    const [editFor, setEditFor] = useState<BffUser | null>(null);
     const [createForm] = Form.useForm<CreateForm>();
-    const [resetForm] = Form.useForm<{ password: string }>();
+    const [editForm] = Form.useForm<{ username: string; password?: string }>();
 
     const fail = useCallback(
         (err: unknown) => message.error(err instanceof BffRequestError ? err.message : t("bff.errors.unknown")),
@@ -89,13 +89,36 @@ export const UsersTable = () => {
         }
     };
 
-    const resetPassword = async () => {
-        if (resetFor === null) return;
-        const values = await resetForm.validateFields();
-        await update(resetFor, { password: values.password });
-        message.success(t("bff.users.passwordReset", { name: resetFor.username }));
-        setResetFor(null);
-        resetForm.resetFields();
+    const openEdit = (target: BffUser) => {
+        editForm.setFieldsValue({ username: target.username, password: "" });
+        setEditFor(target);
+    };
+
+    /** Nur geaenderte Felder schicken; leeres Passwort = unveraendert. */
+    const saveEdit = async () => {
+        if (editFor === null) return;
+        const values = await editForm.validateFields();
+        const username = values.username.trim();
+        const patch: Parameters<typeof bffApi.updateUser>[1] = {};
+        if (username !== editFor.username) patch.username = username;
+        if (values.password) patch.password = values.password;
+        if (Object.keys(patch).length === 0) {
+            setEditFor(null);
+            return;
+        }
+        try {
+            await bffApi.updateUser(editFor.id, patch);
+            message.success(
+                t(patch.password ? "bff.users.savedWithPassword" : "bff.users.saved", { name: username })
+            );
+            setEditFor(null);
+            editForm.resetFields();
+            // Reason: eigener neuer Name soll sofort im Benutzermenue stehen.
+            if (editFor.id === me?.id) await refresh();
+            await reload();
+        } catch (err) {
+            fail(err);
+        }
     };
 
     // Besitzer ohne Konto - aus der Zeit vor dem Login oder "Oma" ohne Zugang.
@@ -181,8 +204,13 @@ export const UsersTable = () => {
                         key: "actions",
                         render: (_, row) => (
                             <Space>
-                                <Tooltip title={t("bff.users.resetPassword")}>
-                                    <Button size="small" icon={<KeyOutlined />} onClick={() => setResetFor(row)} />
+                                <Tooltip title={t("bff.users.edit")}>
+                                    <Button
+                                        size="small"
+                                        icon={<EditOutlined />}
+                                        onClick={() => openEdit(row)}
+                                        data-testid={`user-edit-${row.username}`}
+                                    />
                                 </Tooltip>
                                 {isLocked(row) && (
                                     <Tooltip title={t("bff.users.unlock")}>
@@ -269,21 +297,29 @@ export const UsersTable = () => {
             </Modal>
 
             <Modal
-                open={resetFor !== null}
-                title={t("bff.users.resetPasswordFor", { name: resetFor?.username ?? "" })}
+                open={editFor !== null}
+                title={t("bff.users.editFor", { name: editFor?.username ?? "" })}
                 okText={t("bff.common.save")}
                 cancelText={t("bff.common.cancel")}
-                onOk={() => void resetPassword()}
-                onCancel={() => setResetFor(null)}
-                destroyOnClose
+                onOk={() => void saveEdit()}
+                onCancel={() => setEditFor(null)}
+                forceRender
             >
-                <Form form={resetForm} layout="vertical">
+                <Form form={editForm} layout="vertical">
+                    <Form.Item
+                        name="username"
+                        label={t("bff.auth.username")}
+                        rules={[{ required: true, pattern: /^[\p{L}\p{N}._-]{2,32}$/u, message: t("bff.users.usernameRule") }]}
+                    >
+                        <Input autoComplete="off" id="user-edit-username" />
+                    </Form.Item>
                     <Form.Item
                         name="password"
-                        label={t("bff.auth.newPassword")}
-                        rules={[{ required: true, min: 10, message: t("bff.auth.passwordPolicy") }]}
+                        label={t("bff.users.newPasswordOptional")}
+                        extra={t("bff.users.newPasswordHint")}
+                        rules={[{ min: 10, message: t("bff.auth.passwordPolicy") }]}
                     >
-                        <Input.Password autoComplete="new-password" />
+                        <Input.Password autoComplete="new-password" id="user-edit-password" />
                     </Form.Item>
                 </Form>
             </Modal>

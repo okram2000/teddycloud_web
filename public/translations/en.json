@@ -143,7 +143,13 @@
             "linkOwner": "Existing owner",
             "linkOwnerHint": "An owner without an account (e.g. from the previous assignment) is taken over with all tonies. Leave empty = new owner.",
             "newOwner": "Create new owner",
-            "adminOnly": "User management is for admins only."
+            "adminOnly": "User management is for admins only.",
+            "edit": "Edit",
+            "editFor": "Edit user “{{name}}”",
+            "newPasswordOptional": "New password",
+            "newPasswordHint": "Leave empty to keep the password. The current password is never shown.",
+            "saved": "User “{{name}}” saved.",
+            "savedWithPassword": "User “{{name}}” saved, password reset, sessions ended."
         },
         "boxes": {
             "title": "Box owners",
@@ -163,7 +169,25 @@
             "reassigned": "\"{{tonie}}\" was moved from {{boxOwner}} to {{tonieOwner}}.",
             "foreign": "Tonie \"{{tonie}}\" of {{tonieOwner}} was placed on {{boxOwner}}'s box ({{box}}).",
             "foreignRepeated": "Tonie \"{{tonie}}\" of {{tonieOwner}} was placed {{count}}× on {{boxOwner}}'s box ({{box}}).",
-            "acknowledge": "Got it"
+            "acknowledge": "Got it",
+            "navigationTitle": "Assignment notices",
+            "intro": "New tonies automatically get the owner of the box they first stand on. A tonie that already belongs to someone never changes owner by itself – it shows up here as a notice and can be reassigned manually.",
+            "unavailable": "Notices require box owners (Teddy admin service).",
+            "empty": "No open notices.",
+            "showDone": "Show resolved",
+            "when": "Last seen",
+            "message": "Notice",
+            "currentOwner": "Current owner",
+            "noOwner": "– nobody –",
+            "done": "resolved",
+            "transfer": "Hand over to {{name}}",
+            "transferConfirm": "Hand “{{tonie}}” over to {{name}}?",
+            "transferred": "Tonie now belongs to {{name}}.",
+            "kinds": {
+                "auto_assigned": "Assigned",
+                "foreign_tonie": "Other box",
+                "reassigned": "Reassigned"
+            }
         }
     },
     "community": {

@@ -116,7 +116,14 @@ export const bffApi = {
 
     updateUser: (
         id: number,
-        patch: { role?: "admin" | "user"; disabled?: boolean; libraryWrite?: boolean; password?: string; unlock?: boolean }
+        patch: {
+            username?: string;
+            role?: "admin" | "user";
+            disabled?: boolean;
+            libraryWrite?: boolean;
+            password?: string;
+            unlock?: boolean;
+        }
     ): Promise<BffUser> => request(`/api/v2/users/${id}`, jsonInit("PATCH", patch)),
 
     deleteUser: (id: number): Promise<void> => request(`/api/v2/users/${id}`, { method: "DELETE" }),
@@ -135,6 +142,10 @@ export const bffApi = {
 
     acknowledgeOwnershipEvent: (id: number): Promise<BffOwnershipEvent> =>
         request(`/api/v2/ownership-events/${id}/ack`, { method: "POST" }),
+
+    /** Fremder Tonie: an den Box-Besitzer abgeben (Admin oder bisheriger Besitzer). */
+    transferOwnershipEvent: (id: number): Promise<{ tonieUid: string; owner: BffOwner | null }> =>
+        request(`/api/v2/ownership-events/${id}/transfer`, { method: "POST" }),
 
     /* ---- Notizen ---- */
 

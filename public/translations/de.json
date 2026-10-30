@@ -143,7 +143,13 @@
             "linkOwner": "Vorhandener Besitzer",
             "linkOwnerHint": "Ein Besitzer ohne Konto (z. B. aus der bisherigen Zuordnung) wird mit allen Tonies übernommen. Leer lassen = neuer Besitzer.",
             "newOwner": "Neuen Besitzer anlegen",
-            "adminOnly": "Die Benutzerverwaltung ist nur für Admins."
+            "adminOnly": "Die Benutzerverwaltung ist nur für Admins.",
+            "edit": "Bearbeiten",
+            "editFor": "Benutzer „{{name}}“ bearbeiten",
+            "newPasswordOptional": "Neues Passwort",
+            "newPasswordHint": "Leer lassen, um das Passwort nicht zu ändern. Das bisherige Passwort wird nie angezeigt.",
+            "saved": "Benutzer „{{name}}“ gespeichert.",
+            "savedWithPassword": "Benutzer „{{name}}“ gespeichert, Passwort neu gesetzt, Sitzungen beendet."
         },
         "boxes": {
             "title": "Box-Besitzer",
@@ -163,7 +169,25 @@
             "reassigned": "„{{tonie}}“ wurde von {{boxOwner}} zu {{tonieOwner}} umgehängt.",
             "foreign": "Tonie „{{tonie}}“ von {{tonieOwner}} stand auf der Box von {{boxOwner}} ({{box}}).",
             "foreignRepeated": "Tonie „{{tonie}}“ von {{tonieOwner}} stand {{count}}× auf der Box von {{boxOwner}} ({{box}}).",
-            "acknowledge": "Gesehen"
+            "acknowledge": "Gesehen",
+            "navigationTitle": "Zuordnungs-Meldungen",
+            "intro": "Neue Tonies bekommen automatisch den Besitzer der Box, auf der sie zuerst stehen. Ein Tonie, der schon jemandem gehört, wechselt nie von selbst – er erscheint hier als Meldung und kann von Hand umgestellt werden.",
+            "unavailable": "Meldungen gibt es nur mit Box-Besitzern (BFF-Dienst).",
+            "empty": "Keine offenen Meldungen.",
+            "showDone": "Erledigte anzeigen",
+            "when": "Zuletzt",
+            "message": "Meldung",
+            "currentOwner": "Besitzer jetzt",
+            "noOwner": "– niemand –",
+            "done": "erledigt",
+            "transfer": "An {{name}} abgeben",
+            "transferConfirm": "„{{tonie}}“ an {{name}} abgeben?",
+            "transferred": "Tonie gehört jetzt {{name}}.",
+            "kinds": {
+                "auto_assigned": "Zugeordnet",
+                "foreign_tonie": "Fremde Box",
+                "reassigned": "Umgestellt"
+            }
         }
     },
     "community": {
