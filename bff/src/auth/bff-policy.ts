@@ -36,6 +36,8 @@ const ADMIN_ONLY: [string, RegExp][] = [
     ["DELETE", /^\/categories\/[^/]+$/],
     [WRITE, /^\/custom-tonies(\/.*)?$/],
     [WRITE, /^\/custom-images(\/.*)?$/],
+    // Katalog gilt fuer alle - lesen wie aendern nur Admin (Song-Metadaten, Bilder).
+    [ANY, /^\/catalog(\/.*)?$/],
     [WRITE, /^\/boxes(\/.*)?$/],
 ];
 

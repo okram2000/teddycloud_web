@@ -31,7 +31,7 @@ describe("Migration v3", () => {
             "INSERT INTO notes (tonie_uid, body, created_at, updated_at) VALUES ('e0040350c0ffee01', 'x', 'a', 'a')"
         );
 
-        expect(migrate(db)).toBe(3);
+        expect(migrate(db)).toBe(4);
 
         expect(ownersRepo.list(db).map((o) => o.name)).toEqual(["Alice", "Papa"]);
         expect(ownersRepo.listAssignments(db)).toEqual([
@@ -57,7 +57,7 @@ describe("Migration v3", () => {
     test("Migration ist idempotent", () => {
         const db = v2Database();
         migrate(db);
-        expect(migrate(db)).toBe(3);
+        expect(migrate(db)).toBe(4);
     });
 
     test("unbekannte Ereignisart wird von der CHECK-Constraint abgewiesen", () => {

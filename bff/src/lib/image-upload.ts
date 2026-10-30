@@ -12,6 +12,7 @@ import { config } from "../config.ts";
 import { atomicWrite } from "./atomic-write.ts";
 import { withLock } from "./locks.ts";
 import { badRequest } from "./http-errors.ts";
+import { imageDimensions } from "./image-dimensions.ts";
 
 /** Erlaubte Endungen samt Magic Bytes, an denen der Inhalt gegengeprueft wird. */
 const IMAGE_TYPES: { ext: string; mime: string; magic: number[][] }[] = [
@@ -117,6 +118,30 @@ export const imageStore = {
             await atomicWrite(target, bytes);
         });
         return { name, url: `/custom_img/${name}`, size: bytes.byteLength };
+    },
+
+    /**
+     * Legt ein Katalogbild unter neuem, eindeutigem Namen ab - nie ueberschreibend.
+     *
+     * Reason: ein ersetztes Bild bleibt so als Datei erhalten; "Zuruecksetzen"
+     * muss nur den Katalogeintrag zurueckdrehen, nie eine Datei wiederherstellen.
+     * Zusaetzlich zu Typ und Bytes werden die Pixelmasse geprueft.
+     *
+     * @param prefix Kennung des Ziels, z. B. "song-<hash>" oder "tonie-<ruid>".
+     * @param originalName Name der hochgeladenen Datei (liefert die Endung).
+     */
+    async saveUnique(prefix: string, originalName: string, bytes: Uint8Array): Promise<StoredImage> {
+        const ext = extname(sanitizeImageName(originalName)).toLowerCase().replace(".jpeg", ".jpg");
+        const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..*$/, "");
+        const name = sanitizeImageName(`${prefix}-${stamp}-${crypto.randomUUID().slice(0, 8)}${ext}`);
+        assertLooksLikeImage(name, bytes);
+        const size = imageDimensions(bytes, ext);
+        if (size === null) throw badRequest("Die Bildgroesse laesst sich nicht lesen - Datei beschaedigt?");
+        const max = config.maxImagePixels;
+        if (size.width < 16 || size.height < 16 || size.width > max || size.height > max) {
+            throw badRequest(`Bild ist ${size.width}x${size.height} Pixel - erlaubt sind 16 bis ${max} je Seite.`);
+        }
+        return this.save(name, bytes);
     },
 
     /**

@@ -20,6 +20,10 @@ export interface FakeCore {
     settings: Map<string, string>;
     /** Simuliert "Tonie auf Box": setzt last_ruid und last_ruid_time des Overlays. */
     placeTonie: (boxId: string, ruid: string, unixTime?: number) => void;
+    /** Offizieller Katalog fuer /api/toniesJsonSearch (Schluessel: model). */
+    catalog: Map<string, { model: string; series: string; episode: string; picture: string; language: string; tracks: string[] }>;
+    /** tonie_model je Tag fuer /content/json/get|set/<ruid>. */
+    tonieModels: Map<string, string>;
     stop: () => void;
 }
 
@@ -31,11 +35,13 @@ export const startFakeCore = (): FakeCore => {
         boxes: [] as FakeCore["boxes"],
         settings: new Map<string, string>(),
         clock: 1_700_000_000,
+        catalog: new Map() as FakeCore["catalog"],
+        tonieModels: new Map<string, string>(),
     };
 
     const server = Bun.serve({
         port: 0,
-        fetch(request) {
+        async fetch(request) {
             const { pathname, searchParams } = new URL(request.url);
 
             if (pathname === "/api/toniesJsonReload") {
@@ -61,7 +67,19 @@ export const startFakeCore = (): FakeCore => {
             }
             if (pathname === "/api/toniesJsonSearch") {
                 const model = searchParams.get("searchModel") ?? "";
+                const known = state.catalog.get(model);
+                if (known !== undefined) return Response.json([known]);
                 return Response.json(model === "" ? [] : [{ model, series: "", episode: "" }]);
+            }
+            if (pathname.startsWith("/content/json/get/")) {
+                const ruid = pathname.slice("/content/json/get/".length);
+                return Response.json({ tonie_model: state.tonieModels.get(ruid) ?? "", source: "" });
+            }
+            if (pathname.startsWith("/content/json/set/") && request.method === "POST") {
+                const ruid = pathname.slice("/content/json/set/".length);
+                const model = new URLSearchParams(await request.text()).get("tonie_model");
+                if (model !== null) state.tonieModels.set(ruid, model);
+                return new Response("OK");
             }
             return new Response("not found", { status: 404 });
         },
@@ -91,6 +109,8 @@ export const startFakeCore = (): FakeCore => {
             state.boxes = value;
         },
         settings: state.settings,
+        catalog: state.catalog,
+        tonieModels: state.tonieModels,
         placeTonie: (boxId: string, ruid: string, unixTime?: number) => {
             state.clock = unixTime ?? state.clock + 1;
             state.settings.set(`internal.last_ruid|${boxId}`, ruid);

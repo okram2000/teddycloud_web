@@ -153,6 +153,33 @@ export const migrations: Migration[] = [
             CREATE INDEX idx_events_open ON ownership_events (acknowledged_at, last_at);
         `,
     },
+    {
+        version: 4,
+        name: "katalog-overrides",
+        up: `
+            -- Aenderungen an Song-Metadaten und Bildern laufen als Eintrag in
+            -- tonies.custom.json. Hier steht, was davor da war, damit
+            -- "Zuruecksetzen" exakt den Ursprungszustand wiederherstellt.
+            --   kind 'song':  subject = '<audio_id>:<sha1>'  (TAF in der Library)
+            --   kind 'tonie': subject = Tag-RUID             (Figur)
+            CREATE TABLE catalog_overrides (
+                id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+                kind                 TEXT    NOT NULL CHECK (kind IN ('song', 'tonie')),
+                subject              TEXT    NOT NULL,
+                -- Modellschluessel des verwalteten Eintrags in tonies.custom.json.
+                model                TEXT    NOT NULL,
+                -- Eintrag vor der ersten Aenderung (JSON); NULL = es gab keinen.
+                original_entry       TEXT,
+                -- Nur 'tonie': tonie_model des Tags vor der ersten Aenderung,
+                -- NULL = unveraendert gelassen.
+                original_tonie_model TEXT,
+                updated_by           INTEGER REFERENCES users (id) ON DELETE SET NULL,
+                created_at           TEXT    NOT NULL,
+                updated_at           TEXT    NOT NULL
+            );
+            CREATE UNIQUE INDEX idx_catalog_overrides_subject ON catalog_overrides (kind, subject);
+        `,
+    },
 ];
 
 export const latestVersion = (): number => migrations.reduce((max, m) => Math.max(max, m.version), 0);
