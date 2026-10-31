@@ -1,11 +1,14 @@
 /**
  * CRUD fuer eigene Tonie-Modelle: /api/v2/custom-tonies
  *
+ *   POST /api/v2/custom-tonies:batch  { entries: [...], upsert? } - n Eintraege, ein Reload (#9)
+ *
  * Loest das Copy-Paste im bisherigen Frontend ab
  * (teddycloud_web/src/components/tonies/ToniesCustomJsonEditor.tsx:197).
  */
 
 import { Hono } from "hono";
+import { z } from "zod";
 import {
     customToniesStore,
     DuplicateModelError,
@@ -61,6 +64,38 @@ customToniesRoutes.post("/custom-tonies", async (c) => {
     const input = await parseBody(c, customTonieSchema);
     try {
         return c.json(await customToniesStore.create(input), 201);
+    } catch (err) {
+        return rethrow(err);
+    }
+});
+
+/** Obergrenze je Aufruf - ein Massenimport kommt in Paketen. */
+const BATCH_MAX = 500;
+
+const batchSchema = z
+    .object({
+        entries: z.array(customTonieSchema).min(1).max(BATCH_MAX),
+        upsert: z.boolean().default(false),
+    })
+    .superRefine((input, ctx) => {
+        const seen = new Set<string>();
+        input.entries.forEach((entry, index) => {
+            if (seen.has(entry.model)) {
+                ctx.addIssue({ code: "custom", path: ["entries", index, "model"], message: `model '${entry.model}' doppelt im Paket` });
+            }
+            seen.add(entry.model);
+        });
+    });
+
+/**
+ * Sammel-Endpunkt (Roadmap #9): ein Reload kostet ~0,19 s, weil der Core den
+ * ganzen offiziellen Katalog neu parst - n Einzel-POSTs waeren n Reloads.
+ * Literal-Pfad mit ":" (kein Parameter), Rechte siehe bff-policy.ts.
+ */
+customToniesRoutes.post("/custom-tonies:batch", async (c) => {
+    const input = await parseBody(c, batchSchema);
+    try {
+        return c.json(await customToniesStore.createMany(input.entries, input.upsert), 201);
     } catch (err) {
         return rethrow(err);
     }
