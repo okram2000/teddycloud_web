@@ -222,6 +222,20 @@
             "title": "Name",
             "hint": "Eigener Name für diese Figur, z. B. „Annas Benjamin“. Leer = Modellname.",
             "placeholder": "Modellname"
+        },
+        "boxSettings": {
+            "title": "Einstellungen: {{name}}",
+            "saved": "Box-Einstellungen gespeichert.",
+            "maxVolSpeaker": "Lautstärke Lautsprecher (höchstens)",
+            "maxVolHeadphone": "Lautstärke Kopfhörer (höchstens)",
+            "slapEnabled": "Klopfen zum Weiterspringen",
+            "slapBackLeft": "Klopf-Richtung",
+            "slapBackLeftHint": "Aus: links zurück, rechts vor. An: links vor, rechts zurück.",
+            "led": "LED",
+            "ledOn": "an",
+            "ledDimmed": "gedimmt",
+            "ledOff": "aus",
+            "open": "Einstellungen der Box"
         }
     },
     "community": {

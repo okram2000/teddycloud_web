@@ -222,6 +222,20 @@
             "title": "Name",
             "hint": "Your own name for this figure, e.g. “Anna's Benjamin”. Empty = model name.",
             "placeholder": "Model name"
+        },
+        "boxSettings": {
+            "title": "Settings: {{name}}",
+            "saved": "Box settings saved.",
+            "maxVolSpeaker": "Speaker volume (maximum)",
+            "maxVolHeadphone": "Headphone volume (maximum)",
+            "slapEnabled": "Slap to skip",
+            "slapBackLeft": "Slap direction",
+            "slapBackLeftHint": "Off: left back, right forward. On: left forward, right back.",
+            "led": "LED",
+            "ledOn": "on",
+            "ledDimmed": "dimmed",
+            "ledOff": "off",
+            "open": "Box settings"
         }
     },
     "community": {

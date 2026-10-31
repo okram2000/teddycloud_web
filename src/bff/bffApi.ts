@@ -12,6 +12,7 @@
 import type {
     BffCategory,
     BffTonieName,
+    BffBoxSettings,
     BffCustomTonie,
     BffError,
     BffImage,
@@ -150,6 +151,17 @@ export const bffApi = {
     /** Fremder Tonie: an den Box-Besitzer abgeben (Admin oder bisheriger Besitzer). */
     transferOwnershipEvent: (id: number): Promise<{ tonieUid: string; owner: BffOwner | null }> =>
         request(`/api/v2/ownership-events/${id}/transfer`, { method: "POST" }),
+
+    /* ---- Einstellungen der eigenen Box ---- */
+
+    getBoxSettings: (boxId: string): Promise<{ boxId: string; settings: BffBoxSettings }> =>
+        request(`/api/v2/boxes/${encodeURIComponent(boxId)}/settings`),
+
+    saveBoxSettings: (boxId: string, settings: Partial<BffBoxSettings>): Promise<{ boxId: string; settings: BffBoxSettings }> =>
+        request(`/api/v2/boxes/${encodeURIComponent(boxId)}/settings`, {
+            method: "PUT",
+            body: JSON.stringify(settings),
+        }),
 
     /* ---- Anzeigenamen ---- */
 

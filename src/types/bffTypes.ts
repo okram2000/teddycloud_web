@@ -25,6 +25,7 @@ export interface BffInfo {
         /** Song-Metadaten und Bilder als Katalog-Overrides (nur Admin). */
         catalog?: boolean;
         tonieNames?: boolean;
+        boxSettings?: boolean;
     };
     ownership: string[];
 }
@@ -183,4 +184,15 @@ export interface BffTonieName {
     tonieUid: string;
     name: string;
     updatedAt: string;
+}
+
+/** Einstellungen der eigenen Box, die ein Benutzer aendern darf (BFF box-settings.ts). */
+export interface BffBoxSettings {
+    /** 0=25 %, 1=50 %, 2=75 %, 3=100 % */
+    maxVolSpeaker: number;
+    maxVolHeadphone: number;
+    slapEnabled: boolean;
+    slapBackLeft: boolean;
+    /** 0=an, 1=aus, 2=gedimmt */
+    led: number;
 }
