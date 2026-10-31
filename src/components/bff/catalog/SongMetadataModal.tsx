@@ -14,6 +14,7 @@ import { bffApi, BffRequestError } from "../../../bff/bffApi";
 import type { BffCatalogOverride, BffSongFields } from "../../../types/bffTypes";
 import type { TonieInfo } from "../../../types/tonieTypes";
 import { CatalogImageField } from "./CatalogImageField";
+import { ContribYamlButton } from "./ContribYamlButton";
 
 interface SongMetadataModalProps {
     open: boolean;
@@ -22,6 +23,9 @@ interface SongMetadataModalProps {
     hash: string;
     /** Was der Core aktuell zu dieser Datei anzeigt - Vorbelegung ohne eigenen Eintrag. */
     tonieInfo?: TonieInfo;
+    /** Nutzlastgroesse und Kapitel aus tafHeader - fuer den tonies-json-Export. */
+    size?: number;
+    tracks?: number;
     onClose: () => void;
     onSaved: () => void;
 }
@@ -36,7 +40,7 @@ interface SongForm {
     pic: string;
 }
 
-export const SongMetadataModal = ({ open, fileName, audioId, hash, tonieInfo, onClose, onSaved }: SongMetadataModalProps) => {
+export const SongMetadataModal = ({ open, fileName, audioId, hash, tonieInfo, size, tracks = 1, onClose, onSaved }: SongMetadataModalProps) => {
     const { t } = useTranslation();
     const [form] = Form.useForm<SongForm>();
     const [override, setOverride] = useState<BffCatalogOverride | null>(null);
@@ -101,7 +105,8 @@ export const SongMetadataModal = ({ open, fileName, audioId, hash, tonieInfo, on
             onCancel={onClose}
             destroyOnClose
             footer={
-                <Space>
+                <Space wrap>
+                    <ContribYamlButton audioId={audioId} hash={hash.toLowerCase()} size={size} tracks={tracks} model={tonieInfo?.model} />
                     {override !== null && (
                         <Popconfirm
                             title={t("bff.catalog.resetConfirm")}

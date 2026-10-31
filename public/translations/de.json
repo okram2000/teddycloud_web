@@ -216,7 +216,13 @@
                 "category": "Kategorie",
                 "pic": "Cover"
             },
-            "tonieHintOwn": "Gilt nur für diese eine Figur (andere Figuren desselben Modells bleiben, wie sie sind) und wird beim Speichern übernommen. Das Original bleibt erhalten."
+            "tonieHintOwn": "Gilt nur für diese eine Figur (andere Figuren desselben Modells bleiben, wie sie sind) und wird beim Speichern übernommen. Das Original bleibt erhalten.",
+            "contrib": {
+                "button": "YAML für tonies-json",
+                "title": "Beitrag an tonies-json",
+                "article": "Artikelnummer, z. B. 10000123",
+                "hint": "Erzeugt <Artikel>.yaml im Format von tonies-json (Ordner yaml/). Für eine neue Version einer bekannten Figur zählt upstream nur der ids-Eintrag."
+            }
         },
         "names": {
             "title": "Name",

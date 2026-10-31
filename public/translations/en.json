@@ -216,7 +216,13 @@
                 "category": "Category",
                 "pic": "Cover"
             },
-            "tonieHintOwn": "Applies only to this one figure (other figures of the same model stay as they are) and takes effect on save. The original is kept."
+            "tonieHintOwn": "Applies only to this one figure (other figures of the same model stay as they are) and takes effect on save. The original is kept.",
+            "contrib": {
+                "button": "YAML for tonies-json",
+                "title": "Contribution to tonies-json",
+                "article": "Article number, e.g. 10000123",
+                "hint": "Creates <article>.yaml in the tonies-json format (folder yaml/). For a new version of a known figure, upstream only needs the ids entry."
+            }
         },
         "names": {
             "title": "Name",

@@ -289,6 +289,10 @@ export const bffApi = {
     resetTonieCatalog: (ruid: string): Promise<void> =>
         request(`/api/v2/catalog/tonies/${encodeURIComponent(ruid)}`, { method: "DELETE" }),
 
+    /** YAML fuer einen Beitrag an tonies-json (Roadmap #7). */
+    contribYaml: (input: { article: string; audioId: string; hash: string; size: number; tracks: number }): Promise<{ fileName: string; yaml: string }> =>
+        request("/api/v2/catalog/contrib-yaml", { method: "POST", body: JSON.stringify(input) }),
+
     /** Legt ein Bild unter eindeutigem Namen ab; `target` = "song-<hash>" | "tonie-<ruid>". */
     uploadCatalogImage: (file: File, target: string): Promise<BffImage> => {
         const form = new FormData();

@@ -378,6 +378,8 @@ export const FileBrowser: React.FC<{
                     audioId={songRecord.tafHeader.audioId}
                     hash={String(songRecord.tafHeader.sha1Hash)}
                     tonieInfo={songRecord.tonieInfo}
+                    size={songRecord.tafHeader.size}
+                    tracks={songRecord.tafHeader.trackSeconds?.length}
                     onClose={() => setSongRecord(null)}
                     onSaved={() => {
                         setSongRecord(null);
