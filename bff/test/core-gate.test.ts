@@ -126,6 +126,11 @@ const CORE_ROUTES: [string, string, Expect][] = [
     ["GET", "/api/sse", loggedIn],
     ["GET", "/api/stats", loggedIn],
     ["GET", "/content/download/library/Hoerspiel%20A/x.taf", loggedIn],
+    // Play in der Library (Upstream-URL mit doppeltem Slash), Wurzel und Unterordner
+    ["GET", "/content//Blues%20Brothers.taf?ogg=true&special=library", loggedIn],
+    ["GET", "/content//kinderlieder/Lied%201.taf?ogg=true&special=library", loggedIn],
+    ["POST", "/api//triggerExit", adminOnly],
+    ["GET", `/content//json/get/${FREE_TONIE}`, adminOnly],
     ["GET", `/content/default/E0040351/C0FFEE02?ogg=true`, loggedIn],
     ["GET", "/cache/abc.png", loggedIn],
     // auf eigene Figuren beschraenkt
@@ -262,6 +267,8 @@ describe("coreDecision / parseForwardedUri (rein)", () => {
         expect(parseForwardedUri("/a%5cb")).toBeNull();
         expect(parseForwardedUri("/%E0%A4%A")).toBeNull();
         expect(parseForwardedUri("//evil")).toBeNull();
+        expect(parseForwardedUri("/%2F/evil")).toBeNull();
+        expect(parseForwardedUri("/content//a///b.taf")?.path).toBe("/content/a/b.taf");
         expect(parseForwardedUri("relativ")).toBeNull();
     });
 

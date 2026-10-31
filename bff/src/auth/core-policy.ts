@@ -101,8 +101,11 @@ export const parseForwardedUri = (uri: string): { path: string; query: URLSearch
     }
     // Reason: der Core kanonisiert Pfade selbst, aber die Entscheidung hier
     // muss auf genau dem Pfad fallen, den der Core am Ende bedient.
-    if (path.includes("..") || path.includes("\\") || path.includes("\0") || path.includes("//")) return null;
-    return { path, query: new URLSearchParams(rawQuery) };
+    if (path.includes("..") || path.includes("\\") || path.includes("\0") || path.startsWith("//")) return null;
+    // Reason: die Upstream-Library baut Play-URLs als "/content/" + path + "/" + name,
+    // im Wurzelverzeichnis also "/content//Datei.taf". Der Core fasst doppelte
+    // Slashes zusammen - entschieden wird deshalb ueber die zusammengefasste Form.
+    return { path: path.replace(/\/{2,}/g, "/"), query: new URLSearchParams(rawQuery) };
 };
 
 /**
