@@ -9,6 +9,7 @@ import { config } from "./config.ts";
 import { onError } from "./lib/http-errors.ts";
 import { metaRoutes } from "./routes/meta.ts";
 import { notesRoutes } from "./routes/notes.ts";
+import { tonieNamesRoutes } from "./routes/tonie-names.ts";
 import { categoriesRoutes } from "./routes/categories.ts";
 import { ownersRoutes } from "./routes/owners.ts";
 import { customToniesRoutes } from "./routes/custom-tonies.ts";
@@ -58,6 +59,7 @@ export const createApp = (): Hono<AppEnv> => {
     app.route("/api/v2", boxesRoutes);
     app.route("/", coreGateRoutes);
     app.route("/api/v2", notesRoutes);
+    app.route("/api/v2", tonieNamesRoutes);
     app.route("/api/v2", categoriesRoutes);
     app.route("/api/v2", ownersRoutes);
     app.route("/api/v2", customToniesRoutes);

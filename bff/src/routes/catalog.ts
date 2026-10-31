@@ -1,6 +1,8 @@
 /**
  * Song-Metadaten und Bilder (Katalog-Overrides, lib/catalog.ts) - nur Admins,
  * weil der Katalog fuer alle Benutzer gilt (ADR 0002, bff-policy.ts).
+ * Ausnahme: der Besitzer aendert das Bild seiner eigenen Figur - dann nur fuer
+ * diesen Tag (eigener Modellschluessel), nie fuer alle Figuren des Modells.
  *
  *   GET    /api/v2/catalog/overrides                 Was ist geaendert (mit Sicherung)
  *   GET    /api/v2/catalog/songs/:audioId/:hash      Eigener Eintrag + Sicherung
@@ -13,13 +15,14 @@
  */
 
 import { Hono } from "hono";
-import { catalog, songFieldsSchema, tonieFieldsSchema, type SongKey } from "../lib/catalog.ts";
+import { catalog, songFieldsSchema, tagModel, tonieFieldsSchema, type SongKey } from "../lib/catalog.ts";
 import { imageStore } from "../lib/image-upload.ts";
 import { normalizeRuid } from "../lib/tonie-uid.ts";
 import { CorruptFileError } from "../lib/custom-tonies-store.ts";
 import { parseBody } from "../lib/validate.ts";
 import { badRequest, httpError } from "../lib/http-errors.ts";
-import { currentUser, type AppEnv } from "../auth/session.ts";
+import { currentUser, forbidden, isAdmin, type AppEnv } from "../auth/session.ts";
+import { ownersRepo } from "../db/owners-repo.ts";
 
 export const catalogRoutes = new Hono<AppEnv>();
 
@@ -66,11 +69,18 @@ catalogRoutes.get("/catalog/tonies/:ruid", async (c) => {
 catalogRoutes.put("/catalog/tonies/:ruid", async (c) => {
     const ruid = normalizeRuid(c.req.param("ruid"));
     const fields = await parseBody(c, tonieFieldsSchema);
-    return c.json(await guard(() => catalog.saveTonie(ruid, fields, currentUser(c).id)));
+    const user = currentUser(c);
+    // Besitz hat bff-policy.ts schon geprueft; Benutzer aendern nur ihr Exemplar.
+    return c.json(await guard(() => catalog.saveTonie(ruid, fields, user.id, !isAdmin(user))));
 });
 
 catalogRoutes.delete("/catalog/tonies/:ruid", async (c) => {
     const ruid = normalizeRuid(c.req.param("ruid"));
+    // Reason: ein Benutzer setzt nur zurueck, was er selbst fuer diesen Tag
+    // angelegt hat - nicht eine modellweite Aenderung des Admins.
+    if (!isAdmin(currentUser(c)) && (await catalog.getTonie(ruid)).model !== tagModel(ruid)) {
+        throw forbidden("Nur das eigene Bild dieser Figur laesst sich zuruecksetzen.");
+    }
     await guard(() => catalog.resetTonie(ruid));
     return c.body(null, 204);
 });
@@ -87,6 +97,14 @@ catalogRoutes.post("/catalog/images", async (c) => {
     const target = String(form.get("for") ?? "").toLowerCase();
     if (!/^(song|tonie)-[a-z0-9]{1,40}$/.test(target)) {
         throw badRequest("Feld 'for' muss 'song-<hash>' oder 'tonie-<ruid>' sein.");
+    }
+    const user = currentUser(c);
+    if (!isAdmin(user)) {
+        // Benutzer laden nur Bilder fuer eigene Figuren hoch (Ziel tonie-<ruid>).
+        const ruid = /^tonie-([0-9a-f]{16})$/.exec(target)?.[1];
+        if (ruid === undefined || ownersRepo.getForTonie(ruid)?.id !== user.ownerId) {
+            throw forbidden("Bilder nur fuer eigene Figuren.");
+        }
     }
     const bytes = new Uint8Array(await file.arrayBuffer());
     return c.json(await imageStore.saveUnique(target, file.name, bytes), 201);

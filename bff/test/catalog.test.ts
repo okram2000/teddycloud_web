@@ -10,6 +10,7 @@ import { join } from "node:path";
 import type { Hono } from "hono";
 import { createApp } from "../src/app.ts";
 import { catalogRepo } from "../src/db/catalog-repo.ts";
+import { ownersRepo } from "../src/db/owners-repo.ts";
 import { imageDimensions } from "../src/lib/image-dimensions.ts";
 import { freshDb } from "./helpers/db.ts";
 import { startFakeCore, type FakeCore } from "./helpers/fake-core.ts";
@@ -190,6 +191,64 @@ describe("Rechte", () => {
         expect((await anna.request("/api/v2/catalog/overrides")).status).toBe(403);
         expect((await upload(anna, png(64, 64))).status).toBe(403);
         expect((await asAccount(app, null).request(TONIE)).status).toBe(401);
+    });
+});
+
+describe("Besitzer aendert das Bild seiner Figur", () => {
+    const OTHER = "e0040d02dddd0002";
+    let anna: RequestTarget;
+    let ben: RequestTarget;
+
+    beforeEach(async () => {
+        core.tags = [
+            { ruid: RUID, uid: RUID },
+            { ruid: OTHER, uid: OTHER },
+        ];
+        core.tonieModels.set(RUID, "10000123");
+        core.tonieModels.set(OTHER, "10000123");
+        core.catalog.set("10000123", { model: "10000123", series: "Benjamin", episode: "Zoo", picture: "https://x/orig.png", language: "de-de", tracks: ["T1"] });
+        const a = await createAccount(app, "anna");
+        const b = await createAccount(app, "ben");
+        ownersRepo.setForTonie(RUID, a.user.ownerId);
+        ownersRepo.setForTonie(OTHER, b.user.ownerId);
+        anna = asAccount(app, a.cookie);
+        ben = asAccount(app, b.cookie);
+    });
+
+    test("nur dieser Tag bekommt das Bild, die gleiche Figur von Ben bleibt", async () => {
+        const saved = (await (await anna.request(TONIE, json("PUT", { pic: "/custom_img/tonie-anna.png" }))).json()) as any;
+        expect(saved).toMatchObject({ model: `bff-tonie-${RUID}`, series: "Benjamin", episodes: "Zoo", pic: "/custom_img/tonie-anna.png" });
+        expect(core.tonieModels.get(RUID)).toBe(`bff-tonie-${RUID}`);
+        expect(core.tonieModels.get(OTHER)).toBe("10000123");
+        expect((await customFile()).map((entry) => entry.model)).toEqual([`bff-tonie-${RUID}`]);
+
+        // Zuruecksetzen: eigenes Modell weg, altes Modell wieder am Tag.
+        expect((await anna.request(TONIE, { method: "DELETE" })).status).toBe(204);
+        expect(core.tonieModels.get(RUID)).toBe("10000123");
+        expect(await customFile()).toEqual([]);
+    });
+
+    test("fremde Figur: lesen, aendern, zuruecksetzen 403", async () => {
+        const foreign = `/api/v2/catalog/tonies/${OTHER}`;
+        expect((await anna.request(foreign)).status).toBe(403);
+        expect((await anna.request(foreign, json("PUT", { pic: "/custom_img/x.png" }))).status).toBe(403);
+        expect((await anna.request(foreign, { method: "DELETE" })).status).toBe(403);
+        expect(core.tonieModels.get(OTHER)).toBe("10000123");
+    });
+
+    test("modellweite Aenderung des Admins kann der Besitzer nicht zuruecksetzen", async () => {
+        await admin.request(TONIE, json("PUT", { pic: "/custom_img/admin.png" }));
+        expect((await anna.request(TONIE, { method: "DELETE" })).status).toBe(403);
+        expect(catalogRepo.get("tonie", "10000123")).not.toBeNull();
+    });
+
+    test("Upload nur fuer eigene Figur, Songs und Uebersicht bleiben Admin-Sache", async () => {
+        expect((await upload(anna, png(64, 64), "a.png", `tonie-${RUID}`)).status).toBe(201);
+        expect((await upload(anna, png(64, 64), "a.png", `tonie-${OTHER}`)).status).toBe(403);
+        expect((await upload(anna, png(64, 64), "a.png", "song-0123456789abcdef")).status).toBe(403);
+        expect((await anna.request(SONG, json("PUT", { series: "x" }))).status).toBe(403);
+        expect((await anna.request("/api/v2/catalog/overrides")).status).toBe(403);
+        expect((await ben.request(TONIE)).status).toBe(403);
     });
 });
 

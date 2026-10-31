@@ -106,6 +106,9 @@ const CASES: Case[] = [
         expect: tonieScoped(201),
     },
     { method: "GET", path: () => `/api/v2/tonies/${RUID}/owner`, expect: tonieScoped(200) },
+    { method: "GET", path: () => `/api/v2/tonies/${RUID}/name`, expect: tonieScoped(200) },
+    { method: "PUT", path: () => `/api/v2/tonies/${RUID}/name`, body: () => ({ name: "Mein Benjamin" }), expect: tonieScoped(200) },
+    { method: "GET", path: () => "/api/v2/tonie-names", expect: all(200) },
     {
         method: "PUT",
         path: () => `/api/v2/tonies/${RUID}/owner`,
@@ -200,6 +203,32 @@ describe("Filter fuer Benutzer", () => {
         const free = "e0040352c0ffee03";
         const response = await world.clients.owner.request(`/api/v2/tonies/${free}/notes`);
         expect(response.status).toBe(403);
+    });
+
+    test("Tonie-Namen: Besitzer setzt und entfernt, Liste zeigt Benutzern nur eigene", async () => {
+        const { owner, foreign, admin } = world.clients;
+        const put = (client: RequestTarget, ruid: string, name: string) =>
+            client.request(
+                new Request(`http://bff/api/v2/tonies/${ruid}/name`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ name }),
+                })
+            );
+        expect(((await (await put(owner, RUID, "  Annas Benjamin ")).json()) as any).name).toBe("Annas Benjamin");
+        expect((await put(admin, OTHER, "Bens Figur")).status).toBe(200);
+        expect((await put(foreign, RUID, "geklaut")).status).toBe(403);
+        expect((await put(owner, RUID, "x".repeat(81))).status).toBe(422);
+
+        const names = async (client: RequestTarget) =>
+            ((await (await client.request("/api/v2/tonie-names")).json()) as any).names.map((n: any) => n.name);
+        expect(await names(owner)).toEqual(["Annas Benjamin"]);
+        expect(await names(foreign)).toEqual(["Bens Figur"]);
+        expect((await names(admin)).sort()).toEqual(["Annas Benjamin", "Bens Figur"]);
+
+        // Leer = Name entfernen, es gilt wieder der Modellname.
+        expect(((await (await put(owner, RUID, "")).json()) as any).name).toBeNull();
+        expect(await names(owner)).toEqual([]);
     });
 
     test("Admin-Umhaengen wird als 'reassigned' protokolliert", async () => {

@@ -19,6 +19,8 @@ import { coreClient } from "../lib/core-client.ts";
 import { httpError } from "../lib/http-errors.ts";
 
 const lookupTonieOwner = (ruid: string): number | null => ownersRepo.getForTonie(ruid)?.id ?? null;
+const lookupBoxOwner = (boxId: string): number | null =>
+    boxesRepo.listOwners().find((entry) => entry.boxId.toUpperCase() === boxId.toUpperCase())?.ownerId ?? null;
 
 export const coreGateRoutes = new Hono<AppEnv>();
 
@@ -36,7 +38,7 @@ coreGateRoutes.get("/api/v2/auth/forward", (c) => {
     }
 
     const user = c.get("user");
-    const decision = coreDecision(method, uri, user, lookupTonieOwner);
+    const decision = coreDecision(method, uri, user, lookupTonieOwner, lookupBoxOwner);
     if (!decision.allow) {
         throw decision.status === 401 ? unauthorized() : forbidden(decision.reason);
     }
