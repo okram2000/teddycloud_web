@@ -138,6 +138,13 @@ const CORE_ROUTES: [string, string, Expect][] = [
     ["GET", `/content/json/get/${A_TONIE.toUpperCase()}`, ownTonie],
     ["POST", `/content/json/set/${A_TONIE}`, ownTonie],
     ["GET", `/api/getTagInfo?ruid=${A_TONIE}`, ownTonie],
+    // Tonie-Karte laedt nach dem Speichern neu - mit eigener Box als overlay,
+    // auch in der alten Upstream-Form mit zweitem "?" (seen in production)
+    ["GET", `/api/getTagInfo?ruid=${A_TONIE}&overlay=AA11`, ownTonie],
+    ["GET", `/api/getTagInfo?ruid=${A_TONIE}?overlay=AA11`, ownTonie],
+    ["GET", `/api/getTagInfo?ruid=${A_TONIE}?overlay=BB22`, adminOnly],
+    ["GET", `/api/getTagInfo?ruid=${A_TONIE}&overlay=BB22`, adminOnly],
+    ["GET", `/api/getTagInfo?ruid=${A_TONIE}?x=1`, adminOnly],
     // Figur ohne Besitzer: nur Admin
     ["POST", `/content/json/set/${FREE_TONIE}`, adminOnly],
     // overlay = gewaehlte Box der Tonie-Seite: eigene Box ja, fremde nur Admin
