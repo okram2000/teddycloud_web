@@ -33,6 +33,8 @@ export interface OwnerAssignment {
     ownerId: number;
     ownerName: string;
     color: string | null;
+    /** Namen der Mitbesitzer (geteilte Tonies), leer wenn nicht geteilt. */
+    sharedWith: string[];
 }
 
 interface OwnerRow {
@@ -167,6 +169,49 @@ export const ownersRepo = {
         return row === null ? null : toOwner(row);
     },
 
+    /** Alle, denen die Figur gehoert: Hauptbesitzer und Mitbesitzer (geteilte Tonies). */
+    ownerIdsForTonie(tonieUid: string, db: Database = getDb()): number[] {
+        const rows = db.query("SELECT owner_id FROM tonie_owners WHERE tonie_uid = ?").all(tonieUid) as { owner_id: number }[];
+        return rows.map((row) => row.owner_id);
+    },
+
+    /** Mitbesitzer einer Figur (ohne den Hauptbesitzer). */
+    listSharesForTonie(tonieUid: string, db: Database = getDb()): Owner[] {
+        const rows = db
+            .query(
+                `SELECT o.* FROM owners o JOIN tonie_owners t ON t.owner_id = o.id
+                 WHERE t.tonie_uid = ? AND t.role = 'shared' ORDER BY o.name COLLATE NOCASE`
+            )
+            .all(tonieUid) as OwnerRow[];
+        return rows.map(toOwner);
+    },
+
+    /**
+     * Setzt die Mitbesitzer einer Figur (ersetzt die bisherigen).
+     *
+     * @throws Error wenn die Figur keinen Hauptbesitzer hat - geteilt wird nur,
+     *         was jemandem gehoert. Der Hauptbesitzer selbst wird ignoriert.
+     */
+    setSharesForTonie(tonieUid: string, ownerIds: number[], db: Database = getDb()): Owner[] {
+        db.transaction(() => {
+            const primary = db
+                .query("SELECT owner_id FROM tonie_owners WHERE tonie_uid = ? AND role = 'primary'")
+                .get(tonieUid) as { owner_id: number } | null;
+            if (primary === null && ownerIds.length > 0) throw new Error("Figur ohne Besitzer laesst sich nicht teilen.");
+            db.query("DELETE FROM tonie_owners WHERE tonie_uid = ? AND role = 'shared'").run(tonieUid);
+            const now = new Date().toISOString();
+            for (const id of new Set(ownerIds)) {
+                if (id === primary?.owner_id) continue;
+                db.query("INSERT INTO tonie_owners (tonie_uid, owner_id, role, created_at) VALUES (?, ?, 'shared', ?)").run(
+                    tonieUid,
+                    id,
+                    now
+                );
+            }
+        })();
+        return this.listSharesForTonie(tonieUid, db);
+    },
+
     /** Figuren eines Besitzers (nur die RUIDs - die Details holt das Frontend vom Core). */
     listToniesForOwner(ownerId: number, db: Database = getDb()): string[] {
         const rows = db
@@ -182,20 +227,33 @@ export const ownersRepo = {
      * Figur waere bei 50 Figuren 50 Requests - deshalb einer fuer alle.
      */
     listAssignments(db: Database = getDb(), ownerId?: number): OwnerAssignment[] {
+        // Reason: je Figur eine Zeile mit dem Hauptbesitzer - die Karte zeigt ihn;
+        // Mitbesitzer kommen als Liste dazu. Ein Benutzer sieht Figuren, die ihm
+        // gehoeren oder mit ihm geteilt sind.
         const rows = db
             .query(
-                `SELECT t.tonie_uid, o.id AS owner_id, o.name AS owner_name, o.color
+                `SELECT t.tonie_uid, o.id AS owner_id, o.name AS owner_name, o.color,
+                        (SELECT json_group_array(so.name) FROM tonie_owners s JOIN owners so ON so.id = s.owner_id
+                          WHERE s.tonie_uid = t.tonie_uid AND s.role = 'shared') AS shared_with
                  FROM tonie_owners t
                  JOIN owners o ON o.id = t.owner_id
-                 WHERE ?1 IS NULL OR o.id = ?1
+                 WHERE t.role = 'primary'
+                   AND (?1 IS NULL OR EXISTS (SELECT 1 FROM tonie_owners x WHERE x.tonie_uid = t.tonie_uid AND x.owner_id = ?1))
                  ORDER BY t.tonie_uid`
             )
-            .all(ownerId ?? null) as { tonie_uid: string; owner_id: number; owner_name: string; color: string | null }[];
+            .all(ownerId ?? null) as {
+            tonie_uid: string;
+            owner_id: number;
+            owner_name: string;
+            color: string | null;
+            shared_with: string;
+        }[];
         return rows.map((row) => ({
             tonieUid: row.tonie_uid,
             ownerId: row.owner_id,
             ownerName: row.owner_name,
             color: row.color,
+            sharedWith: JSON.parse(row.shared_with) as string[],
         }));
     },
 
@@ -207,10 +265,16 @@ export const ownersRepo = {
      */
     setForTonie(tonieUid: string, ownerId: number | null, db: Database = getDb()): Owner | null {
         db.transaction(() => {
-            // Reason: solange ein Besitzer je Figur gilt, ist "setzen" ein
-            // Ersetzen. Der UNIQUE-Index wuerde ein blosses INSERT abweisen.
-            db.query("DELETE FROM tonie_owners WHERE tonie_uid = ?").run(tonieUid);
-            if (ownerId !== null) {
+            // Reason: "setzen" ersetzt den Hauptbesitzer; Mitbesitzer bleiben. War
+            // der neue schon Mitbesitzer, wird er dafuer befoerdert. "Niemand"
+            // loest die Figur ganz - geteilt wird nur, was jemandem gehoert.
+            if (ownerId === null) {
+                db.query("DELETE FROM tonie_owners WHERE tonie_uid = ?").run(tonieUid);
+            } else {
+                db.query("DELETE FROM tonie_owners WHERE tonie_uid = ? AND (role = 'primary' OR owner_id = ?)").run(
+                    tonieUid,
+                    ownerId
+                );
                 db.query(
                     "INSERT INTO tonie_owners (tonie_uid, owner_id, role, created_at) VALUES (?, ?, 'primary', ?)"
                 ).run(tonieUid, ownerId, new Date().toISOString());

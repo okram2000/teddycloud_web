@@ -8,10 +8,11 @@
  *   /api/v2/owners/assignments           Alle Zuordnungen fuer die Uebersicht
  *   /api/v2/owners/:id/tonies            Filter "wessen Tonies"
  *   /api/v2/tonies/:uid/owner            Anzeige und Zuweisung an der Figur
+ *   /api/v2/tonies/:uid/shares           Mitbesitzer (geteilte Tonies, Schema v6)
  *
- * Bewusst parallel zu routes/categories.ts aufgebaut - Unterschied ist nur die
- * Kardinalitaet: eine Figur hat hoechstens *einen* Besitzer, deshalb ein
- * skalares PUT statt einer Liste.
+ * Bewusst parallel zu routes/categories.ts aufgebaut. Eine Figur hat hoechstens
+ * *einen* Hauptbesitzer (skalares PUT); Mitbesitzer kommen als Liste dazu und
+ * duerfen an der Figur dasselbe wie der Hauptbesitzer. Teilen darf nur der Admin.
  */
 
 import { Hono } from "hono";
@@ -144,4 +145,25 @@ ownersRoutes.delete("/tonies/:uid/owner", (c) => {
     const ruid = normalizeRuid(c.req.param("uid"));
     if (!ownersRepo.clearForTonie(ruid)) throw notFound(`Figur '${ruid}' hat keinen Besitzer.`);
     return c.body(null, 204);
+});
+
+const sharesSchema = z.object({
+    ownerIds: z.array(z.number().int().positive()).max(50),
+});
+
+ownersRoutes.get("/tonies/:uid/shares", (c) => {
+    const ruid = normalizeRuid(c.req.param("uid"));
+    return c.json({ tonieUid: ruid, owner: ownersRepo.getForTonie(ruid), shares: ownersRepo.listSharesForTonie(ruid) });
+});
+
+ownersRoutes.put("/tonies/:uid/shares", async (c) => {
+    const ruid = normalizeRuid(c.req.param("uid"));
+    const input = await parseBody(c, sharesSchema);
+    for (const id of input.ownerIds) {
+        if (ownersRepo.get(id) === null) throw notFound(`Keinen Besitzer ${id}.`);
+    }
+    if (ownersRepo.getForTonie(ruid) === null && input.ownerIds.length > 0) {
+        throw conflict("Erst einen Besitzer zuweisen, dann teilen.");
+    }
+    return c.json({ tonieUid: ruid, owner: ownersRepo.getForTonie(ruid), shares: ownersRepo.setSharesForTonie(ruid, input.ownerIds) });
 });

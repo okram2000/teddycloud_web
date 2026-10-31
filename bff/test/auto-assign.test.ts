@@ -81,6 +81,13 @@ describe("Regel handlePlacement", () => {
         expect(eventsRepo.list()).toEqual([]);
     });
 
+    test("geteilter Tonie an der Box des Mitbesitzers: kein Hinweis, Besitz bleibt", () => {
+        ownersRepo.setSharesForTonie(BENS_TONIE, [anna.user.ownerId]);
+        expect(handlePlacement("AA11", BENS_TONIE).action).toBe("already_own");
+        expect(ownersRepo.getForTonie(BENS_TONIE)?.id).toBe(ben.user.ownerId);
+        expect(eventsRepo.list()).toEqual([]);
+    });
+
     test("Box ohne Besitzer: Tonie bleibt ohne Besitzer", () => {
         expect(handlePlacement("CC33", NEW_TONIE).action).toBe("box_unowned");
         expect(ownersRepo.getForTonie(NEW_TONIE)).toBeNull();

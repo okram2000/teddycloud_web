@@ -194,6 +194,17 @@ export const migrations: Migration[] = [
             );
         `,
     },
+    {
+        version: 6,
+        name: "geteilte-tonies",
+        // Reason: in v2 vorbereitet (Spalte role, PK ueber tonie_uid + owner_id).
+        // Jetzt faellt nur die Einschraenkung "ein Besitzer je Figur" - es bleibt
+        // genau ein Hauptbesitzer ('primary'), dazu beliebig viele 'shared'.
+        up: `
+            DROP INDEX idx_tonie_owners_single;
+            CREATE UNIQUE INDEX idx_tonie_owners_primary ON tonie_owners (tonie_uid) WHERE role = 'primary';
+        `,
+    },
 ];
 
 export const latestVersion = (): number => migrations.reduce((max, m) => Math.max(max, m.version), 0);

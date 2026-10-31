@@ -285,13 +285,20 @@ describe("coreDecision / parseForwardedUri (rein)", () => {
     });
 
     test("content/json/set erlaubt nur POST, get nur GET", () => {
-        const lookup = () => 9;
+        const lookup = () => [9];
         expect(coreDecision("GET", `/content/json/set/${A_TONIE}`, user, lookup).allow).toBe(false);
         expect(coreDecision("POST", `/content/json/get/${A_TONIE}`, user, lookup).allow).toBe(false);
         expect(coreDecision("POST", `/content/json/set/${A_TONIE}`, user, lookup).allow).toBe(true);
     });
 
+    test("Mitbesitzer (geteilter Tonie) darf wie der Besitzer", () => {
+        const shared = () => [4, 9];
+        expect(coreDecision("POST", `/content/json/set/${A_TONIE}`, user, shared).allow).toBe(true);
+        expect(coreDecision("GET", `/api/getTagInfo?ruid=${A_TONIE}`, user, shared).allow).toBe(true);
+        expect(coreDecision("POST", `/content/json/set/${A_TONIE}`, user, () => [4]).allow).toBe(false);
+    });
+
     test("RUID mit falscher Laenge faellt nicht in die Besitzer-Regel", () => {
-        expect(coreDecision("POST", `/content/json/set/${A_TONIE}0`, user, () => 9).allow).toBe(false);
+        expect(coreDecision("POST", `/content/json/set/${A_TONIE}0`, user, () => [9]).allow).toBe(false);
     });
 });

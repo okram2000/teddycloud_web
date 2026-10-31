@@ -81,7 +81,8 @@ const REVERSE_GENERIC = /^\/reverseGeneric\/[A-Za-z0-9_]+(\/[^/]*)?$/;
 
 const CONTENT_JSON = /^\/content\/json\/(get|set)\/([0-9a-f]{16})$/i;
 
-export type TonieOwnerLookup = (ruid: string) => number | null;
+/** Alle Besitzer einer Figur: Haupt- und Mitbesitzer (geteilte Tonies). */
+export type TonieOwnerLookup = (ruid: string) => number[];
 /** Besitzer einer Box (Owner-ID oder null); die Box-ID ist zugleich die Overlay-ID des Cores. */
 export type BoxOwnerLookup = (boxId: string) => number | null;
 
@@ -116,7 +117,7 @@ export const parseForwardedUri = (uri: string): { path: string; query: URLSearch
  * @param method Urspruengliche HTTP-Methode.
  * @param uri Urspruengliche URI inkl. Query (X-Forwarded-Uri).
  * @param user Eingeloggter Benutzer oder null.
- * @param lookup Besitzer einer Figur (Owner-ID oder null).
+ * @param lookup Besitzer einer Figur (Haupt- und Mitbesitzer).
  * @param boxLookup Besitzer einer Box (Owner-ID oder null).
  */
 export const coreDecision = (
@@ -148,7 +149,7 @@ export const coreDecision = (
     if (user === null) return deny(401, "Bitte zuerst anmelden.");
     if (user.role === "admin") return ALLOW;
 
-    const ownsTonie = (ruid: string): boolean => lookup(ruid.toLowerCase()) === user.ownerId;
+    const ownsTonie = (ruid: string): boolean => lookup(ruid.toLowerCase()).includes(user.ownerId);
 
     const contentJson = CONTENT_JSON.exec(path);
     if (contentJson !== null) {

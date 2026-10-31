@@ -43,7 +43,8 @@ export const handlePlacement = (boxId: string, ruid: string): PlacementOutcome =
             );
             return { action: "assigned", event };
         }
-        if (tonieOwner.id === boxOwner.ownerId) return { action: "already_own" };
+        // Mitbesitzer (geteilter Tonie) zaehlt wie der eigene - kein Hinweis.
+        if (ownersRepo.ownerIdsForTonie(ruid, db).includes(boxOwner.ownerId)) return { action: "already_own" };
 
         const event = eventsRepo.record(
             {
