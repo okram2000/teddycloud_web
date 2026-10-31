@@ -18,7 +18,7 @@ import { boxesRepo } from "../db/boxes-repo.ts";
 import { coreClient } from "../lib/core-client.ts";
 import { httpError } from "../lib/http-errors.ts";
 
-const lookupTonieOwner = (ruid: string): number | null => ownersRepo.getForTonie(ruid)?.id ?? null;
+const lookupTonieOwner = (ruid: string): number[] => ownersRepo.ownerIdsForTonie(ruid);
 const lookupBoxOwner = (boxId: string): number | null =>
     boxesRepo.listOwners().find((entry) => entry.boxId.toUpperCase() === boxId.toUpperCase())?.ownerId ?? null;
 

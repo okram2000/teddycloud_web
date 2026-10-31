@@ -106,6 +106,8 @@ const CASES: Case[] = [
         expect: tonieScoped(201),
     },
     { method: "GET", path: () => `/api/v2/tonies/${RUID}/owner`, expect: tonieScoped(200) },
+    { method: "GET", path: () => `/api/v2/tonies/${RUID}/shares`, expect: tonieScoped(200) },
+    { method: "PUT", path: () => `/api/v2/tonies/${RUID}/shares`, body: () => ({ ownerIds: [] }), expect: adminOnly(200) },
     { method: "GET", path: () => `/api/v2/tonies/${RUID}/name`, expect: tonieScoped(200) },
     { method: "PUT", path: () => `/api/v2/tonies/${RUID}/name`, body: () => ({ name: "Mein Benjamin" }), expect: tonieScoped(200) },
     { method: "GET", path: () => "/api/v2/tonie-names", expect: all(200) },
@@ -237,6 +239,44 @@ describe("Filter fuer Benutzer", () => {
         expect(await names(owner)).toEqual([]);
     });
 
+    test("geteilter Tonie: Mitbesitzer darf wie der Besitzer, sieht ihn in Listen; nur Admin teilt", async () => {
+        const { owner, foreign, admin } = world.clients;
+        const send = (client: RequestTarget, method: string, path: string, body?: unknown) =>
+            client.request(
+                new Request(`http://bff${path}`, {
+                    method,
+                    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+                    body: body === undefined ? undefined : JSON.stringify(body),
+                })
+            );
+        const benId = usersRepo.findByUsername("ben")?.ownerId as number;
+        expect((await send(foreign, "GET", `/api/v2/tonies/${RUID}/notes`)).status).toBe(403);
+        // Anna (Besitzerin) darf nicht teilen - nur der Admin.
+        expect((await send(owner, "PUT", `/api/v2/tonies/${RUID}/shares`, { ownerIds: [benId] })).status).toBe(403);
+        const shared = await send(admin, "PUT", `/api/v2/tonies/${RUID}/shares`, { ownerIds: [benId] });
+        expect(((await shared.json()) as any).shares.map((o: any) => o.name)).toEqual(["ben"]);
+
+        expect((await send(foreign, "GET", `/api/v2/tonies/${RUID}/notes`)).status).toBe(200);
+        expect((await send(foreign, "PUT", `/api/v2/tonies/${RUID}/name`, { name: "Bens Sicht" })).status).toBe(200);
+        const mine = ((await (await foreign.request("/api/v2/owners/assignments")).json()) as any).assignments;
+        expect(mine.map((a: any) => [a.tonieUid, a.ownerName, a.sharedWith])).toEqual([
+            [RUID, "anna", ["ben"]],
+            [OTHER, "ben", []],
+        ]);
+
+        // Freigabe zurueck: wieder gesperrt.
+        await send(admin, "PUT", `/api/v2/tonies/${RUID}/shares`, { ownerIds: [] });
+        expect((await send(foreign, "GET", `/api/v2/tonies/${RUID}/notes`)).status).toBe(403);
+    });
+
+    test("Teilen ohne Besitzer 409, unbekannter Besitzer 404", async () => {
+        const { admin } = world.clients;
+        const put = (body: unknown) =>
+            admin.request(new Request(`http://bff/api/v2/tonies/e0040352c0ffee03/shares`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+        expect((await put({ ownerIds: [world.annaOwnerId] })).status).toBe(409);
+        expect((await put({ ownerIds: [9999] })).status).toBe(404);
+    });
+
     test("Admin-Umhaengen wird als 'reassigned' protokolliert", async () => {
         const benOwner = usersRepo.findByUsername("ben")?.ownerId;
         await world.clients.admin.request(
@@ -261,7 +301,7 @@ describe("Filter fuer Benutzer", () => {
 
 describe("bffDecision (rein)", () => {
     const user = { id: 5, role: "user", ownerId: 7 } as Parameters<typeof bffDecision>[2];
-    const lookup = (ruid: string) => (ruid === RUID ? 7 : null);
+    const lookup = (ruid: string) => (ruid === RUID ? [7] : []);
 
     test("Grossschreibung und URL-Kodierung der RUID umgehen den Check nicht", () => {
         expect(bffDecision("GET", `/tonies/${RUID.toUpperCase()}/notes`, user, lookup).allow).toBe(true);

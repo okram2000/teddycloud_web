@@ -98,33 +98,48 @@ describe("ownersRepo - Zuordnung", () => {
         ownersRepo.setForTonie(RUID_B, papa.id, db);
 
         expect(ownersRepo.listAssignments(db)).toEqual([
-            { tonieUid: RUID_A, ownerId: alice.id, ownerName: "Alice", color: "#f5222d" },
-            { tonieUid: RUID_B, ownerId: papa.id, ownerName: "Papa", color: null },
+            { tonieUid: RUID_A, ownerId: alice.id, ownerName: "Alice", color: "#f5222d", sharedWith: [] },
+            { tonieUid: RUID_B, ownerId: papa.id, ownerName: "Papa", color: null, sharedWith: [] },
         ]);
     });
 
-    test("das Schema traegt schon jetzt mehrere Besitzer - nur der Index bremst", () => {
+    test("geteilte Tonies: ein Hauptbesitzer, beliebig viele Mitbesitzer (Schema v6)", () => {
         const alice = ownersRepo.create("Alice", null, db);
         const papa = ownersRepo.create("Papa", null, db);
+        const oma = ownersRepo.create("Oma", null, db);
         ownersRepo.setForTonie(RUID_A, alice.id, db);
 
-        // Reason: Gegenprobe zur Zusage "spaeter n:m ohne Datenmigration" - faellt
-        // der UNIQUE-Index, nimmt die Tabelle den zweiten Besitzer klaglos an.
+        expect(ownersRepo.setSharesForTonie(RUID_A, [papa.id, oma.id, alice.id], db).map((o) => o.name)).toEqual(["Oma", "Papa"]);
+        expect(ownersRepo.ownerIdsForTonie(RUID_A, db).sort()).toEqual([alice.id, papa.id, oma.id].sort());
+        expect(ownersRepo.getForTonie(RUID_A, db)?.name).toBe("Alice");
+        expect(ownersRepo.listToniesForOwner(papa.id, db)).toEqual([RUID_A]);
+
+        // Uebersicht: eine Zeile je Figur mit Hauptbesitzer; Papa sieht sie auch.
+        const [row, ...rest] = ownersRepo.listAssignments(db, papa.id);
+        expect(rest).toEqual([]);
+        expect({ ...row, sharedWith: [...(row?.sharedWith ?? [])].sort() }).toEqual({
+            tonieUid: RUID_A,
+            ownerId: alice.id,
+            ownerName: "Alice",
+            color: null,
+            sharedWith: ["Oma", "Papa"],
+        });
+
+        // Ein zweiter Hauptbesitzer ist ausgeschlossen.
         expect(() =>
             db
-                .query("INSERT INTO tonie_owners (tonie_uid, owner_id, role, created_at) VALUES (?, ?, 'shared', ?)")
-                .run(RUID_A, papa.id, new Date().toISOString())
+                .query("INSERT INTO tonie_owners (tonie_uid, owner_id, role, created_at) VALUES (?, ?, 'primary', ?)")
+                .run(RUID_A, oma.id, new Date().toISOString())
         ).toThrow();
 
-        db.run("DROP INDEX idx_tonie_owners_single");
-        db.query("INSERT INTO tonie_owners (tonie_uid, owner_id, role, created_at) VALUES (?, ?, 'shared', ?)").run(
-            RUID_A,
-            papa.id,
-            new Date().toISOString()
-        );
+        // Neuer Hauptbesitzer aus den Mitbesitzern: befoerdert, Freigaben der anderen bleiben.
+        ownersRepo.setForTonie(RUID_A, papa.id, db);
+        expect(ownersRepo.getForTonie(RUID_A, db)?.name).toBe("Papa");
+        expect(ownersRepo.listSharesForTonie(RUID_A, db).map((o) => o.name)).toEqual(["Oma"]);
 
-        expect(db.query("SELECT COUNT(*) AS n FROM tonie_owners WHERE tonie_uid = ?").get(RUID_A)).toEqual({ n: 2 });
-        // 'primary' vor 'shared': der eigentliche Besitzer bleibt der erste.
-        expect(ownersRepo.getForTonie(RUID_A, db)?.name).toBe("Alice");
+        // "Niemand" loest alles; ohne Besitzer wird nicht geteilt.
+        ownersRepo.setForTonie(RUID_A, null, db);
+        expect(ownersRepo.ownerIdsForTonie(RUID_A, db)).toEqual([]);
+        expect(() => ownersRepo.setSharesForTonie(RUID_A, [oma.id], db)).toThrow();
     });
 });

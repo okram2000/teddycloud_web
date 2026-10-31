@@ -524,6 +524,6 @@ describe("Zuordnung Figur zu Besitzer", () => {
         await app.request(put(`/api/v2/tonies/${RUID}/owner`, { ownerId: id }));
 
         const body = await json(await app.request("/api/v2/owners/assignments"));
-        expect(body.assignments).toEqual([{ tonieUid: RUID, ownerId: id, ownerName: "Alice", color: null }]);
+        expect(body.assignments).toEqual([{ tonieUid: RUID, ownerId: id, ownerName: "Alice", color: null, sharedWith: [] }]);
     });
 });

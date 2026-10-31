@@ -31,12 +31,12 @@ describe("Migration v3", () => {
             "INSERT INTO notes (tonie_uid, body, created_at, updated_at) VALUES ('e0040350c0ffee01', 'x', 'a', 'a')"
         );
 
-        expect(migrate(db)).toBe(5);
+        expect(migrate(db)).toBe(6);
 
         expect(ownersRepo.list(db).map((o) => o.name)).toEqual(["Alice", "Papa"]);
         expect(ownersRepo.listAssignments(db)).toEqual([
-            { tonieUid: "e0040350c0ffee01", ownerId: alice.id, ownerName: "Alice", color: "#ff0000" },
-            { tonieUid: "e0040351c0ffee02", ownerId: papa.id, ownerName: "Papa", color: null },
+            { tonieUid: "e0040350c0ffee01", ownerId: alice.id, ownerName: "Alice", color: "#ff0000", sharedWith: [] },
+            { tonieUid: "e0040351c0ffee02", ownerId: papa.id, ownerName: "Papa", color: null, sharedWith: [] },
         ]);
         expect((db.query("SELECT COUNT(*) AS n FROM notes").get() as { n: number }).n).toBe(1);
     });
@@ -57,7 +57,7 @@ describe("Migration v3", () => {
     test("Migration ist idempotent", () => {
         const db = v2Database();
         migrate(db);
-        expect(migrate(db)).toBe(5);
+        expect(migrate(db)).toBe(6);
     });
 
     test("unbekannte Ereignisart wird von der CHECK-Constraint abgewiesen", () => {

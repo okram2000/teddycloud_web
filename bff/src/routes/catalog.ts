@@ -107,7 +107,7 @@ catalogRoutes.post("/catalog/images", async (c) => {
     if (!isAdmin(user)) {
         // Benutzer laden nur Bilder fuer eigene Figuren hoch (Ziel tonie-<ruid>).
         const ruid = /^tonie-([0-9a-f]{16})$/.exec(target)?.[1];
-        if (ruid === undefined || ownersRepo.getForTonie(ruid)?.id !== user.ownerId) {
+        if (ruid === undefined || !ownersRepo.ownerIdsForTonie(ruid).includes(user.ownerId)) {
             throw forbidden("Bilder nur fuer eigene Figuren.");
         }
     }

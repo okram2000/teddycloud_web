@@ -32,6 +32,7 @@ const ADMIN_ONLY: [string, RegExp][] = [
     [WRITE, /^\/owners(\/.*)?$/],
     ["PUT", /^\/tonies\/[^/]+\/owner$/],
     ["DELETE", /^\/tonies\/[^/]+\/owner$/],
+    ["PUT", /^\/tonies\/[^/]+\/shares$/],
     ["PATCH", /^\/categories\/[^/]+$/],
     ["DELETE", /^\/categories\/[^/]+$/],
     [WRITE, /^\/custom-tonies(:batch|\/.*)?$/],
@@ -54,10 +55,10 @@ const TONIE_SCOPED = /^\/tonies\/([^/]+)(\/.*)?$/;
 const CATALOG_TONIE = /^\/catalog\/tonies\/([^/]+)$/;
 const OWNER_SCOPED = /^\/owners\/(\d+)\/tonies$/;
 
-/** Besitzer einer Figur nachschlagen - austauschbar fuer Tests. */
-export type TonieOwnerLookup = (ruid: string) => number | null;
+/** Alle Besitzer einer Figur (Haupt- und Mitbesitzer) - austauschbar fuer Tests. */
+export type TonieOwnerLookup = (ruid: string) => number[];
 
-const defaultLookup: TonieOwnerLookup = (ruid) => ownersRepo.getForTonie(ruid)?.id ?? null;
+const defaultLookup: TonieOwnerLookup = (ruid) => ownersRepo.ownerIdsForTonie(ruid);
 
 /**
  * Entscheidet ueber eine Anfrage an den BFF.
@@ -65,7 +66,7 @@ const defaultLookup: TonieOwnerLookup = (ruid) => ownersRepo.getForTonie(ruid)?.
  * @param method HTTP-Methode (gross).
  * @param path Pfad **unterhalb** von /api/v2, z. B. "/tonies/<ruid>/notes".
  * @param user Eingeloggter Benutzer oder null.
- * @param lookup Besitzer einer Figur (Owner-ID oder null).
+ * @param lookup Besitzer einer Figur (Haupt- und Mitbesitzer).
  */
 export const bffDecision = (
     method: string,
@@ -85,7 +86,7 @@ export const bffDecision = (
     const tonie = TONIE_SCOPED.exec(path) ?? CATALOG_TONIE.exec(path);
     if (tonie !== null) {
         const ruid = decodeURIComponent(tonie[1] ?? "").trim().toLowerCase();
-        if (lookup(ruid) !== user.ownerId) {
+        if (!lookup(ruid).includes(user.ownerId)) {
             return deny(403, "Diese Figur gehoert dir nicht.");
         }
     }
