@@ -252,6 +252,43 @@ describe("Besitzer aendert das Bild seiner Figur", () => {
     });
 });
 
+describe("YAML fuer tonies-json (#7)", () => {
+    const body = { article: "10000123", audioId: "1700000123", hash: HASH.toUpperCase(), size: 40086699, tracks: 3 };
+    const yaml = async (input: unknown, target: RequestTarget = admin) =>
+        target.request("/api/v2/catalog/contrib-yaml", json("POST", input));
+
+    test("offizieller Artikel: Daten vorbelegt, ids-Eintrag wie upstream, gueltiges YAML", async () => {
+        core.catalog.set("10000123", { model: "10000123", series: "Example series", episode: "Oh, wie schön ist Panama", picture: "https://x/p.png", language: "de-de", tracks: ["Oh, wie schön ist Panama", "true", "Teil: 2"] });
+        const response = await yaml(body);
+        expect(response.status).toBe(200);
+        const out = (await response.json()) as { fileName: string; yaml: string };
+        expect(out.fileName).toBe("10000123.yaml");
+        const doc = Bun.YAML.parse(out.yaml) as any;
+        // Wie upstream (yaml/00000000.yaml): numerische Artikel als String.
+        expect(doc.article).toBe("10000123");
+        expect(doc["lock-data"]).toBe(false);
+        expect(doc.data[0]).toMatchObject({ series: "Example series", episode: "Oh, wie schön ist Panama", origin: "stock", image: "https://x/p.png" });
+        // "true" und "Teil: 2" bleiben Strings.
+        expect(doc.data[0]["track-desc"]).toEqual(["Oh, wie schön ist Panama", "true", "Teil: 2"]);
+        expect(doc.data[0].ids).toEqual([{ "audio-id": 1700000123, hash: HASH, size: 40086699, tracks: 3, confidence: 0 }]);
+    });
+
+    test("ohne offiziellen Treffer: eigener Eintrag, origin custom", async () => {
+        await writeFile(join(dir, "tonies.custom.json"), JSON.stringify([{ model: "eigen-1", series: "Oma liest", episodes: "Teil 1", tracks: [], pic: "/custom_img/x.png" }]));
+        const doc = Bun.YAML.parse(((await (await yaml({ ...body, article: "eigen-1" })).json()) as any).yaml) as any;
+        expect(doc.article).toBe("eigen-1");
+        expect(doc.data[0]).toMatchObject({ series: "Oma liest", episode: "Teil 1", origin: "custom", image: null, "track-desc": [] });
+    });
+
+    test("ungueltige Eingaben 422, Benutzer 403", async () => {
+        expect((await yaml({ ...body, hash: "abc" })).status).toBe(422);
+        expect((await yaml({ ...body, article: "a/b" })).status).toBe(422);
+        expect((await yaml({ ...body, tracks: 0 })).status).toBe(422);
+        const anna = asAccount(app, (await createAccount(app, "anna")).cookie);
+        expect((await yaml(body, anna)).status).toBe(403);
+    });
+});
+
 describe("Bildmasse", () => {
     test("PNG, GIF, JPEG, WebP; Unsinn ergibt null", () => {
         expect(imageDimensions(png(300, 200), ".png")).toEqual({ width: 300, height: 200 });
