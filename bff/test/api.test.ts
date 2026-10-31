@@ -358,6 +358,17 @@ describe("Bilder", () => {
         expect(response.status).toBe(400);
     });
 
+    test("verwendetes Bild: Liste nennt das Modell, Loeschen 409 bis es frei ist", async () => {
+        await app.request(upload("figur.png", PNG));
+        await app.request(post("/api/v2/custom-tonies", { model: "BILD-1", series: "x", pic: "/custom_img/figur.png" }));
+        const list = await json(await app.request("/api/v2/custom-images"));
+        expect(list.images.find((image: any) => image.name === "figur.png").usedBy).toEqual(["BILD-1"]);
+        expect((await app.request(del("/api/v2/custom-images/figur.png"))).status).toBe(409);
+
+        await app.request(del("/api/v2/custom-tonies/BILD-1"));
+        expect((await app.request(del("/api/v2/custom-images/figur.png"))).status).toBe(204);
+    });
+
     test("loescht ein Bild und meldet danach 404", async () => {
         await app.request(upload("weg.png", PNG));
         expect((await app.request(del("/api/v2/custom-images/weg.png"))).status).toBe(204);
