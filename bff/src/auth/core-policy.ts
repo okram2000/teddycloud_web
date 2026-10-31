@@ -167,7 +167,13 @@ export const coreDecision = (
 
     if (isRead(verb)) {
         if (path === "/api/getTagInfo") {
-            const ruid = query.get("ruid") ?? "";
+            // Reason: das Upstream-Frontend haengt das Overlay mit einem zweiten "?"
+            // an (?ruid=X?overlay=Y). Der Core liest ruid in einen 17-Byte-Puffer,
+            // nimmt also genau die ersten 16 Zeichen - hier wird ueber dieselben entschieden.
+            const legacy = /^([0-9a-f]{16})\?overlay=([A-Za-z0-9]*)$/i.exec(query.get("ruid") ?? "");
+            const ruid = legacy?.[1] ?? query.get("ruid") ?? "";
+            const box = query.get("overlay") ?? legacy?.[2] ?? "";
+            if (box !== "" && boxLookup(box) !== user.ownerId) return deny(403, "overlay nur fuer eigene Boxen.");
             return /^[0-9a-f]{16}$/i.test(ruid) && ownsTonie(ruid) ? ALLOW : deny(403, "Diese Figur gehoert dir nicht.");
         }
         if (USER_READ_EXACT.has(path)) return ALLOW;
