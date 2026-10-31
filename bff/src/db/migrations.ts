@@ -180,6 +180,20 @@ export const migrations: Migration[] = [
             CREATE UNIQUE INDEX idx_catalog_overrides_subject ON catalog_overrides (kind, subject);
         `,
     },
+    {
+        version: 5,
+        name: "tonie-namen",
+        up: `
+            -- Frei vergebener Anzeigename je Tag, unabhaengig vom Modell.
+            -- Kein Eintrag = es gilt der Modellname aus dem Katalog.
+            CREATE TABLE tonie_names (
+                tonie_uid   TEXT    PRIMARY KEY,
+                name        TEXT    NOT NULL,
+                updated_by  INTEGER REFERENCES users (id) ON DELETE SET NULL,
+                updated_at  TEXT    NOT NULL
+            );
+        `,
+    },
 ];
 
 export const latestVersion = (): number => migrations.reduce((max, m) => Math.max(max, m.version), 0);

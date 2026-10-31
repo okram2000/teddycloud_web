@@ -36,8 +36,10 @@ const ADMIN_ONLY: [string, RegExp][] = [
     ["DELETE", /^\/categories\/[^/]+$/],
     [WRITE, /^\/custom-tonies(\/.*)?$/],
     [WRITE, /^\/custom-images(\/.*)?$/],
-    // Katalog gilt fuer alle - lesen wie aendern nur Admin (Song-Metadaten, Bilder).
-    [ANY, /^\/catalog(\/.*)?$/],
+    // Katalog gilt fuer alle - nur Admin. Ausnahmen: das Bild der eigenen Figur
+    // (/catalog/tonies/:ruid, Besitz unten geprueft) und der Bild-Upload dafuer
+    // (/catalog/images, Ziel prueft die Route).
+    [ANY, /^\/catalog(?!\/tonies\/[^/]+$|\/images$)(\/.*)?$/],
     [WRITE, /^\/boxes(\/.*)?$/],
 ];
 
@@ -48,6 +50,7 @@ const matches = (rule: string, method: string): boolean =>
 
 /** RUID aus /tonies/:uid/... - roh, die Handler validieren das Format. */
 const TONIE_SCOPED = /^\/tonies\/([^/]+)(\/.*)?$/;
+const CATALOG_TONIE = /^\/catalog\/tonies\/([^/]+)$/;
 const OWNER_SCOPED = /^\/owners\/(\d+)\/tonies$/;
 
 /** Besitzer einer Figur nachschlagen - austauschbar fuer Tests. */
@@ -78,7 +81,7 @@ export const bffDecision = (
         return deny(403, "Nur fuer Admins.");
     }
 
-    const tonie = TONIE_SCOPED.exec(path);
+    const tonie = TONIE_SCOPED.exec(path) ?? CATALOG_TONIE.exec(path);
     if (tonie !== null) {
         const ruid = decodeURIComponent(tonie[1] ?? "").trim().toLowerCase();
         if (lookup(ruid) !== user.ownerId) {

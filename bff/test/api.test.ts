@@ -103,6 +103,7 @@ describe("Meta", () => {
             auth: true,
             boxes: true,
             catalog: true,
+            tonieNames: true,
         });
     });
 

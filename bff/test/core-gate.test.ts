@@ -140,7 +140,12 @@ const CORE_ROUTES: [string, string, Expect][] = [
     ["GET", `/api/getTagInfo?ruid=${A_TONIE}`, ownTonie],
     // Figur ohne Besitzer: nur Admin
     ["POST", `/content/json/set/${FREE_TONIE}`, adminOnly],
-    ["POST", `/content/json/set/${A_TONIE}?overlay=AA11`, adminOnly],
+    // overlay = gewaehlte Box der Tonie-Seite: eigene Box ja, fremde nur Admin
+    ["POST", `/content/json/set/${A_TONIE}?overlay=AA11`, ownTonie],
+    ["POST", `/content/json/set/${A_TONIE}?overlay=aa11`, ownTonie],
+    ["GET", `/content/json/get/${A_TONIE}?overlay=AA11`, ownTonie],
+    ["POST", `/content/json/set/${A_TONIE}?overlay=BB22`, adminOnly],
+    ["POST", `/content/json/set/${A_TONIE}?overlay=FREMD`, adminOnly],
     // Library-Uploads: Admin oder library_write, nur special=library
     ["POST", "/api/fileUpload?path=/neu&special=library", library],
     ["POST", "/api/tafUpload?special=library&path=/", library],

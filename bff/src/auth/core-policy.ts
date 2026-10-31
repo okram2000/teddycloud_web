@@ -82,6 +82,8 @@ const REVERSE_GENERIC = /^\/reverseGeneric\/[A-Za-z0-9_]+(\/[^/]*)?$/;
 const CONTENT_JSON = /^\/content\/json\/(get|set)\/([0-9a-f]{16})$/i;
 
 export type TonieOwnerLookup = (ruid: string) => number | null;
+/** Besitzer einer Box (Owner-ID oder null); die Box-ID ist zugleich die Overlay-ID des Cores. */
+export type BoxOwnerLookup = (boxId: string) => number | null;
 
 const isRead = (method: string): boolean => method === "GET" || method === "HEAD";
 
@@ -115,12 +117,14 @@ export const parseForwardedUri = (uri: string): { path: string; query: URLSearch
  * @param uri Urspruengliche URI inkl. Query (X-Forwarded-Uri).
  * @param user Eingeloggter Benutzer oder null.
  * @param lookup Besitzer einer Figur (Owner-ID oder null).
+ * @param boxLookup Besitzer einer Box (Owner-ID oder null).
  */
 export const coreDecision = (
     method: string,
     uri: string,
     user: User | null,
-    lookup: TonieOwnerLookup
+    lookup: TonieOwnerLookup,
+    boxLookup: BoxOwnerLookup = () => null
 ): CoreDecision => {
     const verb = method.toUpperCase();
     const parsed = parseForwardedUri(uri);
@@ -151,9 +155,13 @@ export const coreDecision = (
         const [, action, ruid = ""] = contentJson;
         if (action === "get" && !isRead(verb)) return deny(403, "Methode nicht erlaubt.");
         if (action === "set" && verb !== "POST") return deny(403, "Methode nicht erlaubt.");
-        // Reason: overlay waehlt die Einstellungen einer anderen Box und damit
-        // ggf. ein anderes Content-Verzeichnis - das ist Admin-Sache.
-        if (query.has("overlay")) return deny(403, "overlay nur fuer Admins.");
+        // Reason: overlay waehlt die Einstellungen einer Box und damit ggf. ein
+        // anderes Content-Verzeichnis. Die Tonie-Seite schickt die gewaehlte Box
+        // immer mit - erlaubt ist deshalb nur die eigene, fremde bleiben Admin-Sache.
+        if (query.has("overlay")) {
+            const box = query.get("overlay") ?? "";
+            if (box !== "" && boxLookup(box) !== user.ownerId) return deny(403, "overlay nur fuer eigene Boxen.");
+        }
         return ownsTonie(ruid) ? ALLOW : deny(403, "Diese Figur gehoert dir nicht.");
     }
 

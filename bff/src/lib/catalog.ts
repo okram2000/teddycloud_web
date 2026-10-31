@@ -164,23 +164,37 @@ export const catalog = {
     /**
      * Aendert Bild bzw. Namen einer Figur. Gilt fuer alle Tags mit demselben
      * Modell - es ist das Bild der Figur, nicht des einzelnen Exemplars.
+     *
+     * @param perTag true = nur dieser Tag: er bekommt einen eigenen Modellschluessel
+     *   (Kopie des bisherigen Eintrags). So aendert ein Besitzer sein Exemplar,
+     *   ohne die gleichen Figuren anderer Benutzer mitzuaendern.
      */
-    async saveTonie(ruid: string, fields: TonieFields, userId: number | null): Promise<CustomTonieEntry> {
-        let model = await coreClient.getTonieModel(ruid);
+    async saveTonie(ruid: string, fields: TonieFields, userId: number | null, perTag = false): Promise<CustomTonieEntry> {
+        const current = await coreClient.getTonieModel(ruid);
+        let model = current;
         let originalTonieModel: string | null = null;
-        if (model === "") {
+        if (model === "" || (perTag && model !== tagModel(ruid))) {
             model = tagModel(ruid);
-            originalTonieModel = "";
+            originalTonieModel = current;
         }
 
-        // Reason: gibt es noch keinen eigenen Eintrag, wird der offizielle als
-        // Grundlage kopiert - sonst verloere die Figur mit dem neuen Bild ihren Namen.
+        // Reason: gibt es noch keinen eigenen Eintrag, wird der bisherige (eigener
+        // Eintrag des alten Modells oder der offizielle) als Grundlage kopiert -
+        // sonst verloere die Figur mit dem neuen Bild ihren Namen.
         let official: CustomTonieEntry = { model };
-        if ((await customToniesStore.get(model)) === null) {
-            const match = (await coreClient.searchTonies({ model })).find(
-                (item) => item.model.toLowerCase() === model.toLowerCase()
-            );
-            if (match !== undefined) {
+        if ((await customToniesStore.get(model)) === null && current !== "") {
+            const own = await customToniesStore.get(current);
+            const match =
+                own === null
+                    ? (await coreClient.searchTonies({ model: current })).find(
+                          (item) => item.model.toLowerCase() === current.toLowerCase()
+                      )
+                    : undefined;
+            if (own !== null) {
+                // Nur Anzeige-Felder - audio_id/hash gehoeren zum alten Modell.
+                const { audio_id: _a, hash: _h, ...rest } = own;
+                official = { ...rest, no: "0", model };
+            } else if (match !== undefined) {
                 official = {
                     no: "0",
                     model,
