@@ -147,6 +147,12 @@ const CASES: Case[] = [
         body: () => ({ model: "RECHTE-1", title: "x" }),
         expect: adminOnly(201),
     },
+    {
+        method: "POST",
+        path: () => "/api/v2/custom-tonies:batch",
+        body: () => ({ entries: [{ model: "RECHTE-BATCH" }], upsert: true }),
+        expect: adminOnly(201),
+    },
     { method: "GET", path: () => "/api/v2/custom-images", expect: all(200) },
     { method: "DELETE", path: () => "/api/v2/custom-images/gibtsnicht.png", expect: adminOnly(404) },
     { method: "GET", path: () => "/api/v2/users", expect: adminOnly(200) },

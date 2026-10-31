@@ -186,6 +186,36 @@ export const customToniesStore = {
     },
 
     /**
+     * Legt viele Eintraege in **einem** Schreibvorgang mit **einem** Reload an
+     * (Roadmap #9). Alles oder nichts.
+     *
+     * @param upsert true = vorhandene Modelle werden ersetzt (unbekannte Felder
+     *        bleiben wie bei update), false = ein vorhandenes Modell bricht ab.
+     * @throws DuplicateModelError bei false und schon vergebenem Modell.
+     */
+    async createMany(batch: CustomTonie[], upsert = false): Promise<{ created: number; updated: number }> {
+        return withLock(filePath(), async () => {
+            const next = await readFileEntries();
+            let created = 0;
+            let updated = 0;
+            for (const entry of batch) {
+                const index = next.findIndex((existing) => modelOf(existing) === entry.model);
+                if (index === -1) {
+                    next.push(orderFields({ ...entry }));
+                    created += 1;
+                } else if (upsert) {
+                    next[index] = orderFields({ ...next[index], ...entry });
+                    updated += 1;
+                } else {
+                    throw new DuplicateModelError(entry.model);
+                }
+            }
+            if (batch.length > 0) await writeAndReload(next);
+            return { created, updated };
+        });
+    },
+
+    /**
      * Freie Aenderung unter dem Datei-Lock - fuer Katalog-Overrides, die einen
      * Eintrag nicht nur ueber `model`, sondern auch ueber audio_id/hash finden.
      *

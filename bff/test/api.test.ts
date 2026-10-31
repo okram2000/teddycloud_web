@@ -322,6 +322,47 @@ describe("Eigene Tonies", () => {
     });
 });
 
+describe("Sammel-Endpunkt custom-tonies:batch (#9)", () => {
+    const BATCH = "/api/v2/custom-tonies:batch";
+    const many = (n: number, prefix = "PAKET") =>
+        Array.from({ length: n }, (_, i) => ({ model: `${prefix}-${i + 1}`, series: `Serie ${i + 1}` }));
+
+    test("n Eintraege, ein Schreibvorgang, ein Reload", async () => {
+        const before = core.reloadCount;
+        const response = await app.request(post(BATCH, { entries: many(50) }));
+        expect(response.status).toBe(201);
+        expect(await json(response)).toEqual({ created: 50, updated: 0 });
+        expect(core.reloadCount - before).toBe(1);
+        expect((await json(await app.request("/api/v2/custom-tonies"))).entries).toHaveLength(50);
+    });
+
+    test("vorhandenes Modell: 409 und nichts geschrieben; mit upsert ersetzt (bekannte Felder komplett, wie ein neuer Eintrag)", async () => {
+        await app.request(post("/api/v2/custom-tonies", { model: "PAKET-2", series: "alt", title: "bleibt" }));
+        expect((await app.request(post(BATCH, { entries: many(3) }))).status).toBe(409);
+        expect((await json(await app.request("/api/v2/custom-tonies"))).entries).toHaveLength(1);
+
+        const response = await app.request(post(BATCH, { entries: many(3), upsert: true }));
+        expect(await json(response)).toEqual({ created: 2, updated: 1 });
+        const entry = await json(await app.request("/api/v2/custom-tonies/PAKET-2"));
+        expect(entry).toMatchObject({ series: "Serie 2", title: "" });
+    });
+
+    test("doppeltes Modell im Paket, leeres und zu grosses Paket: 422", async () => {
+        const doppelt = await app.request(post(BATCH, { entries: [...many(2), { model: "PAKET-1" }] }));
+        expect(doppelt.status).toBe(422);
+        expect((await json(doppelt)).details[0].path).toBe("entries.2.model");
+        expect((await app.request(post(BATCH, { entries: [] }))).status).toBe(422);
+        expect((await app.request(post(BATCH, { entries: many(501) }))).status).toBe(422);
+        expect((await app.request(post(BATCH, { entries: [{ model: "X", hash: ["kurz"] }] }))).status).toBe(422);
+    });
+
+    test("Reload scheitert: 502, Datei unveraendert", async () => {
+        core.failReload = true;
+        expect((await app.request(post(BATCH, { entries: many(5) }))).status).toBe(502);
+        expect((await json(await app.request("/api/v2/custom-tonies"))).entries).toEqual([]);
+    });
+});
+
 describe("Bilder", () => {
     const upload = (name: string, bytes: Uint8Array): Request => {
         const form = new FormData();

@@ -34,7 +34,7 @@ const ADMIN_ONLY: [string, RegExp][] = [
     ["DELETE", /^\/tonies\/[^/]+\/owner$/],
     ["PATCH", /^\/categories\/[^/]+$/],
     ["DELETE", /^\/categories\/[^/]+$/],
-    [WRITE, /^\/custom-tonies(\/.*)?$/],
+    [WRITE, /^\/custom-tonies(:batch|\/.*)?$/],
     [WRITE, /^\/custom-images(\/.*)?$/],
     // Katalog gilt fuer alle - nur Admin. Ausnahmen: das Bild der eigenen Figur
     // (/catalog/tonies/:ruid, Besitz unten geprueft) und der Bild-Upload dafuer
