@@ -24,6 +24,7 @@ export interface BffInfo {
         boxes?: boolean;
         /** Song-Metadaten und Bilder als Katalog-Overrides (nur Admin). */
         catalog?: boolean;
+        tonieNames?: boolean;
     };
     ownership: string[];
 }
@@ -175,4 +176,11 @@ export interface BffSongFields {
     language?: string;
     category?: string;
     pic?: string;
+}
+
+/** Frei vergebener Anzeigename einer Figur (Fallback = Modellname). */
+export interface BffTonieName {
+    tonieUid: string;
+    name: string;
+    updatedAt: string;
 }

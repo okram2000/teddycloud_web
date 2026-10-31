@@ -215,7 +215,13 @@
                 "language": "Language",
                 "category": "Category",
                 "pic": "Cover"
-            }
+            },
+            "tonieHintOwn": "Applies only to this one figure (other figures of the same model stay as they are) and takes effect on save. The original is kept."
+        },
+        "names": {
+            "title": "Name",
+            "hint": "Your own name for this figure, e.g. “Anna's Benjamin”. Empty = model name.",
+            "placeholder": "Model name"
         }
     },
     "community": {

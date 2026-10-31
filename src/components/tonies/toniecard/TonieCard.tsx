@@ -25,6 +25,8 @@ import { SelectFileModal } from "./modals/SelectFileModal";
 import { useAudioContext } from "../../../contexts/AudioContext";
 import { TonieBffEditSection } from "../../bff/TonieBffEditSection";
 import { TonieOwnerTag } from "../../bff/TonieOwnerTag";
+import { useBff } from "../../../bff/BffContext";
+import { useTonieNames } from "../../../bff/tonieNames";
 import type { BffEditorHandle } from "../../bff/bffEditorTypes";
 
 const api = new TeddyCloudApi(defaultAPIConfig());
@@ -64,6 +66,10 @@ export const TonieCard: React.FC<{
     const { token } = useToken();
     const { addNotification, addLoadingNotification, closeLoadingNotification, toniesCloudAvailable } = useTeddyCloud();
     const { playAudio } = useAudioContext();
+    const { available: bffAvailable, info: bffInfo } = useBff();
+    const tonieNames = useTonieNames(bffAvailable && bffInfo?.features.tonieNames === true);
+    // Frei vergebener Name (BFF) vor dem Modellnamen.
+    const customName = tonieNames.get(tonieCard.ruid.toLowerCase());
 
     // ------------------------
     // UI / Modal State
@@ -597,9 +603,15 @@ export const TonieCard: React.FC<{
                 title={
                     <div style={{ display: "flex", justifyContent: "space-between" }}>
                         <div style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
-                            {tonieCard.tonieInfo.series
-                                ? tonieCard.tonieInfo.series
-                                : t("tonies.unsetTonie") + " " + tonieCard.tonieInfo.model}
+                            {customName ? (
+                                <span data-testid="tonie-custom-name" title={modelTitle}>
+                                    {customName}
+                                </span>
+                            ) : tonieCard.tonieInfo.series ? (
+                                tonieCard.tonieInfo.series
+                            ) : (
+                                t("tonies.unsetTonie") + " " + tonieCard.tonieInfo.model
+                            )}
                         </div>
                         <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
                             {tonieCard.tonieInfo.language && defaultLanguage !== tonieCard.tonieInfo.language ? (
@@ -746,6 +758,7 @@ export const TonieCard: React.FC<{
                         open={isEditModalOpen}
                         onDirtyChange={setBffDirty}
                         currentPicture={tonieCard.tonieInfo.picture}
+                        modelName={modelTitle}
                     />
                 }
             />

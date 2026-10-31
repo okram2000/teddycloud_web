@@ -29,6 +29,8 @@ import { SettingsModal } from "./modals/SettingsModal";
 import { DeleteModal } from "./modals/DeleteModal";
 import { useTriggerWriteConfig } from "./hooks/useTriggerWriteConfig";
 import { canHover } from "../../../utils/browser/browserUtils";
+import { getTonieNames } from "../../../bff/tonieNames";
+import { useBff } from "../../../bff/BffContext";
 
 const api = new TeddyCloudApi(defaultAPIConfig());
 
@@ -54,6 +56,7 @@ export const TonieboxCard: React.FC<{
     const [lastIp, setLastIp] = useState<string>("");
     const [cfwInstalled, setCFWInstalled] = useState<boolean>(false);
     const [lastPlayedTonieName, setLastPlayedTonieName] = useState<React.ReactNode>(null);
+    const { info: bffInfo } = useBff();
     const [options, setOptions] = useState<OptionsList | undefined>();
     const [isEditSettingsModalOpen, setIsEditSettingsModalOpen] = useState(false);
     const [isUploadCertificatesModalOpen, setIsUploadCertificatesModalOpen] = useState(false);
@@ -198,8 +201,14 @@ export const TonieboxCard: React.FC<{
         }
     };
 
-    const setLastPlayedTonie = (tonie: TonieCardProps[], time?: string) => {
+    const setLastPlayedTonie = async (tonie: TonieCardProps[], time?: string) => {
         if (!tonie || tonie.length === 0) return;
+        // Frei vergebener Name (BFF) vor dem Modellnamen.
+        const customName =
+            bffInfo?.features.tonieNames === true
+                ? (await getTonieNames()).get(tonie[0].ruid.toLowerCase())
+                : undefined;
+        const modelName = tonie[0].tonieInfo.series + (tonie[0].tonieInfo.episode ? " - " + tonie[0].tonieInfo.episode : "");
 
         setLastPlayedTonieName(
             <Link to={`/tonies?tonieRUID=${tonie[0].ruid}&overlay=${tonieboxCard.ID}`}>
@@ -208,8 +217,7 @@ export const TonieboxCard: React.FC<{
                     zIndex={2}
                     title={
                         t("tonieboxes.lastPlayedTonie") +
-                        tonie[0].tonieInfo.series +
-                        (tonie[0].tonieInfo.episode ? " - " + tonie[0].tonieInfo.episode : "") +
+                        (customName ? `${customName} (${modelName})` : modelName) +
                         (time ? " (" + time + ")" : "")
                     }
                 >

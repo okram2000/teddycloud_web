@@ -20,11 +20,13 @@ interface TonieImageEditorProps {
     open: boolean;
     /** Bild, das die Karte gerade zeigt. */
     currentPicture?: string;
+    /** Benutzer: das Bild gilt nur fuer diesen Tag, nicht fuer das ganze Modell. */
+    perTag?: boolean;
     onDirtyChange?: (dirty: boolean) => void;
 }
 
 export const TonieImageEditor = forwardRef<BffEditorHandle, TonieImageEditorProps>(
-    ({ tonieUid, open, currentPicture, onDirtyChange }, ref) => {
+    ({ tonieUid, open, currentPicture, perTag = false, onDirtyChange }, ref) => {
         const { t } = useTranslation();
         const [draft, setDraft] = useState<string>("");
         const [resetRequested, setResetRequested] = useState(false);
@@ -79,7 +81,7 @@ export const TonieImageEditor = forwardRef<BffEditorHandle, TonieImageEditorProp
                     {resetRequested && <Tag color="orange">{t("bff.catalog.pendingReset")}</Tag>}
                 </Space>
                 <Typography.Text type="secondary" style={{ fontSize: "small" }}>
-                    {t("bff.catalog.tonieHint")}
+                    {t(perTag ? "bff.catalog.tonieHintOwn" : "bff.catalog.tonieHint")}
                 </Typography.Text>
             </Space>
         );

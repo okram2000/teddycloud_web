@@ -11,6 +11,7 @@
 
 import type {
     BffCategory,
+    BffTonieName,
     BffCustomTonie,
     BffError,
     BffImage,
@@ -149,6 +150,17 @@ export const bffApi = {
     /** Fremder Tonie: an den Box-Besitzer abgeben (Admin oder bisheriger Besitzer). */
     transferOwnershipEvent: (id: number): Promise<{ tonieUid: string; owner: BffOwner | null }> =>
         request(`/api/v2/ownership-events/${id}/transfer`, { method: "POST" }),
+
+    /* ---- Anzeigenamen ---- */
+
+    listTonieNames: (): Promise<{ names: BffTonieName[] }> => request("/api/v2/tonie-names"),
+
+    /** Leerer Name entfernt ihn - dann gilt wieder der Modellname. */
+    setTonieName: (tonieUid: string, name: string): Promise<{ tonieUid: string; name: string | null }> =>
+        request(`/api/v2/tonies/${encodeURIComponent(tonieUid)}/name`, {
+            method: "PUT",
+            body: JSON.stringify({ name }),
+        }),
 
     /* ---- Notizen ---- */
 

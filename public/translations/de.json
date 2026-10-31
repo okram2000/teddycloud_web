@@ -215,7 +215,13 @@
                 "language": "Sprache",
                 "category": "Kategorie",
                 "pic": "Cover"
-            }
+            },
+            "tonieHintOwn": "Gilt nur für diese eine Figur (andere Figuren desselben Modells bleiben, wie sie sind) und wird beim Speichern übernommen. Das Original bleibt erhalten."
+        },
+        "names": {
+            "title": "Name",
+            "hint": "Eigener Name für diese Figur, z. B. „Annas Benjamin“. Leer = Modellname.",
+            "placeholder": "Modellname"
         }
     },
     "community": {

@@ -17,6 +17,7 @@ import { TonieCategoryEditor } from "./TonieCategoryEditor";
 import { TonieNotesEditor } from "./TonieNotesEditor";
 import { TonieOwnerEditor } from "./TonieOwnerEditor";
 import { TonieImageEditor } from "./catalog/TonieImageEditor";
+import { TonieNameEditor } from "./TonieNameEditor";
 
 interface TonieBffEditSectionProps {
     /** RUID der Figur (16 Hex-Zeichen). */
@@ -27,10 +28,12 @@ interface TonieBffEditSectionProps {
     onDirtyChange?: (dirty: boolean) => void;
     /** Bild, das die Karte gerade zeigt (Vergleich im Bild-Editor). */
     currentPicture?: string;
+    /** Modellname - Platzhalter des Anzeigenamens. */
+    modelName?: string;
 }
 
 export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSectionProps>(
-    ({ tonieUid, open, onDirtyChange, currentPicture }, ref) => {
+    ({ tonieUid, open, onDirtyChange, currentPicture, modelName }, ref) => {
         const { t } = useTranslation();
         const { available, info } = useBff();
         const { isAdmin, user } = useAuth();
@@ -39,17 +42,21 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
         const categoryRef = useRef<BffEditorHandle>(null);
         const notesRef = useRef<BffEditorHandle>(null);
         const imageRef = useRef<BffEditorHandle>(null);
+        const nameRef = useRef<BffEditorHandle>(null);
 
         const [ownerDirty, setOwnerDirty] = useState(false);
         const [categoriesDirty, setCategoriesDirty] = useState(false);
         const [notesDirty, setNotesDirty] = useState(false);
         const [imageDirty, setImageDirty] = useState(false);
-        // Katalog gilt fuer alle - Bild aendern nur Admin (ADR 0002).
-        const canEditImage = isAdmin && info?.features.catalog === true;
+        const [nameDirty, setNameDirty] = useState(false);
+        // Ein Benutzer sieht hier nur eigene Figuren; sein Bild gilt nur fuer diesen
+        // Tag, das des Admins fuer alle Figuren des Modells (BFF catalog.ts).
+        const canEditImage = info?.features.catalog === true;
+        const canEditName = info?.features.tonieNames === true;
 
         useEffect(() => {
-            onDirtyChange?.(ownerDirty || categoriesDirty || notesDirty || imageDirty);
-        }, [ownerDirty, categoriesDirty, notesDirty, imageDirty, onDirtyChange]);
+            onDirtyChange?.(ownerDirty || categoriesDirty || notesDirty || imageDirty || nameDirty);
+        }, [ownerDirty, categoriesDirty, notesDirty, imageDirty, nameDirty, onDirtyChange]);
 
         // Reason: der Dialog haelt seinen Entwurf beim Schliessen nicht -
         // sonst haengt "ungespeichert" nach dem Abbrechen weiter am Knopf.
@@ -59,12 +66,14 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
             setCategoriesDirty(false);
             setNotesDirty(false);
             setImageDirty(false);
+            setNameDirty(false);
         }, [open]);
 
         useImperativeHandle(
             ref,
             () => ({
                 save: async () => {
+                    await nameRef.current?.save();
                     await ownerRef.current?.save();
                     await categoryRef.current?.save();
                     await notesRef.current?.save();
@@ -78,11 +87,27 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
         const handleCategoriesDirty = useCallback((dirty: boolean) => setCategoriesDirty(dirty), []);
         const handleNotesDirty = useCallback((dirty: boolean) => setNotesDirty(dirty), []);
         const handleImageDirty = useCallback((dirty: boolean) => setImageDirty(dirty), []);
+        const handleNameDirty = useCallback((dirty: boolean) => setNameDirty(dirty), []);
 
         if (!available || !tonieUid) return null;
 
         return (
             <>
+                {canEditName && (
+                    <>
+                        <Divider orientation="horizontal" titlePlacement="left">
+                            {t("bff.names.title")}
+                        </Divider>
+                        <TonieNameEditor
+                            ref={nameRef}
+                            tonieUid={tonieUid}
+                            open={open}
+                            modelName={modelName}
+                            onDirtyChange={handleNameDirty}
+                        />
+                    </>
+                )}
+
                 <Divider orientation="horizontal" titlePlacement="left">
                     {t("bff.owners.title")}
                 </Divider>
@@ -119,6 +144,7 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
                             tonieUid={tonieUid}
                             open={open}
                             currentPicture={currentPicture}
+                            perTag={!isAdmin}
                             onDirtyChange={handleImageDirty}
                         />
                     </>
