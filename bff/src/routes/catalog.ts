@@ -12,9 +12,14 @@
  *   PUT    /api/v2/catalog/tonies/:ruid              { series?, episodes?, pic? }
  *   DELETE /api/v2/catalog/tonies/:ruid
  *   POST   /api/v2/catalog/images                    multipart: file, for=<song-...|tonie-...> -> { url }
+ *   POST   /api/v2/catalog/contrib-yaml              { article, audioId, hash, size, tracks } -> { fileName, yaml }
  */
 
 import { Hono } from "hono";
+import { z } from "zod";
+import { buildContribYaml } from "../lib/contrib-yaml.ts";
+import { customToniesStore } from "../lib/custom-tonies-store.ts";
+import { coreClient } from "../lib/core-client.ts";
 import { catalog, songFieldsSchema, tagModel, tonieFieldsSchema, type SongKey } from "../lib/catalog.ts";
 import { imageStore } from "../lib/image-upload.ts";
 import { normalizeRuid } from "../lib/tonie-uid.ts";
@@ -108,4 +113,46 @@ catalogRoutes.post("/catalog/images", async (c) => {
     }
     const bytes = new Uint8Array(await file.arrayBuffer());
     return c.json(await imageStore.saveUnique(target, file.name, bytes), 201);
+});
+
+const contribSchema = z.object({
+    // Artikelnummer wie in tonies-json (z. B. 10000123 oder 01-0001).
+    article: z.string().trim().regex(/^[A-Za-z0-9._-]{1,64}$/, "Artikelnummer: Buchstaben, Ziffern, . _ -"),
+    audioId: z.string().regex(/^\d{1,10}$/, "audioId ist eine Zahl."),
+    hash: z.string().regex(/^[0-9a-fA-F]{40}$/, "hash muss ein SHA1 mit 40 Hex-Zeichen sein."),
+    size: z.number().int().positive(),
+    tracks: z.number().int().min(1).max(99),
+});
+
+/**
+ * YAML fuer einen Beitrag an tonies-json (Roadmap #7). Vorbelegung: offizieller
+ * Artikel, sonst eigener Eintrag gleichen Modells, sonst leer.
+ */
+catalogRoutes.post("/catalog/contrib-yaml", async (c) => {
+    const input = await parseBody(c, contribSchema);
+    const official = (await coreClient.searchTonies({ model: input.article })).find(
+        (item) => item.model.toLowerCase() === input.article.toLowerCase() && (item.series || item.episode)
+    );
+    const own = official === undefined ? await guard(() => customToniesStore.get(input.article)) : null;
+    const text = (value: unknown): string => (typeof value === "string" ? value : "");
+    const info = official
+        ? {
+              official: true,
+              series: official.series,
+              episode: official.episode,
+              language: official.language,
+              image: official.picture,
+              trackDesc: official.tracks ?? [],
+          }
+        : {
+              official: false,
+              series: text(own?.["series"]),
+              episode: text(own?.["episodes"]),
+              language: text(own?.["language"]),
+              category: text(own?.["category"]),
+              image: text(own?.["pic"]).startsWith("http") ? text(own?.["pic"]) : "",
+              trackDesc: Array.isArray(own?.["tracks"]) ? (own?.["tracks"] as unknown[]).map(String) : [],
+              release: Number(own?.["release"]) > 0 ? Number(own?.["release"]) : null,
+          };
+    return c.json(buildContribYaml(input, info));
 });
