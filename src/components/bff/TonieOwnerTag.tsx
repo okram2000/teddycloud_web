@@ -5,7 +5,7 @@
  */
 
 import { useTranslation } from "react-i18next";
-import { Tag, Typography } from "antd";
+import { Tag, Tooltip, Typography } from "antd";
 import { UserOutlined } from "@ant-design/icons";
 
 import { useBff } from "../../bff/BffContext";
@@ -35,10 +35,14 @@ export const TonieOwnerTag = ({ tonieUid, variant = "section" }: TonieOwnerTagPr
 
     if (variant === "compact") {
         if (owner === undefined) return null;
+        const shared = owner.sharedWith ?? [];
         return (
-            <Tag color={owner.color ?? undefined} icon={<UserOutlined />} style={{ marginInlineEnd: 0 }}>
-                {owner.ownerName}
-            </Tag>
+            <Tooltip title={shared.length > 0 ? t("bff.shares.with", { names: shared.join(", ") }) : undefined}>
+                <Tag color={owner.color ?? undefined} icon={<UserOutlined />} style={{ marginInlineEnd: 0 }}>
+                    {owner.ownerName}
+                    {shared.length > 0 && <span data-testid="tonie-shared"> +{shared.length}</span>}
+                </Tag>
+            </Tooltip>
         );
     }
 
@@ -49,9 +53,14 @@ export const TonieOwnerTag = ({ tonieUid, variant = "section" }: TonieOwnerTagPr
                 {owner === undefined ? (
                     <Text type="secondary">{t("bff.owners.none")}</Text>
                 ) : (
-                    <Tag color={owner.color ?? undefined} icon={<UserOutlined />}>
-                        {owner.ownerName}
-                    </Tag>
+                    <>
+                        <Tag color={owner.color ?? undefined} icon={<UserOutlined />}>
+                            {owner.ownerName}
+                        </Tag>
+                        {(owner.sharedWith ?? []).length > 0 && (
+                            <Text type="secondary">{t("bff.shares.with", { names: (owner.sharedWith ?? []).join(", ") })}</Text>
+                        )}
+                    </>
                 )}
             </div>
         </div>

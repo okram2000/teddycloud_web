@@ -274,6 +274,12 @@
                 "hash": "SHA1-Hashes",
                 "hashPattern": "Ein Hash hat genau 40 Hex-Zeichen."
             }
+        },
+        "shares": {
+            "placeholder": "Geteilt mit … (Mitbesitzer)",
+            "hint": "Mitbesitzer sehen den Tonie und dürfen ihn bearbeiten wie der Besitzer.",
+            "needsOwner": "Erst einen Besitzer zuweisen, dann teilen.",
+            "with": "geteilt mit {{names}}"
         }
     },
     "community": {

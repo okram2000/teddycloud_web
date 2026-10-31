@@ -68,6 +68,8 @@ export interface BffOwnerAssignment {
     ownerId: number;
     ownerName: string;
     color: string | null;
+    /** Namen der Mitbesitzer (geteilte Tonies). */
+    sharedWith?: string[];
 }
 
 /** Ein Benutzerkonto. Jeder Benutzer ist zugleich ein Besitzer (ownerId). */

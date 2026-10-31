@@ -18,6 +18,8 @@ import { TonieNotesEditor } from "./TonieNotesEditor";
 import { TonieOwnerEditor } from "./TonieOwnerEditor";
 import { TonieImageEditor } from "./catalog/TonieImageEditor";
 import { TonieNameEditor } from "./TonieNameEditor";
+import { TonieSharesEditor } from "./TonieSharesEditor";
+import { TonieOwnerTag } from "./TonieOwnerTag";
 
 interface TonieBffEditSectionProps {
     /** RUID der Figur (16 Hex-Zeichen). */
@@ -43,20 +45,22 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
         const notesRef = useRef<BffEditorHandle>(null);
         const imageRef = useRef<BffEditorHandle>(null);
         const nameRef = useRef<BffEditorHandle>(null);
+        const sharesRef = useRef<BffEditorHandle>(null);
 
         const [ownerDirty, setOwnerDirty] = useState(false);
         const [categoriesDirty, setCategoriesDirty] = useState(false);
         const [notesDirty, setNotesDirty] = useState(false);
         const [imageDirty, setImageDirty] = useState(false);
         const [nameDirty, setNameDirty] = useState(false);
+        const [sharesDirty, setSharesDirty] = useState(false);
         // Ein Benutzer sieht hier nur eigene Figuren; sein Bild gilt nur fuer diesen
         // Tag, das des Admins fuer alle Figuren des Modells (BFF catalog.ts).
         const canEditImage = info?.features.catalog === true;
         const canEditName = info?.features.tonieNames === true;
 
         useEffect(() => {
-            onDirtyChange?.(ownerDirty || categoriesDirty || notesDirty || imageDirty || nameDirty);
-        }, [ownerDirty, categoriesDirty, notesDirty, imageDirty, nameDirty, onDirtyChange]);
+            onDirtyChange?.(ownerDirty || categoriesDirty || notesDirty || imageDirty || nameDirty || sharesDirty);
+        }, [ownerDirty, categoriesDirty, notesDirty, imageDirty, nameDirty, sharesDirty, onDirtyChange]);
 
         // Reason: der Dialog haelt seinen Entwurf beim Schliessen nicht -
         // sonst haengt "ungespeichert" nach dem Abbrechen weiter am Knopf.
@@ -67,6 +71,7 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
             setNotesDirty(false);
             setImageDirty(false);
             setNameDirty(false);
+            setSharesDirty(false);
         }, [open]);
 
         useImperativeHandle(
@@ -75,6 +80,7 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
                 save: async () => {
                     await nameRef.current?.save();
                     await ownerRef.current?.save();
+                    await sharesRef.current?.save();
                     await categoryRef.current?.save();
                     await notesRef.current?.save();
                     await imageRef.current?.save();
@@ -88,6 +94,7 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
         const handleNotesDirty = useCallback((dirty: boolean) => setNotesDirty(dirty), []);
         const handleImageDirty = useCallback((dirty: boolean) => setImageDirty(dirty), []);
         const handleNameDirty = useCallback((dirty: boolean) => setNameDirty(dirty), []);
+        const handleSharesDirty = useCallback((dirty: boolean) => setSharesDirty(dirty), []);
 
         if (!available || !tonieUid) return null;
 
@@ -114,9 +121,15 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
                 {/* Umhaengen darf nur der Admin (ADR 0002); ein Benutzer sieht hier
                     nur eigene Figuren, also ist er selbst der Besitzer. */}
                 {isAdmin ? (
-                    <TonieOwnerEditor ref={ownerRef} tonieUid={tonieUid} open={open} onDirtyChange={handleOwnerDirty} />
+                    <>
+                        <TonieOwnerEditor ref={ownerRef} tonieUid={tonieUid} open={open} onDirtyChange={handleOwnerDirty} />
+                        <div style={{ marginTop: 8 }}>
+                            <TonieSharesEditor ref={sharesRef} tonieUid={tonieUid} open={open} onDirtyChange={handleSharesDirty} />
+                        </div>
+                    </>
                 ) : (
-                    <Tag>{user?.ownerName}</Tag>
+                    // Bei geteilten Tonies ist nicht jeder Benutzer der Hauptbesitzer.
+                    <TonieOwnerTag tonieUid={tonieUid} variant="compact" />
                 )}
 
                 <Divider orientation="horizontal" titlePlacement="left">

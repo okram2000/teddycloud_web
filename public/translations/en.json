@@ -274,6 +274,12 @@
                 "hash": "SHA1 hashes",
                 "hashPattern": "A hash has exactly 40 hex characters."
             }
+        },
+        "shares": {
+            "placeholder": "Shared with … (co-owners)",
+            "hint": "Co-owners see the tonie and may edit it like the owner.",
+            "needsOwner": "Assign an owner first, then share.",
+            "with": "shared with {{names}}"
         }
     },
     "community": {

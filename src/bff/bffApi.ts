@@ -231,6 +231,14 @@ export const bffApi = {
     listOwnerAssignments: (): Promise<{ assignments: BffOwnerAssignment[] }> =>
         request("/api/v2/owners/assignments"),
 
+    /** Mitbesitzer (geteilte Tonies). */
+    getTonieShares: (tonieUid: string): Promise<{ tonieUid: string; owner: BffOwner | null; shares: BffOwner[] }> =>
+        request(`/api/v2/tonies/${encodeURIComponent(tonieUid)}/shares`),
+
+    /** Ersetzt die Mitbesitzer - nur Admin. */
+    setTonieShares: (tonieUid: string, ownerIds: number[]): Promise<{ tonieUid: string; owner: BffOwner | null; shares: BffOwner[] }> =>
+        request(`/api/v2/tonies/${encodeURIComponent(tonieUid)}/shares`, { method: "PUT", body: JSON.stringify({ ownerIds }) }),
+
     getOwnerOfTonie: (tonieUid: string): Promise<{ tonieUid: string; owner: BffOwner | null }> =>
         request(`/api/v2/tonies/${encodeURIComponent(tonieUid)}/owner`),
 
