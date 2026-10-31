@@ -177,6 +177,26 @@ export const coreClient = {
         return (await response.text()).trim();
     },
 
+    /**
+     * Schreibt einen Wert in das Overlay einer Box und laesst den Core die
+     * Konfiguration speichern (wie die Einstellungsseite des Cores).
+     *
+     * @param overlay Overlay-ID aus /api/getBoxes - nie leer, sonst traefe es alle Boxen.
+     */
+    async setBoxSetting(key: string, value: string, overlay: string): Promise<void> {
+        if (overlay === "") throw new CoreError("Box-Einstellung ohne Box-ID abgelehnt.");
+        await request(`/api/settings/set/${encodeURIComponent(key)}?overlay=${encodeURIComponent(overlay)}`, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain" },
+            body: value,
+        });
+    },
+
+    /** Laesst den Core die Konfiguration auf die Platte schreiben. */
+    async writeConfig(): Promise<void> {
+        await request("/api/triggerWriteConfig");
+    },
+
     /** Liest einen einzelnen Konfigurationswert (nur lesend, nie schreibend ueber die Datei). */
     async getSetting(key: string): Promise<string> {
         const response = await request(`/api/settings/get/${encodeURIComponent(key)}`);

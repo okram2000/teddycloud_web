@@ -40,7 +40,8 @@ const ADMIN_ONLY: [string, RegExp][] = [
     // (/catalog/tonies/:ruid, Besitz unten geprueft) und der Bild-Upload dafuer
     // (/catalog/images, Ziel prueft die Route).
     [ANY, /^\/catalog(?!\/tonies\/[^/]+$|\/images$)(\/.*)?$/],
-    [WRITE, /^\/boxes(\/.*)?$/],
+    // Ausnahme: Einstellungen der eigenen Box (Besitz prueft box-settings.ts).
+    [WRITE, /^\/boxes(?!\/[^/]+\/settings$)(\/.*)?$/],
 ];
 
 const isRead = (method: string): boolean => method === "GET" || method === "HEAD";

@@ -104,6 +104,7 @@ describe("Meta", () => {
             boxes: true,
             catalog: true,
             tonieNames: true,
+            boxSettings: true,
         });
     });
 

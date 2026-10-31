@@ -24,6 +24,8 @@ export interface FakeCore {
     catalog: Map<string, { model: string; series: string; episode: string; picture: string; language: string; tracks: string[] }>;
     /** tonie_model je Tag fuer /content/json/get|set/<ruid>. */
     tonieModels: Map<string, string>;
+    /** Wie oft /api/triggerWriteConfig aufgerufen wurde. */
+    writeConfigCount: number;
     stop: () => void;
 }
 
@@ -37,6 +39,7 @@ export const startFakeCore = (): FakeCore => {
         clock: 1_700_000_000,
         catalog: new Map() as FakeCore["catalog"],
         tonieModels: new Map<string, string>(),
+        writeConfigCount: 0,
     };
 
     const server = Bun.serve({
@@ -61,6 +64,15 @@ export const startFakeCore = (): FakeCore => {
                 const key = decodeURIComponent(pathname.slice("/api/settings/get/".length));
                 const value = state.settings.get(`${key}|${searchParams.get("overlay") ?? ""}`);
                 return value === undefined ? new Response("not found", { status: 404 }) : new Response(value);
+            }
+            if (pathname.startsWith("/api/settings/set/") && request.method === "POST") {
+                const key = decodeURIComponent(pathname.slice("/api/settings/set/".length));
+                state.settings.set(`${key}|${searchParams.get("overlay") ?? ""}`, (await request.text()).trim());
+                return new Response("OK");
+            }
+            if (pathname === "/api/triggerWriteConfig") {
+                state.writeConfigCount += 1;
+                return new Response("OK");
             }
             if (pathname === "/api/stats") {
                 return Response.json({ ok: true });
@@ -109,6 +121,9 @@ export const startFakeCore = (): FakeCore => {
             state.boxes = value;
         },
         settings: state.settings,
+        get writeConfigCount() {
+            return state.writeConfigCount;
+        },
         catalog: state.catalog,
         tonieModels: state.tonieModels,
         placeTonie: (boxId: string, ruid: string, unixTime?: number) => {
