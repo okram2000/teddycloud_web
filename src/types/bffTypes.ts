@@ -133,6 +133,8 @@ export interface BffCustomTonie {
 
 export interface BffImage {
     name: string;
+    /** Modelle bzw. Sicherungen, die das Bild noch brauchen (nur in der Liste). */
+    usedBy?: string[];
     /** Pfad, unter dem der C-Core das Bild ausliefert. Direkt als `pic` verwendbar. */
     url: string;
     size: number;

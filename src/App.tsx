@@ -56,6 +56,7 @@ import { TeddyAudioPlaylistsPage } from "./pages/tonies/TeddyAudioPlaylistsPage"
 import { TeddyStudioPage } from "./pages/tonies/TeddyStudioPage";
 import { ToniesPage } from "./pages/tonies/ToniesPage";
 import { OwnershipEventsPage } from "./pages/tonies/OwnershipEventsPage";
+import { CustomModelsPage } from "./pages/tonies/CustomModelsPage";
 
 import "./styles/matrix/matrix.css";
 import { matrixAlgorithm } from "./styles/matrix/matrixAlgorithm";
@@ -184,6 +185,7 @@ function App() {
                                         <Route path="/tonies/content" element={<ContentPage />} />
                                         <Route path="/tonies/library" element={<LibraryPage />} />
                                         <Route path="/tonies/assignments" element={<OwnershipEventsPage />} />
+                                        <Route path="/tonies/custom-models" element={<CustomModelsPage />} />
                                         <Route path="/tonies/encoder" element={<EncoderPage />} />
                                         <Route path="/tonies/tap" element={<TeddyAudioPlaylistsPage />} />
                                         <Route path="/tonies/teddystudio" element={<TeddyStudioPage />} />

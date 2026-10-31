@@ -236,6 +236,38 @@
             "ledDimmed": "gedimmt",
             "ledOff": "aus",
             "open": "Einstellungen der Box"
+        },
+        "customModels": {
+            "navigationTitle": "Eigene Modelle",
+            "intro": "Eigene Tonie-Modelle aus tonies.custom.json. Sie gelten für alle Benutzer. Einträge mit „verwaltet“ stammen aus Song-Metadaten oder Tonie-Bildern und werden dort gepflegt.",
+            "adminOnly": "Eigene Modelle verwaltet nur der Admin.",
+            "create": "Neues Modell",
+            "createTitle": "Neues Modell",
+            "editTitle": "Modell {{model}} bearbeiten",
+            "edit": "Bearbeiten",
+            "search": "Suchen (Modell, Serie, Folge)",
+            "saved": "Modell gespeichert.",
+            "deleted": "Modell gelöscht.",
+            "deleteConfirm": "Modell {{model}} löschen? Figuren mit diesem Modell zeigen danach wieder die offiziellen Angaben.",
+            "managed": "verwaltet",
+            "images": "Bilder",
+            "pickImage": "Bild aus der Galerie wählen",
+            "imageDeleted": "Bild gelöscht.",
+            "imageDeleteConfirm": "Bild endgültig löschen?",
+            "inUse": "verwendet ({{count}})",
+            "onlyUnused": "Nur unbenutzte",
+            "imageCount": "{{count}} Bilder",
+            "fields": {
+                "model": "Modell",
+                "modelHint": "Eindeutiger Schlüssel, z. B. eigen-gute-nacht. Lässt sich später nicht ändern.",
+                "modelRequired": "Modell fehlt.",
+                "modelPattern": "Nur Buchstaben, Ziffern, Punkt, Bindestrich und Unterstrich (max. 64).",
+                "audioId": "Audio-IDs",
+                "audioHint": "Audio-ID und Hash verbinden das Modell mit einer TAF-Datei.",
+                "audioIdPattern": "Audio-IDs sind Zahlen.",
+                "hash": "SHA1-Hashes",
+                "hashPattern": "Ein Hash hat genau 40 Hex-Zeichen."
+            }
         }
     },
     "community": {

@@ -236,6 +236,38 @@
             "ledDimmed": "dimmed",
             "ledOff": "off",
             "open": "Box settings"
+        },
+        "customModels": {
+            "navigationTitle": "Custom models",
+            "intro": "Custom tonie models from tonies.custom.json. They apply to all users. Entries marked “managed” come from song metadata or tonie images and are maintained there.",
+            "adminOnly": "Only the admin manages custom models.",
+            "create": "New model",
+            "createTitle": "New model",
+            "editTitle": "Edit model {{model}}",
+            "edit": "Edit",
+            "search": "Search (model, series, episode)",
+            "saved": "Model saved.",
+            "deleted": "Model deleted.",
+            "deleteConfirm": "Delete model {{model}}? Figures with this model will show the official data again.",
+            "managed": "managed",
+            "images": "Images",
+            "pickImage": "Pick an image from the gallery",
+            "imageDeleted": "Image deleted.",
+            "imageDeleteConfirm": "Delete this image permanently?",
+            "inUse": "in use ({{count}})",
+            "onlyUnused": "Unused only",
+            "imageCount": "{{count}} images",
+            "fields": {
+                "model": "Model",
+                "modelHint": "Unique key, e.g. own-good-night. Cannot be changed later.",
+                "modelRequired": "Model is missing.",
+                "modelPattern": "Only letters, digits, dot, dash and underscore (max. 64).",
+                "audioId": "Audio IDs",
+                "audioHint": "Audio ID and hash link the model to a TAF file.",
+                "audioIdPattern": "Audio IDs are numbers.",
+                "hash": "SHA1 hashes",
+                "hashPattern": "A hash has exactly 40 hex characters."
+            }
         }
     },
     "community": {

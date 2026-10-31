@@ -14,6 +14,7 @@ import {
     PlayCircleOutlined,
     ExportOutlined,
     NotificationOutlined,
+    AppstoreOutlined,
 } from "@ant-design/icons";
 import i18n from "../../i18n";
 
@@ -220,6 +221,23 @@ export const ToniesSubNav = () => {
             title: t("tonies.system-sounds.navigationTitle"),
         },
         // tonies.custom.json ist ein globaler Katalog - schreiben nur Admins (ADR 0002).
+        ...(isAdmin && info?.features.customTonies === true ? [{
+            key: "custom-models",
+            label: (
+                <Link
+                    to="/tonies/custom-models"
+                    id="nav-custom-models"
+                    onClick={() => {
+                        setNavOpen(false);
+                        setSubNavOpen(false);
+                    }}
+                >
+                    {t("bff.customModels.navigationTitle")}
+                </Link>
+            ),
+            icon: React.createElement(AppstoreOutlined),
+            title: t("bff.customModels.navigationTitle"),
+        }] : []),
         ...(isAdmin ? [{
             key: "custom-json",
             label: (
