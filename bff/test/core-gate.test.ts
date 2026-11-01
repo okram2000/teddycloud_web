@@ -144,7 +144,8 @@ const CORE_ROUTES: [string, string, Expect][] = [
     ["GET", `/api/getTagInfo?ruid=${A_TONIE}?overlay=AA11`, ownTonie],
     ["GET", `/api/getTagInfo?ruid=${A_TONIE}?overlay=BB22`, adminOnly],
     ["GET", `/api/getTagInfo?ruid=${A_TONIE}&overlay=BB22`, adminOnly],
-    ["GET", `/api/getTagInfo?ruid=${A_TONIE}?x=1`, adminOnly],
+    // Der Core liest nur die ersten 16 Zeichen von ruid - das ist die eigene Figur.
+    ["GET", `/api/getTagInfo?ruid=${A_TONIE}?x=1`, ownTonie],
     // Figur ohne Besitzer: nur Admin
     ["POST", `/content/json/set/${FREE_TONIE}`, adminOnly],
     // overlay = gewaehlte Box der Tonie-Seite: eigene Box ja, fremde nur Admin
@@ -158,6 +159,13 @@ const CORE_ROUTES: [string, string, Expect][] = [
     ["POST", "/api/tafUpload?special=library&path=/", library],
     ["POST", "/api/dirCreate?special=library", library],
     ["POST", "/api/fileUpload?path=/neu", adminOnly],
+    // Der Core sucht Parameter per strstr: "zspecial=content" ist fuer ihn special,
+    // "xoverlay=BB22" ist overlay. Entschieden wird ueber dieselben Werte (ADR 0003).
+    ["POST", "/api/fileUpload?path=/neu&zspecial=content&special=library", adminOnly],
+    ["POST", "/api/fileUpload?path=/neu&special=library&xoverlay=BB22", adminOnly],
+    ["POST", "/api/fileUpload?special=libraryx&path=/", adminOnly],
+    ["POST", `/content/json/set/${A_TONIE}?xoverlay=BB22`, adminOnly],
+    ["POST", `/content/json/set/${A_TONIE}?xoverlay=AA11`, ownTonie],
     // nur Admin
     ["POST", "/api/fileDelete?special=library", adminOnly],
     ["POST", "/api/fileMove?special=library", adminOnly],

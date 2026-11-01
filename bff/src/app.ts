@@ -20,6 +20,8 @@ import { usersRoutes } from "./routes/users.ts";
 import { coreGateRoutes } from "./routes/core-gate.ts";
 import { boxesRoutes } from "./routes/boxes.ts";
 import { catalogRoutes } from "./routes/catalog.ts";
+import { libraryUploadRoutes } from "./routes/library-uploads.ts";
+import { libraryFilesRoutes } from "./routes/library-files.ts";
 import { loadSession, type AppEnv } from "./auth/session.ts";
 import { bffPolicy } from "./auth/bff-policy.ts";
 import { originGuard, allowedOrigins } from "./auth/origin.ts";
@@ -50,6 +52,14 @@ export const createApp = (): Hono<AppEnv> => {
     app.use("*", originGuard);
     app.use("*", loadSession);
     app.use("/api/v2/*", bffPolicy);
+    // Reason: das globale Limit ist wegen der Library-Uploads gross; die eigenen
+    // Routen lesen Bodies komplett ein und brauchen hoechstens ein Bild.
+    app.use("/api/v2/*", async (c, next) => {
+        if (Number(c.req.header("content-length") ?? 0) > config.maxImageBytes + 1024 * 1024) {
+            return c.json({ error: "too_large", message: "Anfrage zu gross." }, 413);
+        }
+        await next();
+    });
 
     app.onError(onError);
     app.notFound((c) => c.json({ error: "not_found", message: `Kein Handler fuer ${c.req.path}` }, 404));
@@ -59,6 +69,7 @@ export const createApp = (): Hono<AppEnv> => {
     app.route("/api/v2", usersRoutes);
     app.route("/api/v2", boxesRoutes);
     app.route("/", coreGateRoutes);
+    app.route("/", libraryUploadRoutes);
     app.route("/api/v2", notesRoutes);
     app.route("/api/v2", tonieNamesRoutes);
     app.route("/api/v2", boxSettingsRoutes);
@@ -67,6 +78,7 @@ export const createApp = (): Hono<AppEnv> => {
     app.route("/api/v2", customToniesRoutes);
     app.route("/api/v2", customImagesRoutes);
     app.route("/api/v2", catalogRoutes);
+    app.route("/api/v2", libraryFilesRoutes);
 
     return app;
 };

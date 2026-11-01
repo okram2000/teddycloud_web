@@ -10,6 +10,7 @@
  */
 
 import type { User } from "../db/users-repo.ts";
+import { coreQueryGet, coreQueryString } from "../lib/core-query.ts";
 
 export type CoreDecision = { allow: true } | { allow: false; status: 401 | 403; reason: string };
 
@@ -67,6 +68,13 @@ const USER_READ_PREFIX = [
 const LIBRARY_WRITE = new Set(["/api/fileUpload", "/api/pcmUpload", "/api/tafUpload", "/api/dirCreate", "/api/fileEncode"]);
 
 /**
+ * Loeschen und Verschieben in der Library: der Pfad steht im Body, den
+ * forward_auth nicht sieht. Benutzer loeschen eigene Dateien deshalb ueber den
+ * BFF (DELETE /api/v2/library/file, ADR 0003), der den Eigentuemer prueft.
+ */
+const LIBRARY_DELETE = new Set(["/api/fileDelete", "/api/dirDelete", "/api/fileMove"]);
+
+/**
  * Ausnahme von der Box-API-Sperre: die Statusanzeige im Header fragt die Zeit
  * vom Core und (per Reverse-Proxy) von der Tonie-Cloud ab. Rein lesend.
  */
@@ -93,7 +101,7 @@ const isRead = (method: string): boolean => method === "GET" || method === "HEAD
  *
  * @returns null, wenn sie nicht sauber dekodierbar ist oder Pfad-Tricks enthaelt.
  */
-export const parseForwardedUri = (uri: string): { path: string; query: URLSearchParams } | null => {
+export const parseForwardedUri = (uri: string): { path: string; query: URLSearchParams; rawQuery: string } | null => {
     if (!uri.startsWith("/")) return null;
     const [rawPath = "", rawQuery = ""] = uri.split(/\?(.*)/s, 2);
     let path: string;
@@ -108,7 +116,7 @@ export const parseForwardedUri = (uri: string): { path: string; query: URLSearch
     // Reason: die Upstream-Library baut Play-URLs als "/content/" + path + "/" + name,
     // im Wurzelverzeichnis also "/content//Datei.taf". Der Core fasst doppelte
     // Slashes zusammen - entschieden wird deshalb ueber die zusammengefasste Form.
-    return { path: path.replace(/\/{2,}/g, "/"), query: new URLSearchParams(rawQuery) };
+    return { path: path.replace(/\/{2,}/g, "/"), query: new URLSearchParams(rawQuery), rawQuery };
 };
 
 /**
@@ -130,7 +138,12 @@ export const coreDecision = (
     const verb = method.toUpperCase();
     const parsed = parseForwardedUri(uri);
     if (parsed === null) return deny(403, "Ungueltiger Pfad.");
-    const { path, query } = parsed;
+    const { path, rawQuery } = parsed;
+    // Reason: special/overlay/ruid liest der Core per strstr (lib/core-query.ts) -
+    // entschieden wird ueber genau die Werte, die der Core verwendet.
+    const overlay = coreQueryString(rawQuery, "overlay", 16);
+    const special = coreQueryString(rawQuery, "special", 16);
+    const foreignOverlay = overlay !== "" && boxLookup(overlay) !== user?.ownerId;
 
     if ((STATUS_PROBES.has(path) || REVERSE_GENERIC.test(path)) && isRead(verb)) {
         return user === null ? deny(401, "Bitte zuerst anmelden.") : ALLOW;
@@ -159,10 +172,7 @@ export const coreDecision = (
         // Reason: overlay waehlt die Einstellungen einer Box und damit ggf. ein
         // anderes Content-Verzeichnis. Die Tonie-Seite schickt die gewaehlte Box
         // immer mit - erlaubt ist deshalb nur die eigene, fremde bleiben Admin-Sache.
-        if (query.has("overlay")) {
-            const box = query.get("overlay") ?? "";
-            if (box !== "" && boxLookup(box) !== user.ownerId) return deny(403, "overlay nur fuer eigene Boxen.");
-        }
+        if (foreignOverlay) return deny(403, "overlay nur fuer eigene Boxen.");
         return ownsTonie(ruid) ? ALLOW : deny(403, "Diese Figur gehoert dir nicht.");
     }
 
@@ -170,11 +180,10 @@ export const coreDecision = (
         if (path === "/api/getTagInfo") {
             // Reason: das Upstream-Frontend haengt das Overlay mit einem zweiten "?"
             // an (?ruid=X?overlay=Y). Der Core liest ruid in einen 17-Byte-Puffer,
-            // nimmt also genau die ersten 16 Zeichen - hier wird ueber dieselben entschieden.
-            const legacy = /^([0-9a-f]{16})\?overlay=([A-Za-z0-9]*)$/i.exec(query.get("ruid") ?? "");
-            const ruid = legacy?.[1] ?? query.get("ruid") ?? "";
-            const box = query.get("overlay") ?? legacy?.[2] ?? "";
-            if (box !== "" && boxLookup(box) !== user.ownerId) return deny(403, "overlay nur fuer eigene Boxen.");
+            // nimmt also genau die ersten 16 Zeichen, und findet overlay per strstr
+            // auch hinter dem "?" - coreQueryGet bildet beides nach.
+            const ruid = coreQueryGet(rawQuery, "ruid", 17)?.value ?? "";
+            if (foreignOverlay) return deny(403, "overlay nur fuer eigene Boxen.");
             return /^[0-9a-f]{16}$/i.test(ruid) && ownsTonie(ruid) ? ALLOW : deny(403, "Diese Figur gehoert dir nicht.");
         }
         if (USER_READ_EXACT.has(path)) return ALLOW;
@@ -186,11 +195,14 @@ export const coreDecision = (
 
     if (verb === "POST" && LIBRARY_WRITE.has(path)) {
         if (!user.libraryWrite) return deny(403, "Hochladen in die Library ist nicht freigegeben.");
-        if (query.get("special") !== "library" || query.has("overlay")) {
+        if (special !== "library" || coreQueryGet(rawQuery, "overlay", 16) !== null) {
             return deny(403, "Uploads nur in die Library.");
         }
         return ALLOW;
     }
 
+    if (LIBRARY_DELETE.has(path)) {
+        return deny(403, "Eigene Dateien loeschen nur ueber die Library-Ansicht des BFF.");
+    }
     return deny(403, "Nur fuer Admins.");
 };

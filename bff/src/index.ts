@@ -25,8 +25,9 @@ const stopBoxWatcher = startBoxWatcher();
 const server = Bun.serve({
     port: config.port,
     fetch: app.fetch,
-    // Reason: Bild-Uploads gehen als multipart durch; Default waere zu knapp.
-    maxRequestBodySize: config.maxImageBytes + 1024 * 1024,
+    // Reason: Library-Uploads (ADR 0003) fliessen durch den BFF zum Core. Die
+    // eigenen /api/v2-Routen begrenzt app.ts enger (Bild-Uploads + 1 MB).
+    maxRequestBodySize: Math.max(config.maxImageBytes + 1024 * 1024, config.maxUploadBytes),
 });
 
 console.log(

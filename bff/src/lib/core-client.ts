@@ -63,6 +63,13 @@ export interface CoreTag {
     [key: string]: unknown;
 }
 
+/** Ein Eintrag aus /api/fileIndexV2. */
+export interface CoreFileEntry {
+    name: string;
+    isDir: boolean;
+    size?: number;
+}
+
 export const coreClient = {
     /**
      * Prueft, ob der Core ueberhaupt antwortet.
@@ -195,6 +202,81 @@ export const coreClient = {
     /** Laesst den Core die Konfiguration auf die Platte schreiben. */
     async writeConfig(): Promise<void> {
         await request("/api/triggerWriteConfig");
+    },
+
+    /**
+     * Tag-Index einer Box-Sicht (Overlay) inkl. `source` je Tag.
+     *
+     * @param overlay Overlay-ID oder "" fuer die Standardsicht.
+     */
+    async getTagIndexFor(overlay: string): Promise<CoreTag[]> {
+        const query = overlay === "" ? "" : `?overlay=${encodeURIComponent(overlay)}`;
+        const body = await this.getRawJson<{ tags?: CoreTag[] }>(`/api/getTagIndex${query}`);
+        return body.tags ?? [];
+    },
+
+    /**
+     * Setzt die Quelle eines Tags ("" = keine eigene Quelle, die Box spielt wieder
+     * den Originalinhalt). Formular-Body wie TonieCard im Frontend.
+     */
+    async setTonieSource(ruid: string, source: string, overlay: string): Promise<void> {
+        const query = overlay === "" ? "" : `?overlay=${encodeURIComponent(overlay)}`;
+        await request(`/content/json/set/${encodeURIComponent(ruid)}${query}`, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain" },
+            body: `source=${encodeURIComponent(source)}`,
+        });
+    },
+
+    /**
+     * Eintraege eines Library-Verzeichnisses.
+     *
+     * @returns leere Liste, wenn das Verzeichnis nicht existiert.
+     */
+    async listLibraryDir(dir: string): Promise<CoreFileEntry[]> {
+        try {
+            const body = await this.getRawJson<{ files?: CoreFileEntry[] }>(
+                `/api/fileIndexV2?path=${encodeURIComponent(dir)}&special=library`
+            );
+            return (body.files ?? []).filter((entry) => entry.name !== "..");
+        } catch (err) {
+            if (err instanceof CoreError && err.status !== null) return [];
+            throw err;
+        }
+    },
+
+    /**
+     * Loescht eine Datei der Library (POST /api/fileDelete, Pfad im Body).
+     *
+     * @throws CoreError, wenn der Core nicht "OK" meldet.
+     */
+    async deleteLibraryFile(path: string): Promise<void> {
+        const response = await fetch(`${config.coreUrl}/api/fileDelete?special=library`, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain" },
+            body: path,
+            signal: AbortSignal.timeout(config.coreTimeoutMs),
+        }).catch((err: Error) => {
+            throw new CoreError(`Core nicht erreichbar: ${err.message}`);
+        });
+        const text = (await response.text()).trim();
+        if (!response.ok || text !== "OK") throw new CoreError(`Loeschen fehlgeschlagen: ${text}`, response.status);
+    },
+
+    /**
+     * Reicht eine Anfrage unveraendert an den Core weiter (Uploads, ADR 0003).
+     * Ohne das kurze Standard-Timeout - ein Upload darf dauern. Wirft nur, wenn
+     * der Core nicht erreichbar ist; Fehlerstatus kommen als Response zurueck.
+     */
+    async forward(pathWithQuery: string, init: RequestInit): Promise<Response> {
+        try {
+            return await fetch(`${config.coreUrl}${pathWithQuery}`, {
+                ...init,
+                signal: AbortSignal.timeout(config.uploadTimeoutMs),
+            });
+        } catch (err) {
+            throw new CoreError(`Core nicht erreichbar: ${(err as Error).message}`);
+        }
     },
 
     /** Liest einen einzelnen Konfigurationswert (nur lesend, nie schreibend ueber die Datei). */

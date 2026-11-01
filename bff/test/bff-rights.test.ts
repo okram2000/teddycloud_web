@@ -309,6 +309,23 @@ describe("bffDecision (rein)", () => {
         expect(bffDecision("GET", `/tonies/${OTHER}/notes`, user, lookup).allow).toBe(false);
     });
 
+    test("Library-Datei loeschen: nur Eigentuemer; Pfad wird vor dem Nachschlagen normalisiert", () => {
+        const files = (path: string) => (path === "/eigen/a.taf" ? 7 : path === "/fremd.taf" ? 8 : null);
+        const decide = (path: string, who = user) =>
+            bffDecision("DELETE", "/library/file", who, lookup, new URLSearchParams({ path }), files).allow;
+        expect(decide("/eigen/a.taf")).toBe(true);
+        expect(decide("eigen//a.taf")).toBe(true);
+        expect(decide("/fremd.taf")).toBe(false);
+        expect(decide("/bestand.taf")).toBe(false);
+        expect(decide("/eigen/../fremd.taf")).toBe(false);
+        expect(decide("")).toBe(false);
+        expect(decide("/fremd.taf", { ...user!, role: "admin" })).toBe(true);
+        // Lesen (Nutzung, Liste) darf jeder Angemeldete, zuweisen und Audit nur Admin
+        expect(bffDecision("GET", "/library/file/usage", user, lookup).allow).toBe(true);
+        expect(bffDecision("PUT", "/library/file/owner", user, lookup).allow).toBe(false);
+        expect(bffDecision("GET", "/audit", user, lookup).allow).toBe(false);
+    });
+
     test("OPTIONS (CORS-Preflight) ist immer frei, Login ohne Session auch", () => {
         expect(bffDecision("OPTIONS", "/users", null).allow).toBe(true);
         expect(bffDecision("POST", "/auth/login", null).allow).toBe(true);
