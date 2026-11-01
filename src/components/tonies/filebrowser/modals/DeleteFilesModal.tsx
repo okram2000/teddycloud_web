@@ -9,6 +9,8 @@ import { Record } from "../../../../types/fileBrowserTypes";
 import { useTeddyCloud } from "../../../../contexts/TeddyCloudContext";
 import { defaultAPIConfig } from "../../../../config/defaultApiConfig";
 import { RecordWithPath } from "../../../../utils/teddycloud/fetchTAFsInLibrary";
+import { useBff } from "../../../../bff/BffContext";
+import { LibraryDeleteModal, type LibraryDeleteItem } from "../../../bff/library/LibraryDeleteModal";
 
 const api = new TeddyCloudApi(defaultAPIConfig());
 
@@ -159,6 +161,47 @@ const DeleteFilesModal: React.FC<DeleteFilesModalProps> = ({
         onCloseSingle();
         onCloseMultiple();
     };
+
+    // BFF (ADR 0003): Library-Dateien loescht der BFF - mit Eigentuemer-
+    // Pruefung und Warnung, wenn Tonies die Datei spielen.
+    const { info: bffInfo } = useBff();
+    if (special === "library" && bffInfo?.features.libraryOwnership === true) {
+        const isDir = (name: string | null) => files.some((f) => f.name === name && f.isDir);
+        const multipleItems: LibraryDeleteItem[] = selectedRowKeys.flatMap((rowName) => {
+            const file =
+                files.find((f) => f.name === rowName) || files.find((f) => "fullPath" in f && f.fullPath === rowName);
+            if (!file) return [];
+            const filePath = path
+                ? decodeURIComponent(path) + "/" + file.name
+                : "fullPath" in file
+                  ? "" + file.fullPath
+                  : "/" + file.name;
+            return [{ path: filePath, isDir: file.isDir }];
+        });
+        const deleteDir = (dirPath: string) =>
+            deleteFile(dirPath, "?special=library" + (overlay ? `&overlay=${overlay}` : ""), true);
+        return (
+            <>
+                <LibraryDeleteModal
+                    open={singleOpen}
+                    items={singleOpen ? [{ path: deletePath, isDir: isDir(fileToDelete) }] : []}
+                    onClose={onCloseSingle}
+                    onDone={() => setRebuildList((prev) => !prev)}
+                    deleteDir={deleteDir}
+                />
+                <LibraryDeleteModal
+                    open={multipleOpen}
+                    items={multipleOpen ? multipleItems : []}
+                    onClose={onCloseMultiple}
+                    onDone={() => {
+                        setRebuildList((prev) => !prev);
+                        setSelectedRowKeys([]);
+                    }}
+                    deleteDir={deleteDir}
+                />
+            </>
+        );
+    }
 
     return (
         <>

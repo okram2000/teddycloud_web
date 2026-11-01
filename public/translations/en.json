@@ -280,6 +280,23 @@
             "hint": "Co-owners see the tonie and may edit it like the owner.",
             "needsOwner": "Assign an owner first, then share.",
             "with": "shared with {{names}}"
+        },
+        "library": {
+            "deleteTitle": "Delete files",
+            "deleteIntro": "These files will be deleted permanently:",
+            "loading": "Checking which tonies play these files …",
+            "owner": "uploaded by {{name}}",
+            "noOwner": "existing file (uploader unknown)",
+            "usedBy": "Assigned to: {{names}}",
+            "unassignWarning": "Attention: {{count}} tonie(s) play these files. The assignment will be removed; the tonies will play their original content again.",
+            "blockedNotOwner": "Cannot delete: not uploaded by you.",
+            "blockedForeign": "Cannot delete: {{count}} tonie(s) of other users play this file – only the admin can delete it.",
+            "folder": "Folder – admin only",
+            "nothingToDelete": "None of the selected files can be deleted.",
+            "deleteButton": "Delete",
+            "deleted": "{{name}} deleted",
+            "deletedUnassigned": "{{name}} deleted, assignment removed from {{count}} tonie(s)",
+            "failed": "{{name}}: {{message}}"
         }
     },
     "community": {

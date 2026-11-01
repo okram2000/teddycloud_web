@@ -13,6 +13,8 @@ import type {
     BffCategory,
     BffTonieName,
     BffBoxSettings,
+    BffLibraryFile,
+    BffLibraryUsage,
     BffCustomTonie,
     BffError,
     BffImage,
@@ -311,4 +313,18 @@ export const bffApi = {
 
     deleteImage: (name: string): Promise<void> =>
         request(`/api/v2/custom-images/${encodeURIComponent(name)}`, { method: "DELETE" }),
+
+    /* ---- Eigene Library-Dateien (ADR 0003) ---- */
+
+    listLibraryFiles: (dir: string): Promise<{ dir: string; files: BffLibraryFile[] }> =>
+        request(`/api/v2/library/files?dir=${encodeURIComponent(dir || "/")}`),
+
+    getLibraryUsage: (path: string): Promise<BffLibraryUsage> =>
+        request(`/api/v2/library/file/usage?path=${encodeURIComponent(path)}`),
+
+    /** Loescht eine Datei; unassign entkoppelt vorher die Tonies, die sie spielen. */
+    deleteLibraryFile: (path: string, unassign: boolean): Promise<{ path: string; unassigned: string[] }> =>
+        request(`/api/v2/library/file?path=${encodeURIComponent(path)}${unassign ? "&unassign=1" : ""}`, {
+            method: "DELETE",
+        }),
 };

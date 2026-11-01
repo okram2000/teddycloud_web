@@ -26,6 +26,8 @@ export interface BffInfo {
         catalog?: boolean;
         tonieNames?: boolean;
         boxSettings?: boolean;
+        /** Eigene Library-Uploads loeschen, Eigentuemer je Datei (ADR 0003). */
+        libraryOwnership?: boolean;
     };
     ownership: string[];
 }
@@ -199,4 +201,27 @@ export interface BffBoxSettings {
     slapBackLeft: boolean;
     /** 0=an, 1=aus, 2=gedimmt */
     led: number;
+}
+
+/** Eigentuemer-Eintrag einer Library-Datei (nur Uploads von Benutzern, ADR 0003). */
+export interface BffLibraryFile {
+    path: string;
+    name: string;
+    ownerId: number;
+    ownerName: string;
+    mine: boolean;
+    via: string;
+    createdAt: string;
+}
+
+/** Wem gehoert eine Datei, wer spielt sie, darf ich sie loeschen? */
+export interface BffLibraryUsage {
+    path: string;
+    owner: { id: number; name: string } | null;
+    canDelete: boolean;
+    reason: "not_owner" | "used_by_foreign" | null;
+    /** Eigene und geteilte Tonies (Admin: alle), die die Datei spielen. */
+    tonies: { ruid: string; name: string }[];
+    /** Fremde Tonies, die die Datei spielen (nur Anzahl). */
+    foreignCount: number;
 }

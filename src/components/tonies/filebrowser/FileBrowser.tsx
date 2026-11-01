@@ -10,7 +10,7 @@ import {
 } from "@ant-design/icons";
 import { Button, Flex, Input, Table, theme, Tooltip, Typography } from "antd";
 import { Key } from "antd/es/table/interface";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
@@ -19,6 +19,7 @@ import TonieInformationModal from "../common/modals/TonieInformationModal";
 import { SongMetadataModal } from "../../bff/catalog/SongMetadataModal";
 import { useAuth } from "../../../bff/AuthContext";
 import { useBff } from "../../../bff/BffContext";
+import { bffApi } from "../../../bff/bffApi";
 
 import { ffmpegSupportedExtensions } from "../../../utils/files/ffmpegSupportedExtensions";
 
@@ -77,6 +78,9 @@ export const FileBrowser: React.FC<{
     const { isAdmin } = useAuth();
     const { info: bffInfo } = useBff();
     const canEditCatalog = isAdmin && bffInfo?.features.catalog === true;
+    // BFF (ADR 0003): Benutzer loeschen nur eigene Uploads - die Namen holt der BFF.
+    const ownUploadsOnly = !isAdmin && special === "library" && bffInfo?.features.libraryOwnership === true;
+    const [ownUploads, setOwnUploads] = useState<Set<string>>(new Set());
 
     const [currentFile, setCurrentFile] = useState<string>("");
     const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
@@ -149,6 +153,15 @@ export const FileBrowser: React.FC<{
         filetypeFilter,
         trackUrl,
     });
+
+    useEffect(() => {
+        if (!ownUploadsOnly) return;
+        bffApi
+            .listLibraryFiles(decodeURIComponent(path || "/"))
+            .then(({ files: own }) => setOwnUploads(new Set(own.map((file) => file.name))))
+            // Ohne Liste kein Loeschknopf - der BFF wuerde ohnehin ablehnen.
+            .catch(() => setOwnUploads(new Set()));
+    }, [ownUploadsOnly, path, rebuildList]);
 
     const {
         open: isCreateDirectoryModalOpen,
@@ -367,6 +380,7 @@ export const FileBrowser: React.FC<{
         showRenameDialog,
         showMoveDialog,
         showDeleteConfirmDialog,
+        canDelete: ownUploadsOnly ? (record) => !record.isDir && ownUploads.has(record.name) : undefined,
     });
 
     return (

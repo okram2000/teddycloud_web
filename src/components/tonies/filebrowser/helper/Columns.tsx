@@ -58,6 +58,8 @@ export interface CreateColumnsOptions {
     showRenameDialog?: (fileName: string) => void;
     showMoveDialog?: (fileName: string) => void;
     showDeleteConfirmDialog?: (fileName: string, fullPath: string, query: string) => void;
+    /** BFF: Loeschknopf nur, wo der Benutzer loeschen darf (eigene Uploads). */
+    canDelete?: (record: Record) => boolean;
 }
 
 export const createColumns = (options: CreateColumnsOptions): any[] => {
@@ -85,6 +87,7 @@ export const createColumns = (options: CreateColumnsOptions): any[] => {
         showRenameDialog,
         showMoveDialog,
         showDeleteConfirmDialog,
+        canDelete,
     } = options;
 
     let columns: any[] = [
@@ -459,7 +462,7 @@ export const createColumns = (options: CreateColumnsOptions): any[] => {
                     }
                 }
 
-                if (record.name !== ".." && showDeleteConfirmDialog) {
+                if (record.name !== ".." && showDeleteConfirmDialog && (canDelete?.(record) ?? true)) {
                     actions.push(
                         <Tooltip
                             open={!canHover ? false : undefined}
