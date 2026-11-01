@@ -205,6 +205,37 @@ export const migrations: Migration[] = [
             CREATE UNIQUE INDEX idx_tonie_owners_primary ON tonie_owners (tonie_uid) WHERE role = 'primary';
         `,
     },
+    {
+        version: 7,
+        name: "library-eigentuemer-audit",
+        up: `
+            -- Wer eine Datei der Library hochgeladen hat (ADR 0003). Nur Uploads von
+            -- Benutzern ab v7 stehen hier; Bestandsdateien und Admin-Uploads haben
+            -- keinen Eintrag und gehoeren damit niemandem (nur Admin loescht).
+            --   path: relativ zur Library, mit fuehrendem "/", ohne doppelte Slashes.
+            CREATE TABLE library_files (
+                path        TEXT    PRIMARY KEY,
+                owner_id    INTEGER NOT NULL REFERENCES owners (id) ON DELETE CASCADE,
+                uploaded_by INTEGER REFERENCES users (id) ON DELETE SET NULL,
+                via         TEXT    NOT NULL CHECK (via IN ('upload', 'pcm', 'taf', 'encode', 'admin')),
+                created_at  TEXT    NOT NULL
+            );
+            CREATE INDEX idx_library_files_owner ON library_files (owner_id);
+
+            -- Protokoll folgenreicher Aenderungen (Loeschen, Uploads, Zuweisungen).
+            -- username bleibt stehen, auch wenn das Konto spaeter geloescht wird.
+            CREATE TABLE audit_log (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id     INTEGER REFERENCES users (id) ON DELETE SET NULL,
+                username    TEXT    NOT NULL,
+                action      TEXT    NOT NULL,
+                subject     TEXT    NOT NULL,
+                detail      TEXT,
+                created_at  TEXT    NOT NULL
+            );
+            CREATE INDEX idx_audit_log_created ON audit_log (created_at);
+        `,
+    },
 ];
 
 export const latestVersion = (): number => migrations.reduce((max, m) => Math.max(max, m.version), 0);

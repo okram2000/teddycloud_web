@@ -37,6 +37,19 @@ export const config = {
     },
 
     /**
+     * Obergrenze fuer durchgereichte Library-Uploads (ADR 0003); Standard 2 GiB.
+     * Der Browser-Encoder schickt rohes PCM - eine Stunde sind rund 700 MB.
+     */
+    get maxUploadBytes(): number {
+        return envInt("BFF_MAX_UPLOAD_BYTES", 2 * 1024 * 1024 * 1024);
+    },
+
+    /** Timeout fuer durchgereichte Uploads/Encodes (ADR 0003); Standard 30 min. */
+    get uploadTimeoutMs(): number {
+        return envInt("BFF_UPLOAD_TIMEOUT_MS", 30 * 60_000);
+    },
+
+    /**
      * Ownership-Pfade (ADR 0001, Leitplanke 1). Nur hier schreibt der BFF.
      *
      * Bewusst als Getter, nicht als eingefrorene Werte: Tests setzen die

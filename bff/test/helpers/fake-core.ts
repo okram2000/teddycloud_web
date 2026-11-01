@@ -12,8 +12,8 @@ export interface FakeCore {
     reloadCount: number;
     /** Wenn true, antwortet der Reload mit 500. */
     failReload: boolean;
-    /** Antwort auf /api/getTagIndex. */
-    tags: { ruid: string; uid: string }[];
+    /** Antwort auf /api/getTagIndex (source = Quelle aus der Sidecar-JSON, z. B. "lib://a.taf"). */
+    tags: FakeTag[];
     /** Antwort auf /api/getBoxes. */
     boxes: { ID: string; commonName: string; boxName: string; boxModel: string }[];
     /** Werte fuer /api/settings/get/<key>?overlay=<id>, Schluessel "<key>|<overlay>". */
@@ -26,21 +26,38 @@ export interface FakeCore {
     tonieModels: Map<string, string>;
     /** Wie oft /api/triggerWriteConfig aufgerufen wurde. */
     writeConfigCount: number;
+    /** Library-Dateien: Pfad ("/ordner/datei.taf") -> Inhalt. Verzeichnisse entstehen implizit. */
+    library: Map<string, string>;
+    /** Letzte Anfragen an Upload-Endpunkte (Pfad + Query), fuer Durchreich-Tests. */
+    uploads: string[];
     stop: () => void;
 }
+
+export interface FakeTag {
+    ruid: string;
+    uid: string;
+    source?: string;
+    tonieInfo?: { series?: string; episode?: string };
+}
+
+const norm = (path: string): string => "/" + path.split("/").filter((part) => part !== "").join("/");
 
 export const startFakeCore = (): FakeCore => {
     const state = {
         reloadCount: 0,
         failReload: false,
-        tags: [] as { ruid: string; uid: string }[],
+        tags: [] as FakeTag[],
         boxes: [] as FakeCore["boxes"],
         settings: new Map<string, string>(),
         clock: 1_700_000_000,
         catalog: new Map() as FakeCore["catalog"],
         tonieModels: new Map<string, string>(),
         writeConfigCount: 0,
+        library: new Map<string, string>(),
+        uploads: [] as string[],
     };
+    const dirExists = (dir: string): boolean =>
+        dir === "/" || [...state.library.keys()].some((path) => path.startsWith(`${dir}/`));
 
     const server = Bun.serve({
         port: 0,
@@ -55,7 +72,51 @@ export const startFakeCore = (): FakeCore => {
                 return new Response("OK");
             }
             if (pathname === "/api/getTagIndex") {
-                return Response.json({ tags: state.tags });
+                return Response.json({ tags: state.tags.map((tag) => ({ source: "", ...tag })) });
+            }
+            if (pathname === "/api/fileIndexV2") {
+                const dir = norm(searchParams.get("path") ?? "/");
+                if (!dirExists(dir)) return new Response("not found", { status: 404 });
+                const prefix = dir === "/" ? "/" : `${dir}/`;
+                const names = new Map<string, boolean>();
+                for (const path of state.library.keys()) {
+                    if (!path.startsWith(prefix)) continue;
+                    const [first = "", ...rest] = path.slice(prefix.length).split("/");
+                    names.set(first, rest.length > 0 || names.get(first) === true);
+                }
+                return Response.json({ files: [...names].map(([name, isDir]) => ({ name, isDir, size: 1 })) });
+            }
+            if (pathname === "/api/fileDelete" && request.method === "POST") {
+                const path = norm(await request.text());
+                if (!state.library.delete(path)) return new Response(`Error deleting file '${path}'`, { status: 500 });
+                return new Response("OK");
+            }
+            if (["/api/fileUpload", "/api/pcmUpload", "/api/tafUpload"].includes(pathname) && request.method === "POST") {
+                state.uploads.push(pathname + new URL(request.url).search);
+                const dir = norm(searchParams.get("path") ?? "/");
+                if (!dirExists(dir)) return new Response("invalid path", { status: 500 });
+                const form = await request.formData();
+                for (const [field, value] of form.entries()) {
+                    const name = pathname === "/api/fileUpload" ? (value as File).name : (searchParams.get("name") ?? field);
+                    state.library.set(norm(`${dir}/${name}`), await (value as File).text());
+                }
+                return new Response("OK");
+            }
+            if (pathname === "/api/fileEncode" && request.method === "POST") {
+                const form = new URLSearchParams(await request.text());
+                const target = norm(form.get("target") ?? "");
+                if (state.library.has(target)) return new Response("exists", { status: 500 });
+                state.library.set(target, form.getAll("source").join("+"));
+                return new Response("OK");
+            }
+            if (pathname === "/api/fileMove" && request.method === "POST") {
+                const form = new URLSearchParams(await request.text());
+                const from = norm(form.get("source") ?? "");
+                const content = state.library.get(from);
+                if (content === undefined) return new Response("missing", { status: 500 });
+                state.library.delete(from);
+                state.library.set(norm(form.get("target") ?? ""), content);
+                return new Response("OK");
             }
             if (pathname === "/api/getBoxes") {
                 return Response.json({ boxes: state.boxes });
@@ -89,8 +150,12 @@ export const startFakeCore = (): FakeCore => {
             }
             if (pathname.startsWith("/content/json/set/") && request.method === "POST") {
                 const ruid = pathname.slice("/content/json/set/".length);
-                const model = new URLSearchParams(await request.text()).get("tonie_model");
+                const form = new URLSearchParams(await request.text());
+                const model = form.get("tonie_model");
                 if (model !== null) state.tonieModels.set(ruid, model);
+                const source = form.get("source");
+                const tag = state.tags.find((entry) => entry.ruid === ruid);
+                if (source !== null && tag !== undefined) tag.source = source;
                 return new Response("OK");
             }
             return new Response("not found", { status: 404 });
@@ -111,7 +176,7 @@ export const startFakeCore = (): FakeCore => {
         get tags() {
             return state.tags;
         },
-        set tags(value: { ruid: string; uid: string }[]) {
+        set tags(value: FakeTag[]) {
             state.tags = value;
         },
         get boxes() {
@@ -126,6 +191,8 @@ export const startFakeCore = (): FakeCore => {
         },
         catalog: state.catalog,
         tonieModels: state.tonieModels,
+        library: state.library,
+        uploads: state.uploads,
         placeTonie: (boxId: string, ruid: string, unixTime?: number) => {
             state.clock = unixTime ?? state.clock + 1;
             state.settings.set(`internal.last_ruid|${boxId}`, ruid);
