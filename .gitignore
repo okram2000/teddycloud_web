@@ -30,3 +30,9 @@ mkcert.exe
 src/setupProxy.js
 public/img_unknown.png
 public/web/*
+# BFF sidecar (bff/)
+/bff/node_modules
+/bff/.tmp
+/bff/examples/data
+/bff/examples/Caddyfile
+/bff/examples/*.txt

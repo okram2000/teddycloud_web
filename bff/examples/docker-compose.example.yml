@@ -1,0 +1,76 @@
+# Example deployment: TeddyCloud core + BFF sidecar + Caddy as the single origin.
+#
+# Two parts, deployed separately:
+#   1. The web UI of this fork: a static bundle (`npm run build` in the repo
+#      root -> dist/). Caddy serves it under /web.
+#   2. The BFF: its own container, built from bff/Dockerfile.
+# The TeddyCloud core stays the unmodified upstream image.
+#
+# Usage (from bff/examples/):
+#   (cd ../.. && npm ci && VITE_APP_TEDDYCLOUD_BFF_URL=https://teddycloud.example.com:8443 npm run build)
+#   cp Caddyfile.example Caddyfile               # adjust the hostname
+#   docker compose -f docker-compose.example.yml up -d
+#
+# The Tonieboxes keep talking to the core directly on port 443 (box TLS with
+# client certificates); only the browser goes through Caddy, at
+# https://teddycloud.example.com:8443 (443 on the host belongs to the boxes).
+
+name: teddycloud
+
+services:
+  teddycloud:
+    image: ghcr.io/toniebox-reverse-engineering/teddycloud:latest
+    hostname: teddycloud
+    ports:
+      - "443:443" # Toniebox connection - not proxied by Caddy
+    volumes:
+      - ./data/certs:/teddycloud/certs
+      - ./data/config:/teddycloud/config
+      - ./data/content:/teddycloud/data/content
+      - ./data/library:/teddycloud/data/library
+      - ./data/firmware:/teddycloud/data/firmware
+      - ./data/cache:/teddycloud/data/cache
+      - ./data/custom_img:/teddycloud/data/www/custom_img
+    restart: unless-stopped
+
+  bff:
+    build: ..
+    image: teddycloud-bff:local
+    # Must be able to write data/bff, data/config and data/custom_img.
+    user: "1000:1000"
+    environment:
+      BFF_CORE_URL: "http://teddycloud:80"
+      BFF_CORS_ORIGIN: "https://teddycloud.example.com:8443"
+      # First admin account; only used while no admin exists yet.
+      BFF_BOOTSTRAP_ADMIN_USER: "admin"
+      BFF_BOOTSTRAP_ADMIN_PASSWORD_FILE: /run/secrets/bff_admin_password
+    secrets:
+      - bff_admin_password
+    volumes:
+      - ./data/bff:/data/bff
+      - ./data/config:/data/config
+      - ./data/custom_img:/data/custom_img
+    depends_on:
+      - teddycloud
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "8443:443" # browser HTTPS; 443 on the host belongs to the boxes
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../../dist:/srv/web:ro
+      - caddy_data:/data
+    depends_on:
+      - teddycloud
+      - bff
+    restart: unless-stopped
+
+secrets:
+  bff_admin_password:
+    file: ./bff_admin_password.txt # create it yourself, never commit it
+
+volumes:
+  caddy_data:

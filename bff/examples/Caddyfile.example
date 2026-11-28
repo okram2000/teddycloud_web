@@ -1,0 +1,46 @@
+# Example Caddy config for docker-compose.example.yml.
+#
+# One origin for the browser: the BFF answers its own routes, the web bundle is
+# static, and everything else reaches the TeddyCloud core only after the BFF
+# approved the session (forward_auth, see docs/adr/0002-user-login-and-auto-assignment.md).
+{
+	# email admin@example.com   # for the ACME account, optional
+}
+
+teddycloud.example.com {
+	# The core blocks itself after a robots.txt request, so Caddy answers it.
+	handle /robots.txt {
+		respond "User-agent: *
+Disallow: /
+" 200
+	}
+
+	# BFF routes plus the core endpoints the BFF filters by ownership. Library
+	# uploads, encoding and moves go through the BFF (ADR 0003) so it can record
+	# who uploaded a file.
+	@bff path /api/v2/* /health /api/info /api/getTagIndex /api/getBoxes /api/fileUpload /api/pcmUpload /api/tafUpload /api/fileEncode /api/fileMove
+	handle @bff {
+		reverse_proxy bff:3001
+	}
+
+	# The web bundle of this fork. Static, no secrets; the login page has to load
+	# without a session.
+	handle /web* {
+		root * /srv
+		try_files {path} /web/index.html
+		file_server
+	}
+
+	handle / {
+		redir /web/ 302
+	}
+
+	# Everything else goes to the core, after the BFF said OK.
+	handle {
+		forward_auth bff:3001 {
+			uri /api/v2/auth/forward
+			copy_headers X-Teddy-User X-Teddy-Role
+		}
+		reverse_proxy teddycloud:80
+	}
+}
