@@ -1,0 +1,21 @@
+{
+    "name": "teddycloud-bff",
+    "version": "0.2.0",
+    "private": true,
+    "type": "module",
+    "description": "Additiver BFF-Sidecar fuer TeddyCloud (siehe docs/adr/0001-bff-sidecar.md)",
+    "scripts": {
+        "dev": "bun --watch src/index.ts",
+        "start": "bun src/index.ts",
+        "test": "bun test",
+        "typecheck": "tsc --noEmit"
+    },
+    "dependencies": {
+        "hono": "^4.6.14",
+        "zod": "^3.24.1"
+    },
+    "devDependencies": {
+        "@types/bun": "^1.1.14",
+        "typescript": "^5.7.2"
+    }
+}
