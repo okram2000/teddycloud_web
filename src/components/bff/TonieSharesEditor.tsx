@@ -1,9 +1,9 @@
 /**
- * Mitbesitzer einer Figur (geteilte Tonies) - Abschnitt im Edit-Dialog, nur Admin.
+ * Co-owners of a tonie (shared tonies) - section in the edit dialog, admin only.
  *
- * Mitbesitzer duerfen an der Figur dasselbe wie der Hauptbesitzer (BFF Schema v6).
- * Geteilt wird nur, was einen Besitzer hat. Geschrieben wird erst in `save()`
- * - nach dem Besitzer-Editor, damit ein neu gesetzter Besitzer schon gilt.
+ * Co-owners may do the same with the tonie as the primary owner (BFF schema v6).
+ * Only tonies that have an owner can be shared. Nothing is written until `save()`
+ * - after the owner editor, so that a newly set owner already applies.
  */
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useState } from "react";

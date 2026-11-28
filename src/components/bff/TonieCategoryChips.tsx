@@ -1,10 +1,10 @@
 /**
- * Kategorien einer Figur - reine Anzeige fuer die Info-/Detailansicht.
+ * Categories of a tonie - display only, for the info/detail view.
  *
- * Bearbeitet wird ausschliesslich im Edit-Dialog der Figur
- * (components/bff/TonieCategoryEditor.tsx). Diese Trennung ist bewusst: die
- * Info-Ansicht wird auch dort geoeffnet, wo es gar keinen Edit-Dialog gibt
- * (Dateibrowser, Player-Footer), und soll ueberall dasselbe zeigen.
+ * Editing happens exclusively in the tonie's edit dialog
+ * (components/bff/TonieCategoryEditor.tsx). This separation is deliberate: the
+ * info view is also opened where there is no edit dialog at all
+ * (file browser, player footer), and should show the same everywhere.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -20,7 +20,7 @@ import { NotificationTypeEnum } from "../../types/teddyCloudNotificationTypes";
 const { Text } = Typography;
 
 interface TonieCategoryChipsProps {
-    /** RUID der Figur (16 Hex-Zeichen). */
+    /** RUID of the tonie (16 hex characters). */
     tonieUid: string;
 }
 

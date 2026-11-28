@@ -1,7 +1,7 @@
 /**
- * Besitzer einer Figur als Chip - fuer die Info-Ansicht und die Uebersichtskarte.
+ * Owner of a tonie as a chip - for the info view and the overview card.
  *
- * Reine Anzeige. Zugewiesen wird im Edit-Dialog (TonieOwnerEditor).
+ * Display only. Assignment happens in the edit dialog (TonieOwnerEditor).
  */
 
 import { useTranslation } from "react-i18next";
@@ -14,12 +14,12 @@ import { useOwnerAssignments } from "../../bff/ownerAssignments";
 const { Text } = Typography;
 
 interface TonieOwnerTagProps {
-    /** RUID der Figur (16 Hex-Zeichen). */
+    /** RUID of the tonie (16 hex characters). */
     tonieUid: string;
     /**
-     * "compact" ist die Variante fuer die Uebersichtskarte: nur der Chip, und
-     * nichts, wenn die Figur niemandem gehoert. "section" ist der beschriftete
-     * Abschnitt fuer den Info-Dialog.
+     * "compact" is the variant for the overview card: just the chip, and
+     * nothing if the tonie belongs to nobody. "section" is the labelled
+     * section for the info dialog.
      */
     variant?: "section" | "compact";
 }

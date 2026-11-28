@@ -85,7 +85,7 @@ export const ToniesSubNav = () => {
             icon: React.createElement(UserOutlined),
             title: t("tonies.tonies.navigationTitle"),
         },
-        // Zuordnungs-Meldungen des BFF (ADR 0002) - nur wenn der BFF Boxen kennt.
+        // Assignment notifications from the BFF (ADR 0002) - only if the BFF knows boxes.
         ...(info?.features.boxes === true ? [{
             key: "assignments",
             label: (
@@ -220,7 +220,7 @@ export const ToniesSubNav = () => {
             icon: React.createElement(SettingOutlined),
             title: t("tonies.system-sounds.navigationTitle"),
         },
-        // tonies.custom.json ist ein globaler Katalog - schreiben nur Admins (ADR 0002).
+        // tonies.custom.json is a global catalog - only admins write it (ADR 0002).
         ...(isAdmin && info?.features.customTonies === true ? [{
             key: "custom-models",
             label: (

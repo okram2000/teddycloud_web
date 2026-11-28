@@ -1,9 +1,9 @@
 /**
- * Notizen an einer Figur - reine Anzeige fuer die Info-/Detailansicht.
+ * Notes on a tonie - display only, for the info/detail view.
  *
- * Die Daten liegen im BFF-Sidecar, nicht im C-Core; ohne laufenden Sidecar
- * rendert die Komponente nichts. Geschrieben wird nur im Edit-Dialog
- * (components/bff/TonieNotesEditor.tsx).
+ * The data lives in the BFF sidecar, not in the C core; without a running
+ * sidecar the component renders nothing. Writing only happens in the edit
+ * dialog (components/bff/TonieNotesEditor.tsx).
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -19,7 +19,7 @@ import { NotificationTypeEnum } from "../../types/teddyCloudNotificationTypes";
 const { Text } = Typography;
 
 interface TonieNotesProps {
-    /** RUID der Figur (16 Hex-Zeichen). */
+    /** RUID of the tonie (16 hex characters). */
     tonieUid: string;
 }
 

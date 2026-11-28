@@ -1,8 +1,8 @@
 /**
- * Verwaltung der Kategorien: anlegen, umbenennen, faerben, loeschen.
+ * Category management: create, rename, color, delete.
  *
- * Loeschen entfernt auch alle Zuordnungen (ON DELETE CASCADE im BFF) - deshalb
- * die Rueckfrage mit der Anzahl betroffener Figuren.
+ * Deleting also removes all assignments (ON DELETE CASCADE in the BFF) - hence
+ * the confirmation showing the number of affected tonies.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -20,7 +20,7 @@ const { Text } = Typography;
 interface CategoryManagerModalProps {
     open: boolean;
     onClose: () => void;
-    /** Wird nach jeder Aenderung gerufen, damit der Filter neu laden kann. */
+    /** Called after every change so the filter can reload. */
     onChanged?: () => void;
 }
 

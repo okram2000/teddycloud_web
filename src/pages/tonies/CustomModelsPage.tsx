@@ -9,7 +9,7 @@ import { CustomModelsTable } from "../../components/bff/custommodels/CustomModel
 import { CustomImagesGallery } from "../../components/bff/custommodels/CustomImagesGallery";
 import { useAuth } from "../../bff/AuthContext";
 
-/** Eigene Modelle und Bilder (Roadmap #3/#4) - nur Admin, der Katalog gilt fuer alle. */
+/** Custom models and images - admin only, the catalog applies to everyone. */
 export const CustomModelsPage = () => {
     const { t } = useTranslation();
     const { isAdmin } = useAuth();

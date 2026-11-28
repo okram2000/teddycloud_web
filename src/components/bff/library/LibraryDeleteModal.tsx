@@ -1,10 +1,10 @@
 /**
- * Loeschen in der Library ueber den BFF (ADR 0003).
+ * Deleting in the library via the BFF (ADR 0003).
  *
- * Fragt vor dem Bestaetigen fuer jede Datei ab, wem sie gehoert und welche
- * Tonies sie spielen, und warnt deutlich, wenn Zuordnungen entfernt werden.
- * Geloescht werden nur Dateien, die der BFF freigibt; der Rest steht mit Grund
- * in der Liste. Ordner bleiben beim bisherigen Weg (nur Admin).
+ * Before confirming, queries for each file who owns it and which tonies
+ * play it, and warns clearly if assignments will be removed.
+ * Only files the BFF allows are deleted; the rest are listed with a reason.
+ * Folders keep using the previous path (admin only).
  */
 
 import { useEffect, useState } from "react";
@@ -24,9 +24,9 @@ interface LibraryDeleteModalProps {
     open: boolean;
     items: LibraryDeleteItem[];
     onClose: () => void;
-    /** Nach dem Loeschen (auch teilweise) - Liste neu laden. */
+    /** After deleting (even partially) - reload the list. */
     onDone: () => void;
-    /** Bisheriger Weg fuer Ordner (nur Admin). */
+    /** Previous path for folders (admin only). */
     deleteDir?: (path: string) => Promise<void>;
 }
 
@@ -42,8 +42,8 @@ export const LibraryDeleteModal = ({ open, items, onClose, onDone, deleteDir }: 
     const [loading, setLoading] = useState(false);
     const [deleting, setDeleting] = useState(false);
 
-    // Reason: der Aufrufer baut items bei jedem Rendern neu - abgefragt wird nur,
-    // wenn sich die Auswahl wirklich aendert.
+    // Reason: the caller rebuilds items on every render - the query only runs
+    // when the selection really changes.
     const itemsKey = items.map((item) => `${item.isDir ? "d" : "f"}:${item.path}`).join("\n");
 
     useEffect(() => {

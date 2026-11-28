@@ -34,10 +34,10 @@ export const ToniesList: React.FC<{
     noLastRuid?: boolean;
     onToniesCardUpdate?: (updatedTonieCard: TonieCardProps) => void;
     /**
-     * Filter, die *ausserhalb* dieser Liste sitzen (Besitzer, Kategorie): ob
-     * gerade einer gesetzt ist und wie man sie loswird. Reason: "Filter
-     * zuruecksetzen" soll ein Weg zurueck zur vollen Liste sein und nicht die
-     * halbe Vorauswahl stehen lassen.
+     * Filters that sit *outside* this list (owner, category): whether one
+     * is currently set and how to clear them. Reason: "Reset filters"
+     * should be a way back to the full list and not leave half of the
+     * preselection in place.
      */
     externalFiltersActive?: boolean;
     onResetExternalFilters?: () => void;
@@ -323,8 +323,8 @@ export const ToniesList: React.FC<{
 
     const handleResetFilters = () => {
         filterActions.resetFilters();
-        // Reason: ein Reset, der alles mitnimmt - Panel *und* die Filter der
-        // Uebersicht. Zwei getrennte Knoepfe wuerden sich widersprechen.
+        // Reason: one reset that clears everything - the panel *and* the
+        // overview filters. Two separate buttons would contradict each other.
         onResetExternalFilters?.();
         const urlWithoutParams = window.location.pathname;
         window.history.pushState({}, "", urlWithoutParams);

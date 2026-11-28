@@ -68,7 +68,7 @@ export const TonieCard: React.FC<{
     const { playAudio } = useAudioContext();
     const { available: bffAvailable, info: bffInfo } = useBff();
     const tonieNames = useTonieNames(bffAvailable && bffInfo?.features.tonieNames === true);
-    // Frei vergebener Name (BFF) vor dem Modellnamen.
+    // Custom name (BFF) takes precedence over the model name.
     const customName = tonieNames.get(tonieCard.ruid.toLowerCase());
 
     // ------------------------
@@ -101,8 +101,8 @@ export const TonieCard: React.FC<{
         setTempSelectedSource(tonieCard.source || "");
     }, [tonieCard.source]);
 
-    // BFF-Sidecar: Kategorien und Notizen werden erst mit dem Speichern-Knopf
-    // des Dialogs geschrieben, deshalb Handle plus eigener "offen"-Zustand.
+    // BFF sidecar: categories and notes are only written with the dialog's save
+    // button, hence the handle plus a separate "pending" state.
     const bffEditRef = useRef<BffEditorHandle>(null);
     const [bffDirty, setBffDirty] = useState(false);
 
@@ -411,8 +411,8 @@ export const TonieCard: React.FC<{
             return;
         }
 
-        // Reason: der BFF ist optional - schlaegt er fehl, bleibt der Dialog
-        // offen, die Core-Aenderungen sind aber schon durch.
+        // Reason: the BFF is optional - if it fails, the dialog stays
+        // open, but the core changes have already gone through.
         try {
             await bffEditRef.current?.save();
         } catch (error) {
@@ -589,7 +589,7 @@ export const TonieCard: React.FC<{
             <Card
                 hoverable={false}
                 key={tonieCard.ruid}
-                // Fuer die E2E-Tests (e2e/ im Superrepo): Karten eindeutig finden.
+                // For the E2E tests: find cards unambiguously.
                 data-ruid={tonieCard.ruid}
                 size="small"
                 style={{
@@ -696,8 +696,8 @@ export const TonieCard: React.FC<{
                     description={
                         <>
                             <div>{tonieCard.uid}</div>
-                            {/* BFF-Sidecar: wem gehoert die Figur? Blendet sich
-                                weg, wenn niemand zugeordnet ist. */}
+                            {/* BFF sidecar: who owns the tonie? Hides itself
+                                if nobody is assigned. */}
                             <TonieOwnerTag tonieUid={tonieCard.ruid} variant="compact" />
                         </>
                     }

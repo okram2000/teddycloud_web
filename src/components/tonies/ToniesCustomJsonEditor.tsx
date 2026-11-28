@@ -39,8 +39,8 @@ export const ToniesCustomJsonEditor: React.FC<ToniesCustomJsonEditorProps> = ({
     const { t } = useTranslation();
     const { addNotification } = useTeddyCloud();
     const [form] = Form.useForm();
-    // Laeuft der BFF-Sidecar, wird wirklich gespeichert; sonst bleibt es beim
-    // Copy-Paste-Fragment wie bisher (docs/adr/0001-bff-sidecar.md).
+    // If the BFF sidecar is running, the entry is really saved; otherwise it stays
+    // with the copy-paste fragment as before (bff/docs/adr/0001-bff-sidecar.md).
     const { available: bffAvailable } = useBff();
     const [saving, setSaving] = useState(false);
     const [uploading, setUploading] = useState(false);
@@ -64,78 +64,78 @@ export const ToniesCustomJsonEditor: React.FC<ToniesCustomJsonEditorProps> = ({
     }, [open, tonieCardProps, form]);
 
     /**
-     * Bringt die Formularwerte in das Format von tonies.custom.json.
+     * Converts the form values into the format of tonies.custom.json.
      *
-     * Der C-Parser (src/src/toniesJson.c:317-390) erwartet Strings, wo im
-     * Formular Zahlen stehen koennten, und Arrays fuer audio_id/hash. Leere
-     * Eingaben muessen raus - "" waere kein gueltiger Zahlen-String.
+     * The C parser (src/src/toniesJson.c:317-390) expects strings where the
+     * form might hold numbers, and arrays for audio_id/hash. Empty inputs
+     * must be dropped - "" would not be a valid number string.
      */
     const toCustomTonie = (values: any) => {
-        const paare = (values.audio_id || []).filter(
-            (paar: { audio_id?: string; hash?: string }) =>
-                paar && paar.audio_id && paar.audio_id.trim() && paar.hash && paar.hash.trim()
+        const pairs = (values.audio_id || []).filter(
+            (pair: { audio_id?: string; hash?: string }) =>
+                pair && pair.audio_id && pair.audio_id.trim() && pair.hash && pair.hash.trim()
         );
 
         const tracks = (values.tracks || [])
-            .map((eintrag: { track?: string } | string) =>
-                typeof eintrag === "string" ? eintrag : eintrag?.track || ""
+            .map((entry: { track?: string } | string) =>
+                typeof entry === "string" ? entry : entry?.track || ""
             )
             .filter((track: string) => track.trim() !== "");
 
-        const eintrag: Record<string, unknown> = {
+        const entry: Record<string, unknown> = {
             model: (values.model || "").trim(),
-            audio_id: paare.map((paar: { audio_id: string }) => paar.audio_id.trim()),
-            hash: paare.map((paar: { hash: string }) => paar.hash.trim()),
+            audio_id: pairs.map((pair: { audio_id: string }) => pair.audio_id.trim()),
+            hash: pairs.map((pair: { hash: string }) => pair.hash.trim()),
             tracks,
         };
 
-        for (const feld of ["no", "title", "series", "episodes", "release", "language", "category", "pic"]) {
-            const wert = values[feld];
-            if (wert !== undefined && wert !== null && String(wert).trim() !== "") {
-                eintrag[feld] = String(wert).trim();
+        for (const field of ["no", "title", "series", "episodes", "release", "language", "category", "pic"]) {
+            const fieldValue = values[field];
+            if (fieldValue !== undefined && fieldValue !== null && String(fieldValue).trim() !== "") {
+                entry[field] = String(fieldValue).trim();
             }
         }
-        return eintrag as { model: string };
+        return entry as { model: string };
     };
 
     const handleFinish = async (values: any) => {
-        const eintrag = toCustomTonie(values);
+        const entry = toCustomTonie(values);
 
         if (!bffAvailable) {
-            // Fallback wie bisher: Fragment anzeigen, der Nutzer kopiert es selbst.
-            setJsonData(eintrag as any);
+            // Fallback as before: show the fragment, the user copies it manually.
+            setJsonData(entry as any);
             setJsonViewerModalOpened(true);
             return;
         }
 
         setSaving(true);
         try {
-            await bffApi.createCustomTonie(eintrag);
+            await bffApi.createCustomTonie(entry);
 
-            // Gegenprobe: hat der Core den Eintrag nach dem Reload wirklich?
-            const sicht = await bffApi.customTonieCoreView(eintrag.model);
+            // Cross-check: does the core really have the entry after the reload?
+            const coreView = await bffApi.customTonieCoreView(entry.model);
 
             addNotification(
-                sicht.visibleInCore ? NotificationTypeEnum.Success : NotificationTypeEnum.Warning,
+                coreView.visibleInCore ? NotificationTypeEnum.Success : NotificationTypeEnum.Warning,
                 t("bff.customTonies.savedTitle"),
-                sicht.visibleInCore ? t("bff.customTonies.savedText") : t("bff.customTonies.coreNotVisible"),
+                coreView.visibleInCore ? t("bff.customTonies.savedText") : t("bff.customTonies.coreNotVisible"),
                 t("tonies.addToniesCustomJsonEntry")
             );
 
-            // Wird der Editor aus der Artikelsuche heraus benutzt, den Modellschluessel zurueckgeben.
+            // If the editor is used from the article search, return the model key.
             if (setValue && props?.onChange) {
-                setValue(eintrag.model);
-                props.onChange(eintrag.model);
+                setValue(entry.model);
+                props.onChange(entry.model);
             }
 
             resetForm();
             onClose();
         } catch (error) {
-            const nachricht = error instanceof BffRequestError ? error.message : String(error);
+            const errorMessage = error instanceof BffRequestError ? error.message : String(error);
             addNotification(
                 NotificationTypeEnum.Error,
                 t("bff.customTonies.errorTitle"),
-                nachricht,
+                errorMessage,
                 t("tonies.addToniesCustomJsonEntry")
             );
         } finally {
@@ -143,24 +143,24 @@ export const ToniesCustomJsonEditor: React.FC<ToniesCustomJsonEditorProps> = ({
         }
     };
 
-    /** Laedt ein Bild in data/www/custom_img/ und traegt den Pfad als `pic` ein. */
+    /** Uploads an image to data/www/custom_img/ and sets the path as `pic`. */
     const handlePicUpload = async (file: File): Promise<boolean> => {
         setUploading(true);
         try {
-            const bild = await bffApi.uploadImage(file);
-            form.setFieldsValue({ pic: bild.url });
+            const uploaded = await bffApi.uploadImage(file);
+            form.setFieldsValue({ pic: uploaded.url });
         } catch (error) {
-            const nachricht = error instanceof BffRequestError ? error.message : String(error);
+            const errorMessage = error instanceof BffRequestError ? error.message : String(error);
             addNotification(
                 NotificationTypeEnum.Error,
                 t("bff.customTonies.errorTitle"),
-                nachricht,
+                errorMessage,
                 t("tonies.addToniesCustomJsonEntry")
             );
         } finally {
             setUploading(false);
         }
-        // false: antd soll den Upload nicht selbst ausfuehren.
+        // false: antd must not perform the upload itself.
         return false;
     };
 
@@ -333,8 +333,8 @@ export const ToniesCustomJsonEditor: React.FC<ToniesCustomJsonEditorProps> = ({
                                             ) : null,
                                         ]}
                                     >
-                                        {/* Reason: Form.Item reicht value/onChange nur an sein direktes
-                                            Kind weiter - deshalb das innere noStyle-Item um den Input. */}
+                                        {/* Reason: Form.Item only passes value/onChange to its direct
+                                            child - hence the inner noStyle item around the Input. */}
                                         <Space.Compact style={{ width: "100%" }}>
                                             <Form.Item name="pic" noStyle>
                                                 <Input style={{ width: "100%" }} />

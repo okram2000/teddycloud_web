@@ -1,9 +1,9 @@
 /**
- * Bild einer Figur ersetzen oder auf das Original zuruecksetzen (nur Admin).
+ * Replace a tonie's image or reset it to the original (admin only).
  *
- * Haelt sich an den Vertrag der Edit-Dialog-Editoren (bffEditorTypes.ts):
- * Entwurf lokal, geschrieben wird erst bei save(). Das Bild gilt fuer alle
- * Figuren desselben Modells.
+ * Follows the contract of the edit dialog editors (bffEditorTypes.ts):
+ * draft is local, nothing is written until save(). The image applies to all
+ * tonies of the same model.
  */
 
 import { forwardRef, useEffect, useImperativeHandle, useState } from "react";
@@ -18,9 +18,9 @@ import { CatalogImageField } from "./CatalogImageField";
 interface TonieImageEditorProps {
     tonieUid: string;
     open: boolean;
-    /** Bild, das die Karte gerade zeigt. */
+    /** Image the card currently shows. */
     currentPicture?: string;
-    /** Benutzer: das Bild gilt nur fuer diesen Tag, nicht fuer das ganze Modell. */
+    /** User: the image applies only to this tag, not to the whole model. */
     perTag?: boolean;
     onDirtyChange?: (dirty: boolean) => void;
 }
@@ -39,7 +39,7 @@ export const TonieImageEditor = forwardRef<BffEditorHandle, TonieImageEditorProp
             bffApi
                 .getTonieCatalog(tonieUid)
                 .then((res) => setHasOverride(res.override !== null))
-                // Ohne BFF-Antwort einfach kein "Zuruecksetzen" anbieten.
+                // Without a BFF response simply offer no "Reset".
                 .catch(() => setHasOverride(false));
         }, [open, tonieUid]);
 

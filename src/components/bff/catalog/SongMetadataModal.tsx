@@ -1,9 +1,9 @@
 /**
- * Metadaten und Cover eines Songs (TAF in der Library) bearbeiten.
+ * Edit metadata and cover of a song (TAF in the library).
  *
- * Ein TAF traegt keinen Titel (PROJEKT.md 3.1): gespeichert wird ein eigener
- * Katalogeintrag zu audio_id + Hash, die Audiodatei bleibt unberuehrt.
- * "Zuruecksetzen" stellt den Stand vor der ersten Aenderung wieder her.
+ * A TAF carries no title: what gets stored is a separate
+ * catalog entry for audio_id + hash, the audio file stays untouched.
+ * "Reset" restores the state before the first change.
  */
 
 import { useEffect, useState } from "react";
@@ -21,9 +21,9 @@ interface SongMetadataModalProps {
     fileName: string;
     audioId: number | string;
     hash: string;
-    /** Was der Core aktuell zu dieser Datei anzeigt - Vorbelegung ohne eigenen Eintrag. */
+    /** What the core currently shows for this file - prefill without an own entry. */
     tonieInfo?: TonieInfo;
-    /** Nutzlastgroesse und Kapitel aus tafHeader - fuer den tonies-json-Export. */
+    /** Payload size and chapters from tafHeader - for the tonies-json export. */
     size?: number;
     tracks?: number;
     onClose: () => void;
@@ -149,7 +149,7 @@ export const SongMetadataModal = ({ open, fileName, audioId, hash, tonieInfo, si
                     </Form.Item>
                 </Space>
                 <Form.Item name="pic" label={t("bff.catalog.fields.pic")}>
-                    {/* Form.Item reicht value/onChange selbst durch. */}
+                    {/* Form.Item passes value/onChange through by itself. */}
                     <CatalogImageField target={`song-${hash.toLowerCase().slice(0, 16)}`} />
                 </Form.Item>
             </Form>

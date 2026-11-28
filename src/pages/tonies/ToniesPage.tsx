@@ -35,9 +35,9 @@ export const ToniesPage = () => {
         filter: "tag",
     });
 
-    // Filter des BFF-Sidecars: null = der jeweilige Filter ist nicht aktiv.
-    // Auswahl (id) und Ergebnis (ruids) liegen hier, damit ein Zuruecksetzen
-    // beides zugleich loswird - die Selects sind darauf nur die Anzeige.
+    // BFF sidecar filters: null = the respective filter is not active.
+    // Selection (id) and result (ruids) live here, so that a reset
+    // clears both at once - the selects are merely the display.
     const [categoryId, setCategoryId] = useState<number | undefined>(undefined);
     const [ownerId, setOwnerId] = useState<number | undefined>(undefined);
     const [categoryRuids, setCategoryRuids] = useState<string[] | null>(null);
@@ -46,10 +46,10 @@ export const ToniesPage = () => {
     const bffFiltersActive = categoryId !== undefined || ownerId !== undefined;
 
     /**
-     * Reason: das Zuruecksetzen kommt aus dem Filterpanel der Liste, damit es
-     * genau *einen* Weg zurueck zur vollen Liste gibt. Die ruids werden mit
-     * zurueckgesetzt und nicht nur die Auswahl - sonst bliebe die Liste bis
-     * zum naechsten Render der Selects eingeschraenkt.
+     * Reason: the reset comes from the list's filter panel, so that there is
+     * exactly *one* way back to the full list. The ruids are reset as well,
+     * not just the selection - otherwise the list would stay restricted
+     * until the next render of the selects.
      */
     const resetBffFilters = useCallback(() => {
         setCategoryId(undefined);
@@ -59,15 +59,15 @@ export const ToniesPage = () => {
     }, []);
 
     const visibleTonies = useMemo(() => {
-        // Reason: beide Filter zusammen sind ein UND ("Alices Hoerspiele"),
-        // deshalb Schnittmenge statt Vereinigung.
-        const filter = [categoryRuids, ownerRuids].filter((liste): liste is string[] => liste !== null);
+        // Reason: both filters together are an AND ("Alice's audio plays"),
+        // hence intersection instead of union.
+        const filter = [categoryRuids, ownerRuids].filter((ruidList): ruidList is string[] => ruidList !== null);
         if (filter.length === 0) return tonies;
 
-        const erlaubt = filter.map((liste) => new Set(liste.map((ruid) => ruid.toLowerCase())));
+        const allowedSets = filter.map((ruidList) => new Set(ruidList.map((ruid) => ruid.toLowerCase())));
         return tonies.filter((tonie) => {
             const ruid = (tonie.ruid || "").toLowerCase();
-            return erlaubt.every((menge) => menge.has(ruid));
+            return allowedSets.every((allowedSet) => allowedSet.has(ruid));
         });
     }, [tonies, categoryRuids, ownerRuids]);
 

@@ -7,7 +7,7 @@ import { SettingsSubNav } from "../../components/settings/SettingsSubNav";
 import { UsersTable } from "../../components/bff/users/UsersTable";
 import { useAuth } from "../../bff/AuthContext";
 
-/** Benutzerverwaltung (ADR 0002) - nur fuer Admins. */
+/** User management (ADR 0002) - admins only. */
 export const UsersPage = () => {
     const { t } = useTranslation();
     const { authEnabled, isAdmin } = useAuth();

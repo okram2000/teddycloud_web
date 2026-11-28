@@ -1,9 +1,9 @@
 /**
- * Alle BFF-Abschnitte des Edit-Dialogs einer Figur an einer Stelle.
+ * All BFF sections of a tonie's edit dialog in one place.
  *
- * Buendelt die einzelnen Editoren zu *einem* Handle, damit die TonieCard nur
- * ein `save()` und ein "ist etwas offen?" kennen muss - und damit spaetere
- * Abschnitte hier dazukommen koennen, ohne die Karte erneut anzufassen.
+ * Bundles the individual editors into *one* handle, so the TonieCard only
+ * needs to know one `save()` and one "is anything pending?" - and so later
+ * sections can be added here without touching the card again.
  */
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
@@ -22,15 +22,15 @@ import { TonieSharesEditor } from "./TonieSharesEditor";
 import { TonieOwnerTag } from "./TonieOwnerTag";
 
 interface TonieBffEditSectionProps {
-    /** RUID der Figur (16 Hex-Zeichen). */
+    /** RUID of the tonie (16 hex characters). */
     tonieUid: string;
-    /** Sichtbarkeit des Edit-Dialogs. */
+    /** Visibility of the edit dialog. */
     open: boolean;
-    /** Meldet, ob irgendein Abschnitt ungespeicherte Aenderungen hat. */
+    /** Reports whether any section has unsaved changes. */
     onDirtyChange?: (dirty: boolean) => void;
-    /** Bild, das die Karte gerade zeigt (Vergleich im Bild-Editor). */
+    /** Image the card currently shows (for comparison in the image editor). */
     currentPicture?: string;
-    /** Modellname - Platzhalter des Anzeigenamens. */
+    /** Model name - placeholder for the display name. */
     modelName?: string;
 }
 
@@ -53,8 +53,8 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
         const [imageDirty, setImageDirty] = useState(false);
         const [nameDirty, setNameDirty] = useState(false);
         const [sharesDirty, setSharesDirty] = useState(false);
-        // Ein Benutzer sieht hier nur eigene Figuren; sein Bild gilt nur fuer diesen
-        // Tag, das des Admins fuer alle Figuren des Modells (BFF catalog.ts).
+        // A user only sees own tonies here; their image applies only to this
+        // tag, the admin's applies to all tonies of the model (BFF catalog.ts).
         const canEditImage = info?.features.catalog === true;
         const canEditName = info?.features.tonieNames === true;
 
@@ -62,8 +62,8 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
             onDirtyChange?.(ownerDirty || categoriesDirty || notesDirty || imageDirty || nameDirty || sharesDirty);
         }, [ownerDirty, categoriesDirty, notesDirty, imageDirty, nameDirty, sharesDirty, onDirtyChange]);
 
-        // Reason: der Dialog haelt seinen Entwurf beim Schliessen nicht -
-        // sonst haengt "ungespeichert" nach dem Abbrechen weiter am Knopf.
+        // Reason: the dialog does not keep its draft when closed -
+        // otherwise "unsaved" would stick to the button after cancelling.
         useEffect(() => {
             if (open) return;
             setOwnerDirty(false);
@@ -118,8 +118,8 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
                 <Divider orientation="horizontal" titlePlacement="left">
                     {t("bff.owners.title")}
                 </Divider>
-                {/* Umhaengen darf nur der Admin (ADR 0002); ein Benutzer sieht hier
-                    nur eigene Figuren, also ist er selbst der Besitzer. */}
+                {/* Only the admin may reassign (ADR 0002); a user only sees own
+                    tonies here, so they are the owner themselves. */}
                 {isAdmin ? (
                     <>
                         <TonieOwnerEditor ref={ownerRef} tonieUid={tonieUid} open={open} onDirtyChange={handleOwnerDirty} />
@@ -128,7 +128,7 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
                         </div>
                     </>
                 ) : (
-                    // Bei geteilten Tonies ist nicht jeder Benutzer der Hauptbesitzer.
+                    // With shared tonies not every user is the primary owner.
                     <TonieOwnerTag tonieUid={tonieUid} variant="compact" />
                 )}
 

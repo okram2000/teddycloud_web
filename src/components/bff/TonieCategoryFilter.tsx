@@ -1,10 +1,10 @@
 /**
- * Kategorie-Filter fuer die Tonies-Uebersicht, samt Einstieg in die Verwaltung.
+ * Category filter for the tonies overview, including access to management.
  *
- * Bewusst *ausserhalb* des bestehenden Filterpanels: dessen Zustand wird im
- * localStorage gespeichert und kennt eine eigene Ausdruckssprache
- * (components/tonies/tonieslist/hooks/useToniesFilter.ts). Ein zusaetzlicher
- * Filter, der auf Daten eines anderen Dienstes beruht, waere dort ein Fremdkoerper.
+ * Deliberately *outside* the existing filter panel: its state is stored in
+ * localStorage and has its own expression language
+ * (components/tonies/tonieslist/hooks/useToniesFilter.ts). An additional
+ * filter based on data from another service would be out of place there.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -22,18 +22,18 @@ import { CategoryManagerModal } from "./CategoryManagerModal";
 
 interface TonieCategoryFilterProps {
     /**
-     * Gewaehlte Kategorie, undefined = kein Filter.
+     * Selected category, undefined = no filter.
      *
-     * Reason: die Auswahl liegt bewusst aussen (ToniesPage) und nicht hier -
-     * nur so kann "alle Filter zuruecksetzen" sie mitnehmen.
+     * Reason: the selection deliberately lives outside (ToniesPage), not here -
+     * only then can "reset all filters" include it.
      */
     selectedCategoryId?: number;
-    /** Auswahl geaendert (auch beim Leeren ueber das x). */
+    /** Selection changed (also when cleared via the x). */
     onSelectCategory: (categoryId?: number) => void;
     /**
-     * Gefilterte RUID-Menge, oder null wenn kein Filter aktiv ist.
-     * null und "leere Menge" muessen unterscheidbar bleiben.
-     * Muss referenzstabil sein (z. B. ein useState-Setter).
+     * Filtered RUID set, or null if no filter is active.
+     * null and "empty set" must remain distinguishable.
+     * Must be referentially stable (e.g. a useState setter).
      */
     onFilterChange: (ruids: string[] | null) => void;
 }
@@ -44,7 +44,7 @@ export const TonieCategoryFilter = ({
     onFilterChange,
 }: TonieCategoryFilterProps) => {
     const { t } = useTranslation();
-    // Umbenennen/Loeschen globaler Kategorien ist Admin-Sache (ADR 0002).
+    // Renaming/deleting global categories is an admin task (ADR 0002).
     const { isAdmin } = useAuth();
     const { available } = useBff();
     const { addNotification } = useTeddyCloud();
@@ -74,9 +74,9 @@ export const TonieCategoryFilter = ({
         void reload();
     }, [available, reload]);
 
-    // Reason: die RUID-Menge haengt allein an der Auswahl. Als Effekt statt im
-    // onChange-Handler, damit ein Zuruecksetzen von aussen genauso greift wie
-    // ein Klick auf das x - kein haengenbleibender Zwischenstand.
+    // Reason: the RUID set depends solely on the selection. As an effect instead of
+    // in the onChange handler, so that a reset from outside works just like
+    // a click on the x - no stale intermediate state.
     useEffect(() => {
         if (!available) return;
         if (selectedCategoryId === undefined) {
@@ -84,23 +84,23 @@ export const TonieCategoryFilter = ({
             return;
         }
 
-        let aktuell = true;
+        let isCurrent = true;
         setBusy(true);
         bffApi
             .listToniesInCategory(selectedCategoryId)
-            .then((res) => aktuell && onFilterChange(res.tonieUids))
+            .then((res) => isCurrent && onFilterChange(res.tonieUids))
             .catch((err) => {
-                if (!aktuell) return;
+                if (!isCurrent) return;
                 notify(err);
                 onFilterChange(null);
             })
             .finally(() => {
-                if (aktuell) setBusy(false);
+                if (isCurrent) setBusy(false);
             });
 
-        // schnelles Umschalten: eine ueberholte Antwort darf nicht gewinnen
+        // fast switching: an outdated response must not win
         return () => {
-            aktuell = false;
+            isCurrent = false;
         };
     }, [available, selectedCategoryId, onFilterChange, notify]);
 
@@ -134,8 +134,8 @@ export const TonieCategoryFilter = ({
                 onClose={() => setManagerOpen(false)}
                 onChanged={() => {
                     void reload();
-                    // Reason: nach dem Loeschen einer Kategorie waere der aktive
-                    // Filter sonst auf eine verschwundene id gesetzt.
+                    // Reason: after deleting a category the active filter would
+                    // otherwise point to an id that no longer exists.
                     onSelectCategory(undefined);
                 }}
             />

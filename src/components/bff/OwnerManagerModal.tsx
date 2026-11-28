@@ -1,9 +1,9 @@
 /**
- * Verwaltung der Besitzer: anlegen, umbenennen, faerben, loeschen.
+ * Owner management: create, rename, color, delete.
  *
- * Loeschen entfernt auch die Zuordnungen (ON DELETE CASCADE im BFF); die Figuren
- * selbst bleiben und haben danach keinen Besitzer mehr - deshalb die Rueckfrage
- * mit der Anzahl betroffener Figuren.
+ * Deleting also removes the assignments (ON DELETE CASCADE in the BFF); the tonies
+ * themselves remain and no longer have an owner - hence the confirmation
+ * showing the number of affected tonies.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -22,7 +22,7 @@ const { Text } = Typography;
 interface OwnerManagerModalProps {
     open: boolean;
     onClose: () => void;
-    /** Wird nach jeder Aenderung gerufen, damit der Filter neu laden kann. */
+    /** Called after every change so the filter can reload. */
     onChanged?: () => void;
 }
 

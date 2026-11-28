@@ -78,7 +78,7 @@ export const FileBrowser: React.FC<{
     const { isAdmin } = useAuth();
     const { info: bffInfo } = useBff();
     const canEditCatalog = isAdmin && bffInfo?.features.catalog === true;
-    // BFF (ADR 0003): Benutzer loeschen nur eigene Uploads - die Namen holt der BFF.
+    // BFF (ADR 0003): users only delete their own uploads - the BFF provides the names.
     const ownUploadsOnly = !isAdmin && special === "library" && bffInfo?.features.libraryOwnership === true;
     const [ownUploads, setOwnUploads] = useState<Set<string>>(new Set());
 
@@ -159,7 +159,7 @@ export const FileBrowser: React.FC<{
         bffApi
             .listLibraryFiles(decodeURIComponent(path || "/"))
             .then(({ files: own }) => setOwnUploads(new Set(own.map((file) => file.name))))
-            // Ohne Liste kein Loeschknopf - der BFF wuerde ohnehin ablehnen.
+            // Without the list no delete button - the BFF would reject it anyway.
             .catch(() => setOwnUploads(new Set()));
     }, [ownUploadsOnly, path, rebuildList]);
 
@@ -214,7 +214,7 @@ export const FileBrowser: React.FC<{
         setTafHeaderRecord(null);
     };
 
-    // TAF-Metadaten: Katalog-Override im BFF (nur Admin, siehe SongMetadataModal)
+    // TAF metadata: catalog override in the BFF (admin only, see SongMetadataModal)
     const [songRecord, setSongRecord] = useState<Record | null>(null);
     const handleEditTafMetaDataClick = (_path: string, record: Record) => {
         if (record.tafHeader?.audioId === undefined || !record.tafHeader?.sha1Hash) return;
@@ -375,7 +375,7 @@ export const FileBrowser: React.FC<{
         handleFileDownload,
         migrateContent2Lib,
         handleEditTapClick: openEditTap,
-        // Reason: ohne Recht keinen Stift anzeigen, der nichts tut.
+        // Reason: without permission, don't show a pencil that does nothing.
         handleEditTafMetaDataClick: canEditCatalog ? handleEditTafMetaDataClick : undefined,
         showRenameDialog,
         showMoveDialog,

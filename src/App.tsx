@@ -156,8 +156,8 @@ function App() {
             }}
         >
             {effectiveThemeMode === "matrix" && <MatrixRain />}
-            {/* Reason: BFF und Login stehen vor dem TeddyCloudProvider - der fragt
-                beim Start schon Core-Endpunkte ab, die ohne Session 401 liefern. */}
+            {/* Reason: BFF and login sit in front of the TeddyCloudProvider - it already
+                queries core endpoints on startup, which return 401 without a session. */}
             <BffProvider>
             <AuthProvider>
             <AuthGate>

@@ -1,17 +1,17 @@
 /**
- * Gemeinsamer Vertrag der BFF-Editoren im Edit-Dialog einer Figur.
+ * Shared contract of the BFF editors in a tonie's edit dialog.
  *
- * Die Editoren speichern nicht selbst beim Tippen: der Edit-Dialog hat einen
- * eigenen "Speichern"-Knopf, und "Abbrechen" muss auch die Notizen und
- * Kategorien unveraendert lassen. Deshalb halten sie ihren Entwurf lokal und
- * schreiben erst, wenn der Dialog `save()` ruft.
+ * The editors do not save while typing: the edit dialog has its own
+ * "Save" button, and "Cancel" must leave notes and categories unchanged
+ * as well. That is why they keep their draft locally and only write
+ * when the dialog calls `save()`.
  */
 
 export interface BffEditorHandle {
     /**
-     * Schreibt die offenen Aenderungen in den BFF.
+     * Writes the pending changes to the BFF.
      *
-     * @throws BffRequestError wenn der Sidecar ablehnt - der Dialog bleibt dann offen.
+     * @throws BffRequestError if the sidecar rejects them - the dialog then stays open.
      */
     save: () => Promise<void>;
 }

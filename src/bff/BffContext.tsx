@@ -1,10 +1,10 @@
 /**
- * Verfuegbarkeit des BFF-Sidecars.
+ * Availability of the BFF sidecar.
  *
- * Der Sidecar ist optional: laeuft er nicht, verhaelt sich die Oberflaeche wie
- * vorher und blendet die neuen Bereiche einfach aus. Deshalb wird einmal beim
- * Start /api/info abgefragt und das Ergebnis global bereitgestellt, statt in
- * jeder Komponente einen eigenen Fehlerpfad zu bauen.
+ * The sidecar is optional: if it is not running, the UI behaves as before
+ * and simply hides the new sections. That is why /api/info is queried once
+ * at startup and the result is provided globally, instead of building a
+ * separate error path in every component.
  */
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -13,12 +13,12 @@ import { bffApi, bffBaseUrl } from "./bffApi";
 import type { BffInfo } from "../types/bffTypes";
 
 interface BffContextValue {
-    /** true, sobald /api/info erfolgreich beantwortet wurde. */
+    /** true as soon as /api/info has answered successfully. */
     available: boolean;
-    /** Solange true, ist noch unklar, ob der Sidecar laeuft. */
+    /** While true, it is still unknown whether the sidecar is running. */
     loading: boolean;
     info: BffInfo | null;
-    /** Prueft erneut - z. B. nachdem der Sidecar neu gestartet wurde. */
+    /** Checks again - e.g. after the sidecar was restarted. */
     refresh: () => void;
 }
 
@@ -49,7 +49,7 @@ export const BffProvider = ({ children }: { children: ReactNode }) => {
                 if (!cancelled) setInfo(result);
             })
             .catch(() => {
-                // Kein Fehler fuer den Nutzer: der Sidecar ist optional.
+                // Not an error for the user: the sidecar is optional.
                 if (!cancelled) setInfo(null);
             })
             .finally(() => {

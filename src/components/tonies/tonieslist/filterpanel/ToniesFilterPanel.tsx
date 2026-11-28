@@ -31,9 +31,9 @@ export interface ToniesFilterPanelProps {
     collapsed: boolean;
     setCollapsed: (collapsed: boolean) => void;
     /**
-     * Ist ueberhaupt ein Filter gesetzt - inklusive der Filter ausserhalb
-     * dieses Panels (Besitzer, Kategorie)? Steuert, ob "Filter zuruecksetzen"
-     * anfassbar ist.
+     * Is any filter set at all - including the filters outside
+     * this panel (owner, category)? Controls whether "Reset filters"
+     * is clickable.
      */
     filtersActive: boolean;
 }
@@ -457,10 +457,10 @@ export const ToniesFilterPanel: React.FC<ToniesFilterPanelProps> = ({
                 }}
             >
                 {/*
-                 * Reason: der Reset im aufgeklappten Panel allein reicht nicht -
-                 * die Filter fuer Besitzer und Kategorie sitzen ueber der Liste,
-                 * das Panel ist zugeklappt. Deshalb hier, immer sichtbar, sobald
-                 * wirklich etwas gefiltert ist (sonst gar nicht).
+                 * Reason: the reset in the expanded panel alone is not enough -
+                 * the owner and category filters sit above the list while
+                 * the panel is collapsed. Hence here, always visible as soon as
+                 * something is actually filtered (otherwise not at all).
                  */}
                 {filtersActive && (
                     <Button size="small" icon={<ClearOutlined />} onClick={() => resetFilters()}>

@@ -1,9 +1,9 @@
 /**
- * Bild fuer ein eigenes Modell: aus der Galerie waehlen oder neu hochladen.
+ * Image for a custom model: pick from the gallery or upload a new one.
  *
- * Als Form-Control (value/onChange = `pic`). Neue Dateien bekommen einen
- * eindeutigen Namen, damit ein gleichnamiges Bild eines anderen Modells nie
- * ueberschrieben wird.
+ * Works as a form control (value/onChange = `pic`). New files get a
+ * unique name, so that an image with the same name from another model is
+ * never overwritten.
  */
 
 import { useEffect, useState } from "react";
@@ -22,7 +22,7 @@ interface CustomImagePickerProps {
     onChange?: (url: string) => void;
 }
 
-/** "Mein Bild.PNG" -> "mein-bild-<zeit>.png" */
+/** "My Image.PNG" -> "my-image-<time>.png" */
 const uniqueName = (file: File): string => {
     const dot = file.name.lastIndexOf(".");
     const ext = dot >= 0 ? file.name.slice(dot).toLowerCase() : "";
@@ -31,7 +31,7 @@ const uniqueName = (file: File): string => {
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-|-$/g, "")
         .slice(0, 40);
-    return `${base || "bild"}-${Date.now().toString(36)}${ext}`;
+    return `${base || "image"}-${Date.now().toString(36)}${ext}`;
 };
 
 export const CustomImagePicker = ({ value, onChange }: CustomImagePickerProps) => {
@@ -43,7 +43,7 @@ export const CustomImagePicker = ({ value, onChange }: CustomImagePickerProps) =
         bffApi
             .listImages()
             .then(({ images: list }) => setImages(list))
-            // Ohne Liste bleibt nur der Upload.
+            // Without the list only the upload remains.
             .catch(() => setImages([]));
     }, []);
 
@@ -66,7 +66,7 @@ export const CustomImagePicker = ({ value, onChange }: CustomImagePickerProps) =
         } finally {
             setUploading(false);
         }
-        // Reason: hochgeladen ist schon - antd soll keinen zweiten Request schicken.
+        // Reason: already uploaded - antd must not send a second request.
         return Upload.LIST_IGNORE;
     };
 

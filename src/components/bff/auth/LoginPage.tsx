@@ -1,6 +1,6 @@
 /**
- * Login-Seite (ADR 0002). Wird von AuthGate statt der ganzen Oberflaeche
- * gezeigt, solange niemand angemeldet ist.
+ * Login page (ADR 0002). Shown by AuthGate instead of the whole UI
+ * as long as nobody is logged in.
  */
 
 import { useState } from "react";

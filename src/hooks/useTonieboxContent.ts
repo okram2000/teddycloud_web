@@ -54,10 +54,10 @@ export const useTonieboxContent = (linkOverlay?: string | null) => {
                 groupedContentDirs.push(["", ["TeddyCloud Default Content Dir"], ""]);
             }
 
-            // Reason: die Auswahl liegt im localStorage des Browsers. Meldet sich dort
-            // ein anderer Benutzer an, stuende sonst die Box des vorigen drin - der BFF
-            // laesst Benutzer nur mit eigener Box schreiben (403). Eine Box, die in der
-            // (nach Besitz gefilterten) Liste fehlt, gilt deshalb als nicht gewaehlt.
+            // Reason: the selection is stored in the browser's localStorage. If a different
+            // user logs in there, the previous user's box would otherwise still be selected - the BFF
+            // only lets users write with their own box (403). A box missing from the
+            // (ownership-filtered) list is therefore treated as not selected.
             const knownIds = new Set([...tonieboxContentDirsRaw.map((entry) => entry[2]), ...groupedContentDirs.map((group) => group[2])]);
             if (overlay && !knownIds.has(overlay)) {
                 const firstBoxId: string = groupedContentDirs.length > 0 ? groupedContentDirs[0][2] : "";

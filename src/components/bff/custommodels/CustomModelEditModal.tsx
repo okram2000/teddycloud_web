@@ -1,8 +1,8 @@
 /**
- * Eigenes Tonie-Modell anlegen oder bearbeiten (Roadmap #3, nur Admin).
+ * Create or edit a custom tonie model (admin only).
  *
- * Der Modellschluessel ist die Identitaet des Eintrags und laesst sich nach dem
- * Anlegen nicht mehr aendern - dafuer: neu anlegen, altes loeschen.
+ * The model key is the identity of the entry and cannot be changed after
+ * creation - instead: create a new one, delete the old one.
  */
 
 import { useEffect, useState } from "react";
@@ -15,7 +15,7 @@ import { CustomImagePicker } from "./CustomImagePicker";
 
 interface CustomModelEditModalProps {
     open: boolean;
-    /** null = neues Modell. */
+    /** null = new model. */
     entry: BffCustomTonie | null;
     onClose: () => void;
     onSaved: () => void;

@@ -1,8 +1,8 @@
 /**
- * Eigene Tonie-Modelle aus tonies.custom.json: Liste, Neu, Bearbeiten, Loeschen
- * (Roadmap #3, nur Admin). Eintraege, die der BFF fuer Song-Metadaten oder
- * Tonie-Bilder angelegt hat (bff-song-*, bff-tonie-*), stehen mit drin, werden
- * aber dort gepflegt - hier nur markiert.
+ * Custom tonie models from tonies.custom.json: list, new, edit, delete
+ * (admin only). Entries the BFF created for song metadata or
+ * tonie images (bff-song-*, bff-tonie-*) are included, but are
+ * maintained there - here they are only marked.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -17,7 +17,7 @@ import { CustomModelEditModal } from "./CustomModelEditModal";
 const isManaged = (model: string): boolean => /^bff-(song|tonie)-/.test(model);
 
 interface CustomModelsTableProps {
-    /** Nach jeder Aenderung - z. B. damit die Galerie "verwendet von" neu laedt. */
+    /** After every change - e.g. so the gallery reloads "used by". */
     onChanged?: () => void;
 }
 

@@ -1,8 +1,8 @@
 /**
- * Zeigt die Oberflaeche erst nach dem Login (ADR 0002).
+ * Shows the UI only after login (ADR 0002).
  *
- * Reason: steht bewusst *vor* dem TeddyCloudProvider - der fragt beim Start
- * schon Core-Endpunkte ab, die ohne Session nur 401 liefern wuerden.
+ * Reason: deliberately sits *in front of* the TeddyCloudProvider - it already
+ * queries core endpoints on startup, which would only return 401 without a session.
  */
 
 import type { ReactNode } from "react";

@@ -9,7 +9,7 @@ import { OwnershipEventsList } from "../../components/bff/OwnershipEventsList";
 import { useBff } from "../../bff/BffContext";
 import { useTonies } from "../../hooks/useTonies";
 
-/** Zuordnungs-Meldungen (ADR 0002) - eigener Menuepunkt unter "Tonies". */
+/** Assignment notifications (ADR 0002) - a separate menu item under "Tonies". */
 export const OwnershipEventsPage = () => {
     const { t } = useTranslation();
     const { info } = useBff();

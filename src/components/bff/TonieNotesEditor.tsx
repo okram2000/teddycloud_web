@@ -1,10 +1,10 @@
 /**
- * Notizen einer Figur bearbeiten - Abschnitt im Edit-Dialog.
+ * Edit the notes of a tonie - section in the edit dialog.
  *
- * Der Entwurf liegt lokal; erst `save()` uebersetzt ihn in die noetigen
- * POST/PATCH/DELETE-Aufrufe (siehe bffEditorTypes.ts). Geloeschte Notizen
- * bleiben bis zum Speichern als Platzhalter stehen, damit "Abbrechen" wirklich
- * nichts angefasst hat.
+ * The draft is kept locally; only `save()` turns it into the required
+ * POST/PATCH/DELETE calls (see bffEditorTypes.ts). Deleted notes remain
+ * as placeholders until saving, so that "Cancel" really has not touched
+ * anything.
  */
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
@@ -22,21 +22,21 @@ const { Text } = Typography;
 const { TextArea } = Input;
 
 interface TonieNotesEditorProps {
-    /** RUID der Figur (16 Hex-Zeichen). */
+    /** RUID of the tonie (16 hex characters). */
     tonieUid: string;
-    /** Sichtbarkeit des Dialogs - beim Oeffnen wird der Entwurf neu geladen. */
+    /** Visibility of the dialog - the draft is reloaded when it opens. */
     open: boolean;
-    /** Meldet, ob es ungespeicherte Aenderungen gibt (steuert den Speichern-Knopf). */
+    /** Reports whether there are unsaved changes (controls the save button). */
     onDirtyChange?: (dirty: boolean) => void;
 }
 
 interface NoteDraft {
-    /** Stabiler React-Key, auch fuer noch nicht gespeicherte Notizen. */
+    /** Stable React key, also for notes that have not been saved yet. */
     key: string;
-    /** id im BFF, oder null fuer eine neue Notiz. */
+    /** id in the BFF, or null for a new note. */
     id: number | null;
     body: string;
-    /** Stand beim Laden - null bei neuen Notizen. */
+    /** State at load time - null for new notes. */
     original: string | null;
     deleted: boolean;
 }
@@ -115,8 +115,8 @@ export const TonieNotesEditor = forwardRef<BffEditorHandle, TonieNotesEditorProp
                             continue;
                         }
                         if (entry.body === entry.original) continue;
-                        // Reason: eine leergeraeumte Notiz waere im BFF ungueltig -
-                        // der Nutzer meint damit "weg".
+                        // Reason: a note that has been emptied would be invalid in the BFF -
+                        // the user means "remove it".
                         if (body === "") {
                             await bffApi.deleteNote(tonieUid, entry.id);
                             continue;
@@ -138,12 +138,12 @@ export const TonieNotesEditor = forwardRef<BffEditorHandle, TonieNotesEditorProp
         const addDraft = () =>
             setDrafts((prev) => [
                 ...prev,
-                { key: `neu-${nextKey.current++}`, id: null, body: "", original: null, deleted: false },
+                { key: `new-${nextKey.current++}`, id: null, body: "", original: null, deleted: false },
             ]);
 
         const removeDraft = (entry: NoteDraft) => {
-            // Reason: eine noch nie gespeicherte Notiz kann einfach verschwinden,
-            // eine bestehende muss bis zum Speichern rueckholbar bleiben.
+            // Reason: a note that was never saved can simply disappear,
+            // an existing one must stay restorable until saving.
             if (entry.id === null) {
                 setDrafts((prev) => prev.filter((candidate) => candidate.key !== entry.key));
                 return;

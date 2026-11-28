@@ -46,9 +46,9 @@ interface EditTonieModalProps {
     onOpenFileSelectModal: () => void;
 
     /**
-     * Zusaetzliche Abschnitte aus dem BFF-Sidecar (Kategorien, Notizen, Besitzer).
-     * Als Slot, damit dieser Dialog rein darstellend bleibt und nichts vom
-     * optionalen Sidecar wissen muss.
+     * Additional sections from the BFF sidecar (categories, notes, owner).
+     * As a slot, so this dialog stays purely presentational and does not need
+     * to know anything about the optional sidecar.
      */
     bffSection?: React.ReactNode;
 }

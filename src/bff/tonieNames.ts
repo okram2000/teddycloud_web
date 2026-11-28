@@ -1,9 +1,9 @@
 /**
- * Gemeinsamer Cache fuer die Anzeigenamen der Figuren (Figur -> Name).
+ * Shared cache for the display names of the tonies (tonie -> name).
  *
- * Gleiches Muster wie ownerAssignments.ts: ein Request
- * (`GET /api/v2/tonie-names`) fuer alle Karten statt einer Anfrage je Karte.
- * Ohne Eintrag gilt der Modellname aus dem Katalog.
+ * Same pattern as ownerAssignments.ts: one request
+ * (`GET /api/v2/tonie-names`) for all cards instead of one request per card.
+ * Without an entry the model name from the catalog applies.
  */
 
 import { useEffect, useState } from "react";
@@ -30,8 +30,8 @@ const load = (): Promise<NameMap> => {
             return map as NameMap;
         })
         .catch(() => {
-            // Reason: ohne BFF (oder aelteren BFF ohne Namen) zeigen die Karten
-            // einfach den Modellnamen.
+            // Reason: without a BFF (or with an older BFF without names) the cards
+            // simply show the model name.
             cache = EMPTY;
             subscribers.forEach((notify) => notify(EMPTY));
             return EMPTY;
@@ -43,7 +43,7 @@ const load = (): Promise<NameMap> => {
     return inflight;
 };
 
-/** Laedt die Namen neu und informiert alle Karten. Nach dem Speichern zu rufen. */
+/** Reloads the names and notifies all cards. Call after saving. */
 export const reloadTonieNames = (): Promise<NameMap> => {
     cache = null;
     inflight = null;
@@ -51,9 +51,9 @@ export const reloadTonieNames = (): Promise<NameMap> => {
 };
 
 /**
- * Anzeigenamen als Map (Schluessel: RUID in Kleinschreibung).
+ * Display names as a map (key: RUID in lower case).
  *
- * @param enabled false, solange der BFF bzw. das Feature nicht bekannt ist.
+ * @param enabled false as long as the BFF or the feature is not known.
  */
 export const useTonieNames = (enabled: boolean): NameMap => {
     const [map, setMap] = useState<NameMap>(cache ?? EMPTY);
@@ -82,5 +82,5 @@ export const useTonieNames = (enabled: boolean): NameMap => {
     return map;
 };
 
-/** Namen einmalig als Promise - fuer Stellen ausserhalb des Renderns (z. B. Box-Karte). */
+/** Names once as a promise - for places outside of rendering (e.g. the box card). */
 export const getTonieNames = (): Promise<NameMap> => (cache !== null ? Promise.resolve(cache) : load());

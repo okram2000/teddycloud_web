@@ -1,9 +1,9 @@
 /**
- * Anmeldestatus gegenueber dem BFF (ADR 0002 im Projekt-Root).
+ * Login state against the BFF (ADR 0002 in the project root).
  *
- * Meldet der BFF die Faehigkeit `auth`, ist die Oberflaeche erst nach dem Login
- * nutzbar: AuthGate zeigt bis dahin nur die Login-Seite. Ohne Sidecar oder mit
- * einer aelteren BFF-Version ohne Login bleibt alles wie vorher.
+ * If the BFF reports the `auth` capability, the UI is only usable after login:
+ * until then AuthGate shows only the login page. Without the sidecar, or with
+ * an older BFF version without login, everything behaves as before.
  */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -13,15 +13,15 @@ import { useBff } from "./BffContext";
 import type { BffUser } from "../types/bffTypes";
 
 interface AuthContextValue {
-    /** true, wenn der BFF Login verlangt. */
+    /** true if the BFF requires login. */
     authEnabled: boolean;
-    /** Solange true, ist noch unklar, ob jemand angemeldet ist. */
+    /** While true, it is still unknown whether anyone is logged in. */
     loading: boolean;
     user: BffUser | null;
     isAdmin: boolean;
     login: (username: string, password: string) => Promise<void>;
     logout: () => Promise<void>;
-    /** Liest das eigene Konto neu (z. B. nach einer Aenderung durch den Admin). */
+    /** Reloads the own account (e.g. after a change by the admin). */
     refresh: () => Promise<void>;
 }
 
@@ -60,7 +60,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         void refresh().finally(() => setChecking(false));
     }, [authEnabled, bffLoading, refresh]);
 
-    // Session abgelaufen oder anderswo abgemeldet -> zurueck zur Login-Seite.
+    // Session expired or logged out elsewhere -> back to the login page.
     useEffect(() => {
         const onUnauthorized = () => setUser(null);
         window.addEventListener(BFF_UNAUTHORIZED_EVENT, onUnauthorized);
@@ -84,8 +84,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             authEnabled,
             loading: bffLoading || checking,
             user,
-            // Reason: ohne Login-Faehigkeit gibt es keine Rollen - dann darf
-            // die Oberflaeche alles, was sie vor ADR 0002 auch durfte.
+            // Reason: without the login capability there are no roles - so the
+            // UI may do everything it was allowed to do before ADR 0002.
             isAdmin: !authEnabled || user?.role === "admin",
             login,
             logout,

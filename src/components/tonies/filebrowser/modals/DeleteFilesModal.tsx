@@ -162,8 +162,8 @@ const DeleteFilesModal: React.FC<DeleteFilesModalProps> = ({
         onCloseMultiple();
     };
 
-    // BFF (ADR 0003): Library-Dateien loescht der BFF - mit Eigentuemer-
-    // Pruefung und Warnung, wenn Tonies die Datei spielen.
+    // BFF (ADR 0003): library files are deleted by the BFF - with an ownership
+    // check and a warning if tonies play the file.
     const { info: bffInfo } = useBff();
     if (special === "library" && bffInfo?.features.libraryOwnership === true) {
         const isDir = (name: string | null) => files.some((f) => f.name === name && f.isDir);

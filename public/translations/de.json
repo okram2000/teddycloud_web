@@ -23,7 +23,9 @@
             "unknown": "Unbekannter Fehler beim Zugriff auf den BFF-Sidecar.",
             "unreachable": "Der BFF-Sidecar ist nicht erreichbar.",
             "saveFailedTitle": "Speichern im BFF fehlgeschlagen",
-            "saveFailedDetails": "Kategorien oder Notizen konnten nicht gespeichert werden: "
+            "saveFailedDetails": "Kategorien oder Notizen konnten nicht gespeichert werden: ",
+            "httpStatus": "Der BFF antwortete mit Status {{status}}.",
+            "notConfigured": "VITE_APP_TEDDYCLOUD_BFF_URL ist nicht gesetzt."
         },
         "notes": {
             "title": "Notizen",

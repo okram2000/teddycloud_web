@@ -1,10 +1,10 @@
 /**
- * Besitzer einer Figur zuweisen - Abschnitt im Edit-Dialog.
+ * Assign the owner of a tonie - section in the edit dialog.
  *
- * Genau ein Besitzer je Figur (maxCount 1), "gehoert niemandem" bleibt ein
- * gueltiger Zustand: Feld leeren. Neue Besitzer lassen sich wie bei den
- * Kategorien direkt hier per Freitext anlegen - dieselbe Bedienung, nur eben
- * auf einen Eintrag begrenzt. Geschrieben wird erst in `save()`, siehe
+ * Exactly one owner per tonie (maxCount 1); "belongs to nobody" remains a
+ * valid state: clear the field. As with categories, new owners can be
+ * created right here via free text - the same interaction, just limited
+ * to one entry. Nothing is written until `save()`, see
  * bffEditorTypes.ts.
  */
 
@@ -22,15 +22,15 @@ import { NotificationTypeEnum } from "../../types/teddyCloudNotificationTypes";
 import type { BffEditorHandle } from "./bffEditorTypes";
 
 interface TonieOwnerEditorProps {
-    /** RUID der Figur (16 Hex-Zeichen). */
+    /** RUID of the tonie (16 hex characters). */
     tonieUid: string;
-    /** Sichtbarkeit des Dialogs - beim Oeffnen wird der Entwurf neu geladen. */
+    /** Visibility of the dialog - the draft is reloaded when it opens. */
     open: boolean;
-    /** Meldet, ob es ungespeicherte Aenderungen gibt (steuert den Speichern-Knopf). */
+    /** Reports whether there are unsaved changes (controls the save button). */
     onDirtyChange?: (dirty: boolean) => void;
 }
 
-/** id eines bestehenden Besitzers, oder Freitext fuer einen neuen. */
+/** id of an existing owner, or free text for a new one. */
 type Draft = number | string;
 
 export const TonieOwnerEditor = forwardRef<BffEditorHandle, TonieOwnerEditorProps>(
@@ -72,9 +72,9 @@ export const TonieOwnerEditor = forwardRef<BffEditorHandle, TonieOwnerEditorProp
         }, [available, tonieUid, open, reload]);
 
         const dirty = useMemo(() => {
-            const gewaehlt = draft[0];
-            if (typeof gewaehlt === "string") return gewaehlt.trim() !== "";
-            return (gewaehlt ?? null) !== initialId;
+            const selected = draft[0];
+            if (typeof selected === "string") return selected.trim() !== "";
+            return (selected ?? null) !== initialId;
         }, [draft, initialId]);
 
         useEffect(() => {
@@ -87,25 +87,25 @@ export const TonieOwnerEditor = forwardRef<BffEditorHandle, TonieOwnerEditorProp
                 save: async () => {
                     if (!available || !tonieUid || !dirty) return;
 
-                    const gewaehlt = draft[0];
+                    const selected = draft[0];
                     let ownerId: number | null = null;
-                    if (typeof gewaehlt === "number") {
-                        ownerId = gewaehlt;
-                    } else if (typeof gewaehlt === "string" && gewaehlt.trim() !== "") {
-                        // Reason: den Namen erst gegen die bestehende Liste halten -
-                        // sonst quittiert der BFF ein Duplikat mit 409.
-                        const bekannt = all.find(
-                            (owner) => owner.name.toLowerCase() === gewaehlt.trim().toLowerCase()
+                    if (typeof selected === "number") {
+                        ownerId = selected;
+                    } else if (typeof selected === "string" && selected.trim() !== "") {
+                        // Reason: check the name against the existing list first -
+                        // otherwise the BFF answers a duplicate with 409.
+                        const existingOwner = all.find(
+                            (owner) => owner.name.toLowerCase() === selected.trim().toLowerCase()
                         );
-                        ownerId = bekannt ? bekannt.id : (await bffApi.createOwner(gewaehlt.trim())).id;
+                        ownerId = existingOwner ? existingOwner.id : (await bffApi.createOwner(selected.trim())).id;
                     }
 
                     const result = await bffApi.setOwnerOfTonie(tonieUid, ownerId);
                     setInitialId(result.owner?.id ?? null);
                     setDraft(result.owner === null ? [] : [result.owner.id]);
                     setAll((await bffApi.listOwners()).owners);
-                    // Reason: die Uebersichtskarten zeigen den Besitzer aus dem
-                    // gemeinsamen Cache - der weiss sonst nichts von der Aenderung.
+                    // Reason: the overview cards show the owner from the shared
+                    // cache - it would otherwise know nothing about the change.
                     await reloadOwnerAssignments();
                 },
             }),

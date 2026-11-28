@@ -23,7 +23,9 @@
             "unknown": "Unknown error while talking to the BFF sidecar.",
             "unreachable": "The BFF sidecar is not reachable.",
             "saveFailedTitle": "Saving to the BFF failed",
-            "saveFailedDetails": "Categories or notes could not be saved: "
+            "saveFailedDetails": "Categories or notes could not be saved: ",
+            "httpStatus": "The BFF responded with status {{status}}.",
+            "notConfigured": "VITE_APP_TEDDYCLOUD_BFF_URL is not set."
         },
         "notes": {
             "title": "Notes",
@@ -172,7 +174,7 @@
             "acknowledge": "Got it",
             "navigationTitle": "Assignment notices",
             "intro": "New tonies automatically get the owner of the box they first stand on. A tonie that already belongs to someone never changes owner by itself – it shows up here as a notice and can be reassigned manually.",
-            "unavailable": "Notices require box owners (Teddy admin service).",
+            "unavailable": "Notices require box owners (BFF service).",
             "empty": "No open notices.",
             "showDone": "Show resolved",
             "when": "Last seen",

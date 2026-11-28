@@ -1,9 +1,9 @@
 /**
- * Bildfeld fuer Song- und Tonie-Bilder (Katalog-Overrides).
+ * Image field for song and tonie images (catalog overrides).
  *
- * Laedt sofort hoch, liefert aber nur die URL an das Formular - uebernommen wird
- * das Bild erst beim Speichern. Der BFF legt jede Datei unter neuem Namen ab,
- * ein ersetztes Bild bleibt also erhalten.
+ * Uploads immediately but only passes the URL to the form - the image is
+ * applied only on save. The BFF stores every file under a new name,
+ * so a replaced image is kept.
  */
 
 import { useState } from "react";
@@ -13,16 +13,16 @@ import { UploadOutlined } from "@ant-design/icons";
 
 import { bffApi, BffRequestError } from "../../../bff/bffApi";
 
-/** Spiegelt die Pruefung im BFF fuer schnelle Rueckmeldung - massgeblich bleibt der BFF. */
+/** Mirrors the BFF's validation for quick feedback - the BFF remains authoritative. */
 const ALLOWED = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 interface CatalogImageFieldProps {
-    /** "song-<hash>" oder "tonie-<ruid>" - Praefix des Dateinamens im BFF. */
+    /** "song-<hash>" or "tonie-<ruid>" - file name prefix in the BFF. */
     target: string;
-    /** Aktuell gewaehltes Bild (URL); leer = keines. */
+    /** Currently selected image (URL); empty = none. */
     value?: string;
-    /** Bild, das ohne Aenderung gilt (offizieller Katalog), als Vergleich. */
+    /** Image that applies without changes (official catalog), for comparison. */
     fallback?: string;
     onChange?: (url: string) => void;
 }
@@ -49,7 +49,7 @@ export const CatalogImageField = ({ target, value, fallback, onChange }: Catalog
         } finally {
             setUploading(false);
         }
-        // Reason: hochgeladen ist schon - antd soll keinen zweiten Request schicken.
+        // Reason: already uploaded - antd must not send a second request.
         return Upload.LIST_IGNORE;
     };
 

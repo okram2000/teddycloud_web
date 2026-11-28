@@ -1,9 +1,9 @@
 /**
- * Kategorien einer Figur bearbeiten - Abschnitt im Edit-Dialog.
+ * Edit the categories of a tonie - section in the edit dialog.
  *
- * Neue Kategorien lassen sich direkt hier anlegen (Freitext im Select), der
- * Umweg ueber die Verwaltung soll zum schnellen Sortieren nicht noetig sein.
- * Geschrieben wird erst in `save()`, siehe bffEditorTypes.ts.
+ * New categories can be created right here (free text in the select); a
+ * detour via the management dialog should not be needed for quick sorting.
+ * Nothing is written until `save()`, see bffEditorTypes.ts.
  */
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useState } from "react";
@@ -18,15 +18,15 @@ import { NotificationTypeEnum } from "../../types/teddyCloudNotificationTypes";
 import type { BffEditorHandle } from "./bffEditorTypes";
 
 interface TonieCategoryEditorProps {
-    /** RUID der Figur (16 Hex-Zeichen). */
+    /** RUID of the tonie (16 hex characters). */
     tonieUid: string;
-    /** Sichtbarkeit des Dialogs - beim Oeffnen wird der Entwurf neu geladen. */
+    /** Visibility of the dialog - the draft is reloaded when it opens. */
     open: boolean;
-    /** Meldet, ob es ungespeicherte Aenderungen gibt (steuert den Speichern-Knopf). */
+    /** Reports whether there are unsaved changes (controls the save button). */
     onDirtyChange?: (dirty: boolean) => void;
 }
 
-/** Freitext im Select ist ein String, eine bestehende Kategorie eine id. */
+/** Free text in the select is a string, an existing category is an id. */
 type Draft = number | string;
 
 const sameSet = (a: number[], b: number[]): boolean => {
@@ -79,8 +79,8 @@ export const TonieCategoryEditor = forwardRef<BffEditorHandle, TonieCategoryEdit
         }, [available, tonieUid, open, reload]);
 
         const dirty = useMemo(() => {
-            const neu = draft.filter((value) => typeof value === "string");
-            if (neu.length > 0) return true;
+            const newNames = draft.filter((value) => typeof value === "string");
+            if (newNames.length > 0) return true;
             return !sameSet(draft as number[], initialIds);
         }, [draft, initialIds]);
 
@@ -100,18 +100,18 @@ export const TonieCategoryEditor = forwardRef<BffEditorHandle, TonieCategoryEdit
                             ids.push(value);
                             continue;
                         }
-                        // Reason: den Namen erst gegen die bestehende Liste halten -
-                        // sonst quittiert der BFF ein versehentliches Duplikat mit 409.
-                        const bekannt = all.find(
+                        // Reason: check the name against the existing list first -
+                        // otherwise the BFF answers an accidental duplicate with 409.
+                        const existingCategory = all.find(
                             (category) => category.name.toLowerCase() === value.trim().toLowerCase()
                         );
-                        ids.push(bekannt ? bekannt.id : (await bffApi.createCategory(value.trim())).id);
+                        ids.push(existingCategory ? existingCategory.id : (await bffApi.createCategory(value.trim())).id);
                     }
 
                     const result = await bffApi.setCategoriesOfTonie(tonieUid, ids);
-                    const gespeichert = result.categories.map((category) => category.id);
-                    setInitialIds(gespeichert);
-                    setDraft(gespeichert);
+                    const savedIds = result.categories.map((category) => category.id);
+                    setInitialIds(savedIds);
+                    setDraft(savedIds);
                     setAll((await bffApi.listCategories()).categories);
                 },
             }),

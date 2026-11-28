@@ -1,10 +1,10 @@
 /**
- * Zuordnungs-Meldungen (ADR 0002) als eigene Liste unter "Tonies":
- * "Tonie X wurde Anna zugeordnet", "Tonie von Ben stand auf Box von Anna".
+ * Assignment notifications (ADR 0002) as a separate list under "Tonies":
+ * "Tonie X was assigned to Anna", "Ben's tonie was placed on Anna's box".
  *
- * Ein Tonie mit Besitzer wechselt nie automatisch - hier wird von Hand
- * umgestellt: der bisherige Besitzer gibt an den Box-Besitzer ab, ein Admin
- * kann jeden Besitzer setzen.
+ * A tonie with an owner never changes hands automatically - it is switched
+ * manually here: the previous owner hands it over to the box owner, an admin
+ * can set any owner.
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -15,7 +15,7 @@ import { bffApi, BffRequestError } from "../../bff/bffApi";
 import { useAuth } from "../../bff/AuthContext";
 import type { BffOwner, BffOwnerAssignment, BffOwnershipEvent } from "../../types/bffTypes";
 
-/** Anzeigename einer Figur, wenn die Uebersicht ihn kennt; sonst die RUID. */
+/** Display name of a tonie if the overview knows it; otherwise the RUID. */
 type TonieName = (ruid: string) => string | undefined;
 
 const NO_OWNER = 0;
@@ -53,8 +53,8 @@ export const OwnershipEventsList = ({ tonieName }: { tonieName?: TonieName }) =>
 
     useEffect(() => {
         void reload();
-        // Reason: der BFF prueft die Boxen alle paar Sekunden; ohne eigenes
-        // Nachladen saehe man eine frische Meldung erst nach F5.
+        // Reason: the BFF checks the boxes every few seconds; without reloading
+        // here a fresh notification would only show up after F5.
         const timer = window.setInterval(() => void reload(), 15_000);
         return () => window.clearInterval(timer);
     }, [reload]);
@@ -88,7 +88,7 @@ export const OwnershipEventsList = ({ tonieName }: { tonieName?: TonieName }) =>
         return event.occurrences > 1 ? t("bff.hints.foreignRepeated", vars) : t("bff.hints.foreign", vars);
     };
 
-    /** Abgeben geht nur, solange der Tonie noch dem gemeldeten Besitzer gehoert. */
+    /** Handing over is only possible while the tonie still belongs to the reported owner. */
     const canTransfer = (event: BffOwnershipEvent): boolean => {
         if (event.kind !== "foreign_tonie" || event.acknowledgedAt !== null || event.boxOwnerId === null) return false;
         const current = ownerOf.get(event.tonieUid.toLowerCase())?.ownerId ?? null;

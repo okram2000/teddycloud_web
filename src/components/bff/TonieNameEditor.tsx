@@ -1,8 +1,8 @@
 /**
- * Anzeigename einer Figur - Abschnitt im Edit-Dialog (Besitzer und Admin).
+ * Display name of a tonie - section in the edit dialog (owner and admin).
  *
- * Unabhaengig vom Modell; leer = es gilt der Modellname. Entwurf lokal,
- * geschrieben wird erst bei save() (Vertrag in bffEditorTypes.ts).
+ * Independent of the model; empty = the model name applies. Draft is local,
+ * nothing is written until save() (contract in bffEditorTypes.ts).
  */
 
 import { forwardRef, useEffect, useImperativeHandle, useState } from "react";
@@ -16,7 +16,7 @@ import type { BffEditorHandle } from "./bffEditorTypes";
 interface TonieNameEditorProps {
     tonieUid: string;
     open: boolean;
-    /** Modellname - Platzhalter und Fallback. */
+    /** Model name - placeholder and fallback. */
     modelName?: string;
     onDirtyChange?: (dirty: boolean) => void;
 }
@@ -36,7 +36,7 @@ export const TonieNameEditor = forwardRef<BffEditorHandle, TonieNameEditorProps>
                     setSaved(name);
                     setDraft(name);
                 })
-                // Ohne BFF-Antwort einfach leer anfangen; Speichern meldet den Fehler.
+                // Without a BFF response just start empty; saving reports the error.
                 .catch(() => {
                     setSaved("");
                     setDraft("");

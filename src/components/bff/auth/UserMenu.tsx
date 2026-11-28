@@ -1,5 +1,5 @@
 /**
- * Kontomenue im Header: wer ist angemeldet, Passwort aendern, Abmelden.
+ * Account menu in the header: who is logged in, change password, log out.
  */
 
 import { useState } from "react";

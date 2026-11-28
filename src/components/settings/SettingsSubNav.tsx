@@ -193,7 +193,7 @@ export const SettingsSubNav = () => {
                 },
             ],
         },
-        // Benutzerverwaltung (ADR 0002) - nur mit Login-faehigem BFF und nur fuer Admins.
+        // User management (ADR 0002) - only with a login-capable BFF and only for admins.
         ...(authEnabled && isAdmin
             ? [
                   {

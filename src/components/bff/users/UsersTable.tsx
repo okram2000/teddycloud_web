@@ -1,6 +1,6 @@
 /**
- * Benutzerverwaltung fuer Admins (ADR 0002): anlegen, umbenennen, Passwort neu
- * setzen, Rolle und Rechte aendern, deaktivieren, entsperren, loeschen.
+ * User management for admins (ADR 0002): create, rename, reset password,
+ * change role and permissions, deactivate, unlock, delete.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -94,7 +94,7 @@ export const UsersTable = () => {
         setEditFor(target);
     };
 
-    /** Nur geaenderte Felder schicken; leeres Passwort = unveraendert. */
+    /** Only send changed fields; empty password = unchanged. */
     const saveEdit = async () => {
         if (editFor === null) return;
         const values = await editForm.validateFields();
@@ -113,7 +113,7 @@ export const UsersTable = () => {
             );
             setEditFor(null);
             editForm.resetFields();
-            // Reason: eigener neuer Name soll sofort im Benutzermenue stehen.
+            // Reason: the user's own new name should show up in the user menu immediately.
             if (editFor.id === me?.id) await refresh();
             await reload();
         } catch (err) {
@@ -121,7 +121,7 @@ export const UsersTable = () => {
         }
     };
 
-    // Besitzer ohne Konto - aus der Zeit vor dem Login oder "Oma" ohne Zugang.
+    // Owners without an account - from before login existed, or e.g. a grandparent without access.
     const freeOwners = owners.filter((owner) => owner.userId === null || owner.userId === undefined);
     const isLocked = (target: BffUser) => target.lockedUntil !== null && target.lockedUntil > new Date().toISOString();
 

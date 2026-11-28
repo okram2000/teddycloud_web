@@ -1,9 +1,9 @@
 /**
- * Filter "wessen Tonies" fuer die Uebersicht, samt Einstieg in die Verwaltung.
+ * "Whose tonies" filter for the overview, including access to management.
  *
- * Aufbau bewusst identisch zum Kategorie-Filter (TonieCategoryFilter): auch
- * dieser Filter beruht auf Daten eines anderen Dienstes und hat deshalb im
- * bestehenden Filterpanel nichts verloren.
+ * Deliberately built like the category filter (TonieCategoryFilter): this
+ * filter is also based on data from another service and therefore does not
+ * belong in the existing filter panel.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -21,18 +21,18 @@ import { useAuth } from "../../bff/AuthContext";
 
 interface TonieOwnerFilterProps {
     /**
-     * Gewaehlter Besitzer, undefined = kein Filter.
+     * Selected owner, undefined = no filter.
      *
-     * Reason: die Auswahl liegt bewusst aussen (ToniesPage) und nicht hier -
-     * nur so kann "alle Filter zuruecksetzen" sie mitnehmen.
+     * Reason: the selection deliberately lives outside (ToniesPage), not here -
+     * only then can "reset all filters" include it.
      */
     selectedOwnerId?: number;
-    /** Auswahl geaendert (auch beim Leeren ueber das x). */
+    /** Selection changed (also when cleared via the x). */
     onSelectOwner: (ownerId?: number) => void;
     /**
-     * Gefilterte RUID-Menge, oder null wenn kein Filter aktiv ist.
-     * null und "leere Menge" muessen unterscheidbar bleiben.
-     * Muss referenzstabil sein (z. B. ein useState-Setter).
+     * Filtered RUID set, or null if no filter is active.
+     * null and "empty set" must remain distinguishable.
+     * Must be referentially stable (e.g. a useState setter).
      */
     onFilterChange: (ruids: string[] | null) => void;
 }
@@ -68,9 +68,9 @@ export const TonieOwnerFilter = ({ selectedOwnerId, onSelectOwner, onFilterChang
         void reload();
     }, [available, reload]);
 
-    // Reason: die RUID-Menge haengt allein an der Auswahl. Als Effekt statt im
-    // onChange-Handler, damit ein Zuruecksetzen von aussen genauso greift wie
-    // ein Klick auf das x - kein haengenbleibender Zwischenstand.
+    // Reason: the RUID set depends solely on the selection. As an effect instead of
+    // in the onChange handler, so that a reset from outside works just like
+    // a click on the x - no stale intermediate state.
     useEffect(() => {
         if (!available) return;
         if (selectedOwnerId === undefined) {
@@ -78,23 +78,23 @@ export const TonieOwnerFilter = ({ selectedOwnerId, onSelectOwner, onFilterChang
             return;
         }
 
-        let aktuell = true;
+        let isCurrent = true;
         setBusy(true);
         bffApi
             .listToniesOfOwner(selectedOwnerId)
-            .then((res) => aktuell && onFilterChange(res.tonieUids))
+            .then((res) => isCurrent && onFilterChange(res.tonieUids))
             .catch((err) => {
-                if (!aktuell) return;
+                if (!isCurrent) return;
                 notify(err);
                 onFilterChange(null);
             })
             .finally(() => {
-                if (aktuell) setBusy(false);
+                if (isCurrent) setBusy(false);
             });
 
-        // schnelles Umschalten: eine ueberholte Antwort darf nicht gewinnen
+        // fast switching: an outdated response must not win
         return () => {
-            aktuell = false;
+            isCurrent = false;
         };
     }, [available, selectedOwnerId, onFilterChange, notify]);
 
@@ -103,7 +103,7 @@ export const TonieOwnerFilter = ({ selectedOwnerId, onSelectOwner, onFilterChang
     return (
         <>
             <Flex gap={8} align="center">
-                {/* "Meine Tonies" (ADR 0002): Abkuerzung auf den eigenen Besitzer. */}
+                {/* "My tonies" (ADR 0002): shortcut to the user's own owner entry. */}
                 {authEnabled && user !== null && (
                     <Button
                         size="small"
@@ -140,8 +140,8 @@ export const TonieOwnerFilter = ({ selectedOwnerId, onSelectOwner, onFilterChang
                 onClose={() => setManagerOpen(false)}
                 onChanged={() => {
                     void reload();
-                    // Reason: nach dem Loeschen eines Besitzers waere der aktive
-                    // Filter sonst auf eine verschwundene id gesetzt.
+                    // Reason: after deleting an owner the active filter would
+                    // otherwise point to an id that no longer exists.
                     onSelectOwner(undefined);
                 }}
             />

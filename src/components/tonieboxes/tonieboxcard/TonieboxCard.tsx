@@ -60,8 +60,8 @@ export const TonieboxCard: React.FC<{
     const [lastPlayedTonieName, setLastPlayedTonieName] = useState<React.ReactNode>(null);
     const { info: bffInfo } = useBff();
     const { isAdmin } = useAuth();
-    // Benutzer (BFF-Login): nur Status und die kleinen Einstellungen der eigenen Box -
-    // Zertifikate, Modell, Loeschen und die Core-Einstellungen sind Admin-Sache.
+    // Users (BFF login): only status and the small settings of their own box -
+    // certificates, model, deletion and the core settings are admin tasks.
     const userMode = !isAdmin;
     const [isUserSettingsOpen, setIsUserSettingsOpen] = useState(false);
     const [options, setOptions] = useState<OptionsList | undefined>();
@@ -210,7 +210,7 @@ export const TonieboxCard: React.FC<{
 
     const setLastPlayedTonie = async (tonie: TonieCardProps[], time?: string) => {
         if (!tonie || tonie.length === 0) return;
-        // Frei vergebener Name (BFF) vor dem Modellnamen.
+        // Custom name (BFF) takes precedence over the model name.
         const customName =
             bffInfo?.features.tonieNames === true
                 ? (await getTonieNames()).get(tonie[0].ruid.toLowerCase())

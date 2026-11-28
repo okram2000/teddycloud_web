@@ -423,10 +423,10 @@ const TonieInformationModal: React.FC<InformationModalProps> = ({
                     ) : (
                         ""
                     )}
-                    {/* BFF-Sidecar: Besitzer, Kategorien und Notizen - hier bewusst nur
-                        lesend. Bearbeitet wird im Edit-Dialog der Figur
-                        (TonieCard -> EditTonieModal). Rendern sich selbst weg,
-                        wenn der Sidecar nicht laeuft. */}
+                    {/* BFF sidecar: owner, categories and notes - deliberately read-only
+                        here. Editing happens in the tonie's edit dialog
+                        (TonieCard -> EditTonieModal). They render nothing
+                        if the sidecar is not running. */}
                     {"ruid" in tonieCardOrTAFRecord && tonieCardOrTAFRecord.ruid ? (
                         <>
                             <TonieOwnerTag tonieUid={tonieCardOrTAFRecord.ruid} />

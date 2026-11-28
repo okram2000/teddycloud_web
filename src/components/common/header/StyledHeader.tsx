@@ -148,8 +148,8 @@ export const StyledHeader = ({ themeSwitch, themeMode }: { themeSwitch: React.Re
             { key: "/", label: <NavItem title={t("home.navigationTitle")} to="/" /> },
             { key: "tonies", label: <NavItem title={t("tonies.navigationTitle")} to="/tonies" /> },
             { key: "tonieboxes", label: <NavItem title={t("tonieboxes.navigationTitle")} to="/tonieboxes" /> },
-            // Reason: die Core-Einstellungen darf nur ein Admin aendern (ADR 0002) -
-            // fuer Benutzer waere der Bereich eine Sammlung von 403-Fehlern.
+            // Reason: only an admin may change the core settings (ADR 0002) -
+            // for users the section would be a collection of 403 errors.
             ...(isAdmin
                 ? [{ key: "settings", label: <NavItem title={t("settings.navigationTitle")} to="/settings" /> }]
                 : []),

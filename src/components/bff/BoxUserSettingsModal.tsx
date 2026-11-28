@@ -1,8 +1,8 @@
 /**
- * Einstellungen der eigenen Box fuer Benutzer: Lautstaerke, Slap, LED.
+ * Settings of the user's own box: volume, slap, LED.
  *
- * Bewusst klein statt der vollen Einstellungsseite des Cores - Cloud, Content-
- * Verzeichnis und alles Globale bleiben beim Admin (BFF box-settings.ts).
+ * Deliberately small instead of the core's full settings page - cloud, content
+ * directory and everything global stay with the admin (BFF box-settings.ts).
  */
 
 import { useEffect, useState } from "react";

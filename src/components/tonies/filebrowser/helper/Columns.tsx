@@ -58,7 +58,7 @@ export interface CreateColumnsOptions {
     showRenameDialog?: (fileName: string) => void;
     showMoveDialog?: (fileName: string) => void;
     showDeleteConfirmDialog?: (fileName: string, fullPath: string, query: string) => void;
-    /** BFF: Loeschknopf nur, wo der Benutzer loeschen darf (eigene Uploads). */
+    /** BFF: delete button only where the user may delete (own uploads). */
     canDelete?: (record: Record) => boolean;
 }
 

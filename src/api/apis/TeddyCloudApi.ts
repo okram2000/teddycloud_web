@@ -31,9 +31,9 @@ export interface ApiUploadCertPostRequest {
  *
  */
 /**
- * Haengt das Overlay an - mit "&", wenn der Pfad schon eine Query hat.
- * Reason: vorher entstand z. B. /api/getTagInfo?ruid=X?overlay=Y; der Core las
- * die RUID daraus nur zufaellig richtig, der BFF lehnte sie fuer Benutzer ab.
+ * Appends the overlay - with "&" if the path already has a query.
+ * Reason: this used to produce e.g. /api/getTagInfo?ruid=X?overlay=Y; the core only
+ * parsed the RUID correctly by accident, and the BFF rejected it for users.
  */
 const withOverlay = (path: string, overlay?: String): string =>
     overlay ? `${path}${path.includes("?") ? "&" : "?"}overlay=${encodeURIComponent(String(overlay))}` : path;

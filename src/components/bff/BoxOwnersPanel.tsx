@@ -1,8 +1,8 @@
 /**
- * Box-Besitz (ADR 0002): welche Box gehoert wem? Neue Tonies, die zum ersten
- * Mal auf einer Box stehen, bekommen automatisch deren Besitzer.
+ * Box ownership (ADR 0002): which box belongs to whom? New tonies placed on a
+ * box for the first time automatically get its owner.
  *
- * Admins setzen den Besitzer, Benutzer sehen nur ihre eigenen Boxen.
+ * Admins set the owner, users only see their own boxes.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -16,7 +16,7 @@ import { useAuth } from "../../bff/AuthContext";
 import type { BffBox, BffOwner } from "../../types/bffTypes";
 
 interface BoxOwnersPanelProps {
-    /** Wird nach "Jetzt pruefen" aufgerufen, damit z. B. Hinweise neu laden. */
+    /** Called after "Check now", e.g. so that hints reload. */
     onPolled?: () => void;
 }
 

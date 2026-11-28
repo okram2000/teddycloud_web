@@ -1,8 +1,8 @@
 /**
- * Galerie der hochgeladenen Bilder (custom_img/) mit Loeschen (Roadmap #4, nur Admin).
+ * Gallery of uploaded images (custom_img/) with delete (admin only).
  *
- * Ein Bild, das noch ein Modell oder eine Zuruecksetz-Sicherung braucht, laesst
- * sich nicht loeschen - der BFF antwortet dann 409 und nennt die Verwender.
+ * An image still needed by a model or a reset backup cannot be deleted -
+ * the BFF then answers 409 and names the users of the image.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -14,7 +14,7 @@ import { bffApi, BffRequestError } from "../../../bff/bffApi";
 import type { BffImage } from "../../../types/bffTypes";
 
 interface CustomImagesGalleryProps {
-    /** Aendert sich, wenn die Modell-Liste etwas geaendert hat - dann neu laden. */
+    /** Changes when the model list has changed something - then reload. */
     reloadKey?: number;
 }
 

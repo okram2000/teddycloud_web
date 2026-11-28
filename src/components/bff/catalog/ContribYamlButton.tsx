@@ -1,8 +1,8 @@
 /**
- * YAML fuer einen Beitrag an tonies-json herunterladen (Roadmap #7, nur Admin).
+ * Download YAML for a contribution to tonies-json (admin only).
  *
- * Fragt die Artikelnummer ab (vorbelegt mit dem Modell des Katalogtreffers) und
- * laedt <artikel>.yaml herunter - die Datei gehoert upstream nach yaml/.
+ * Asks for the article number (prefilled with the model of the catalog match) and
+ * downloads <article>.yaml - the file belongs upstream in yaml/.
  */
 
 import { useState } from "react";
@@ -15,10 +15,10 @@ import { bffApi, BffRequestError } from "../../../bff/bffApi";
 interface ContribYamlButtonProps {
     audioId: number | string;
     hash: string;
-    /** Nutzlastgroesse aus tafHeader.size (Datei minus 4096 Byte). */
+    /** Payload size from tafHeader.size (file minus 4096 bytes). */
     size?: number;
     tracks: number;
-    /** Vorschlag fuer die Artikelnummer. */
+    /** Suggestion for the article number. */
     model?: string;
 }
 

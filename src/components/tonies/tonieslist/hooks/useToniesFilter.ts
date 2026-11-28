@@ -46,13 +46,13 @@ const FUNCTIONS = ["unique(series)", "unique(episode)", "unique(model)", "tracks
 const EMPTYABLE_FIELDS = ["series", "episode", "model", "source", "language", "picture"];
 
 /**
- * Der "kein Filter gesetzt"-Zustand an genau einer Stelle.
+ * The "no filter set" state in exactly one place.
  *
- * Reason: resetFilters() und die Erkennung, *ob* ueberhaupt ein Filter aktiv
- * ist, duerfen nicht auseinanderlaufen - sonst gibt es wieder einen Knopf, der
- * behauptet zurueckzusetzen, und einen Rest, der stehen bleibt.
- * `hiddenRuids` steht bewusst nicht darin: ausgeblendete Figuren sind kein
- * Filter, sie ueberleben ein Zuruecksetzen.
+ * Reason: resetFilters() and the detection of *whether* any filter is
+ * active must not drift apart - otherwise there is again a button that
+ * claims to reset, and a remainder that stays in place.
+ * `hiddenRuids` is deliberately not included: hidden tonies are not a
+ * filter, they survive a reset.
  */
 const EMPTY_FILTERS: Omit<ToniesFilterSettings, "hiddenRuids"> = {
     seriesFilter: "",
@@ -615,20 +615,20 @@ export function useToniesFilter(params: UseToniesFilterParams) {
     };
 
     /**
-     * Identitaet der hereingereichten Kartenmenge.
+     * Identity of the passed-in set of cards.
      *
-     * Bewusst ueber die RUIDs statt ueber die Array-Referenz: eine Aenderung an
-     * einer einzelnen Karte (z. B. nach dem Speichern im Edit-Dialog) pflegt
-     * ToniesList direkt in `filteredTonies` ein - die soll den Filter nicht
-     * erneut ueber alles laufen lassen.
+     * Deliberately based on the RUIDs instead of the array reference: a change to
+     * a single card (e.g. after saving in the edit dialog) is applied by
+     * ToniesList directly in `filteredTonies` - that should not run the filter
+     * over everything again.
      */
     const tonieCardsKey = useMemo(() => tonieCards.map((tonie) => tonie.ruid).join(","), [tonieCards]);
 
-    // Reason: die Uebersicht reicht bereits vorgefilterte Karten herein (die
-    // BFF-Filter fuer Besitzer und Kategorie sitzen ausserhalb dieser Liste).
-    // Ohne diesen Abgleich bliebe `filteredTonies` auf dem Stand von vorher und
-    // getBaseList() zeigte weiter die alte, vollstaendige Menge - der Filter
-    // haette erst nach einem zusaetzlichen Klick auf "Filter anwenden" gewirkt.
+    // Reason: the overview already passes in prefiltered cards (the
+    // BFF filters for owner and category sit outside this list).
+    // Without this sync `filteredTonies` would keep its previous state and
+    // getBaseList() would keep showing the old, complete set - the filter
+    // would only take effect after an extra click on "Apply filter".
     useEffect(() => {
         applyFiltersInternal();
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -700,21 +700,21 @@ export function useToniesFilter(params: UseToniesFilterParams) {
     };
 
     /**
-     * Ist ueberhaupt ein Filter gesetzt?
+     * Is any filter set at all?
      *
-     * Reason: der Zuruecksetzen-Knopf soll kein toter Knopf sein - er ist nur
-     * dann aktiv, wenn es wirklich etwas zurueckzusetzen gibt. Verglichen wird
-     * gegen EMPTY_FILTERS, damit ein neu hinzugekommenes Filterfeld hier nicht
-     * vergessen werden kann.
+     * Reason: the reset button should not be a dead button - it is only
+     * active when there really is something to reset. The comparison is
+     * against EMPTY_FILTERS, so that a newly added filter field cannot be
+     * forgotten here.
      */
     const hasActiveFilters = useMemo(
         () =>
             (Object.keys(EMPTY_FILTERS) as Array<keyof typeof EMPTY_FILTERS>).some((key) => {
-                const leer = EMPTY_FILTERS[key];
-                const jetzt = state[key];
-                if (Array.isArray(leer)) return (jetzt as unknown[]).length > 0;
-                if (typeof leer === "string") return (jetzt as string).trim() !== "";
-                return jetzt !== leer;
+                const emptyValue = EMPTY_FILTERS[key];
+                const currentValue = state[key];
+                if (Array.isArray(emptyValue)) return (currentValue as unknown[]).length > 0;
+                if (typeof emptyValue === "string") return (currentValue as string).trim() !== "";
+                return currentValue !== emptyValue;
             }),
         [state]
     );

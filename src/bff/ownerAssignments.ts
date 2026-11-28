@@ -1,12 +1,11 @@
 /**
- * Gemeinsamer Cache fuer die Zuordnung Figur -> Besitzer.
+ * Shared cache for the tonie -> owner assignment.
  *
- * In der Uebersicht traegt jede Karte den Besitzer. Wuerde jede Karte selbst
- * fragen, waeren das bei 50 Figuren 50 Requests fuer eine Information, die der
- * BFF in einer Antwort liefert (`GET /api/v2/owners/assignments`). Deshalb ein
- * winziger Store statt eines weiteren Context-Providers: er teilt einen
- * laufenden Request unter allen Karten auf und benachrichtigt sie, wenn sich
- * die Zuordnung geaendert hat.
+ * In the overview every card shows its owner. If each card asked on its own,
+ * 50 tonies would mean 50 requests for information the BFF delivers in a
+ * single response (`GET /api/v2/owners/assignments`). Hence a tiny store
+ * instead of yet another context provider: it shares one in-flight request
+ * among all cards and notifies them when the assignment has changed.
  */
 
 import { useEffect, useState } from "react";
@@ -34,8 +33,8 @@ const load = (): Promise<AssignmentMap> => {
             return map as AssignmentMap;
         })
         .catch(() => {
-            // Reason: der Sidecar ist optional - ohne ihn zeigen die Karten
-            // einfach keinen Besitzer, statt eine Fehlerlawine auszuloesen.
+            // Reason: the sidecar is optional - without it the cards simply
+            // show no owner instead of triggering an avalanche of errors.
             cache = EMPTY;
             subscribers.forEach((notify) => notify(EMPTY));
             return EMPTY;
@@ -47,7 +46,7 @@ const load = (): Promise<AssignmentMap> => {
     return inflight;
 };
 
-/** Laedt die Zuordnungen neu und informiert alle Karten. Nach dem Speichern zu rufen. */
+/** Reloads the assignments and notifies all cards. Call after saving. */
 export const reloadOwnerAssignments = (): Promise<AssignmentMap> => {
     cache = null;
     inflight = null;
@@ -55,9 +54,9 @@ export const reloadOwnerAssignments = (): Promise<AssignmentMap> => {
 };
 
 /**
- * Zuordnungen als Map (Schluessel: RUID in Kleinschreibung).
+ * Assignments as a map (key: RUID in lower case).
  *
- * @param enabled false, solange der Sidecar nicht als verfuegbar bekannt ist.
+ * @param enabled false as long as the sidecar is not known to be available.
  */
 export const useOwnerAssignments = (enabled: boolean): AssignmentMap => {
     const [map, setMap] = useState<AssignmentMap>(cache ?? EMPTY);
