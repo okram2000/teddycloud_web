@@ -1,5 +1,13 @@
 # TeddyCloud next Generation Frontend
 
+> **About this fork:** This is a fork of
+> [toniebox-reverse-engineering/teddycloud_web](https://github.com/toniebox-reverse-engineering/teddycloud_web)
+> that adds multi-user features (login, users and roles, Tonie owners and shared Tonies,
+> notes, categories, custom Tonie models, catalog overrides, users deleting their own uploads).
+> They are backed by a small **BFF sidecar** in [`bff/`](bff/README.md), which runs beside an
+> unmodified TeddyCloud core. Built without `VITE_APP_TEDDYCLOUD_BFF_URL`, the UI behaves like upstream. See [NOTICE](NOTICE)
+> for origin and licensing.
+
 Welcome to the next generation of the TeddyCloud Administration Frontend!
 
 If you are using this repository for the first time, please refer to the **General React Information** section first.
