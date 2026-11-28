@@ -1,17 +1,17 @@
 /**
- * Song-Metadaten und Bilder als Katalog-Overrides (Roadmap #6a, PROJEKT.md 3.3).
+ * Song metadata and images as catalog overrides.
  *
- * Ein TAF traegt keinen Titel. Was die Oberflaeche zu einem Song (TAF in der
- * Library) oder einer Figur anzeigt, kommt aus dem Katalog - und der Core sucht
- * zuerst in tonies.custom.json (src/src/toniesJson.c:469-510). Deshalb aendert
- * der BFF nie eine Audiodatei und nie den offiziellen Katalog, sondern legt
- * einen eigenen Eintrag an bzw. passt ihn an:
+ * A TAF carries no title. What the UI shows for a song (TAF in the library)
+ * or a figure comes from the catalog - and the core looks in
+ * tonies.custom.json first (src/src/toniesJson.c:469-510). That is why the
+ * BFF never modifies an audio file or the official catalog, but creates or
+ * updates its own entry instead:
  *
- *   Song  : Treffer ueber audio_id + sha1-Hash  (Bibliothek, Album-Cover)
- *   Tonie : Treffer ueber tonie_model des Tags  (Figuren-Bild in der Tonie-Liste)
+ *   Song  : matched by audio_id + sha1 hash    (library, album cover)
+ *   Tonie : matched by the tag's tonie_model   (figure image in the tonie list)
  *
- * Vor der ersten Aenderung wird der vorherige Eintrag in catalog_overrides
- * gesichert; "Zuruecksetzen" stellt ihn exakt wieder her.
+ * Before the first change, the previous entry is saved in catalog_overrides;
+ * "reset" restores it exactly.
  */
 
 import { z } from "zod";
@@ -23,7 +23,7 @@ import { notFound } from "./http-errors.ts";
 
 const text = (max: number) => z.string().trim().max(max);
 
-/** Song: Interpret -> series, Album -> title, Titel -> episodes (Feldnamen des Katalogs). */
+/** Song: artist -> series, album -> title, track title -> episodes (catalog field names). */
 export const songFieldsSchema = z
     .object({
         title: text(512),
@@ -36,7 +36,7 @@ export const songFieldsSchema = z
     })
     .partial();
 
-/** Tonie: Bild und Anzeigename der Figur. */
+/** Tonie: image and display name of the figure. */
 export const tonieFieldsSchema = z
     .object({
         series: text(256),
@@ -50,7 +50,7 @@ export type TonieFields = z.infer<typeof tonieFieldsSchema>;
 
 export interface SongKey {
     audioId: string;
-    /** sha1 der Nutzlast, 40 Hex, klein. */
+    /** sha1 of the payload, 40 hex chars, lowercase. */
     hash: string;
 }
 
@@ -63,16 +63,16 @@ const matchesSong = (entry: CustomTonieEntry, key: SongKey): boolean =>
 
 const songSubject = (key: SongKey): string => `${key.audioId}:${key.hash}`;
 const songModel = (key: SongKey): string => `bff-song-${key.hash.slice(0, 16)}`;
-/** Modellschluessel fuer Tags, die noch keinen haben. */
+/** Model key for tags that do not have one yet. */
 export const tagModel = (ruid: string): string => `bff-tonie-${ruid}`;
 
 /**
- * Schreibt einen Eintrag (anlegen oder aendern) und sichert beim ersten Mal den
- * vorherigen Stand. Scheitert das Schreiben, wird eine frisch angelegte
- * Sicherung wieder entfernt - es hat sich ja nichts geaendert.
+ * Writes an entry (create or update) and saves the previous state the first
+ * time. If the write fails, a freshly created backup is removed again -
+ * nothing has changed after all.
  *
- * @param find Index des betroffenen Eintrags oder -1.
- * @param base Grundlage, wenn es noch keinen Eintrag gibt.
+ * @param find Index of the affected entry, or -1.
+ * @param base Starting point if there is no entry yet.
  */
 const upsert = async (
     kind: "song" | "tonie",
@@ -108,7 +108,7 @@ const upsert = async (
     }
 };
 
-/** Stellt den gesicherten Stand wieder her und vergisst die Sicherung. */
+/** Restores the saved state and forgets the backup. */
 const restore = async (row: CatalogOverride, find: (entries: CustomTonieEntry[]) => number): Promise<void> => {
     await customToniesStore.mutate((entries) => {
         const index = find(entries);
@@ -147,7 +147,7 @@ export const catalog = {
 
     async resetSong(key: SongKey): Promise<void> {
         const row = catalogRepo.get("song", songSubject(key));
-        if (row === null) throw notFound("Fuer diesen Song gibt es nichts zurueckzusetzen.");
+        if (row === null) throw notFound("There is nothing to reset for this song.");
         await restore(row, (entries) => entries.findIndex((entry) => matchesSong(entry, key)));
     },
 
@@ -162,12 +162,12 @@ export const catalog = {
     },
 
     /**
-     * Aendert Bild bzw. Namen einer Figur. Gilt fuer alle Tags mit demselben
-     * Modell - es ist das Bild der Figur, nicht des einzelnen Exemplars.
+     * Changes the image or name of a figure. Applies to all tags with the same
+     * model - it is the figure's image, not that of a single copy.
      *
-     * @param perTag true = nur dieser Tag: er bekommt einen eigenen Modellschluessel
-     *   (Kopie des bisherigen Eintrags). So aendert ein Besitzer sein Exemplar,
-     *   ohne die gleichen Figuren anderer Benutzer mitzuaendern.
+     * @param perTag true = only this tag: it gets its own model key (a copy of
+     *   the previous entry). This way an owner changes their copy without also
+     *   changing the same figures of other users.
      */
     async saveTonie(ruid: string, fields: TonieFields, userId: number | null, perTag = false): Promise<CustomTonieEntry> {
         const current = await coreClient.getTonieModel(ruid);
@@ -178,9 +178,9 @@ export const catalog = {
             originalTonieModel = current;
         }
 
-        // Reason: gibt es noch keinen eigenen Eintrag, wird der bisherige (eigener
-        // Eintrag des alten Modells oder der offizielle) als Grundlage kopiert -
-        // sonst verloere die Figur mit dem neuen Bild ihren Namen.
+        // Reason: if there is no own entry yet, the previous one (own entry of
+        // the old model, or the official one) is copied as a starting point -
+        // otherwise the figure would lose its name along with the new image.
         let official: CustomTonieEntry = { model };
         if ((await customToniesStore.get(model)) === null && current !== "") {
             const own = await customToniesStore.get(current);
@@ -191,7 +191,7 @@ export const catalog = {
                       )
                     : undefined;
             if (own !== null) {
-                // Nur Anzeige-Felder - audio_id/hash gehoeren zum alten Modell.
+                // Display fields only - audio_id/hash belong to the old model.
                 const { audio_id: _a, hash: _h, ...rest } = own;
                 official = { ...rest, no: "0", model };
             } else if (match !== undefined) {
@@ -224,9 +224,9 @@ export const catalog = {
     async resetTonie(ruid: string): Promise<void> {
         const model = await coreClient.getTonieModel(ruid);
         const row = model === "" ? null : catalogRepo.get("tonie", model);
-        if (row === null) throw notFound("Fuer diesen Tonie gibt es nichts zurueckzusetzen.");
+        if (row === null) throw notFound("There is nothing to reset for this tonie.");
         await restore(row, (entries) => entries.findIndex((entry) => modelOf(entry) === model));
-        // Hatte der Tag vorher kein Modell, bekommt er seinen alten Stand zurueck.
+        // If the tag had no model before, it gets its old state back.
         if (row.originalTonieModel !== null) await coreClient.setTonieModel(ruid, row.originalTonieModel);
     },
 

@@ -1,13 +1,13 @@
 /**
- * Umgang mit Tonie-Kennungen.
+ * Handling of tonie identifiers.
  *
- * Der Core identifiziert eine Figur ueber die **RUID**: 16 Hex-Zeichen, klein
- * geschrieben (src/src/handler_api.c:2872). Sie ergibt sich aus Verzeichnisname
- * (erste 8 Zeichen) und Dateiname (letzte 8) unter data/content/default/.
- * Daneben liefert der Core eine menschenlesbare `uid` in Doppelpunkt-Notation -
- * die ist nur Anzeige, nie Schluessel.
+ * The core identifies a figure by its **RUID**: 16 hex characters, lowercase
+ * (src/src/handler_api.c:2872). It is made up of the directory name (first 8
+ * characters) and the file name (last 8) under data/content/default/.
+ * The core also provides a human-readable `uid` in colon notation - that is
+ * for display only, never a key.
  *
- * Der BFF speichert ausschliesslich die RUID.
+ * The BFF stores only the RUID.
  */
 
 import { z } from "zod";
@@ -17,20 +17,20 @@ import { badRequest, notFound } from "./http-errors.ts";
 const RUID_PATTERN = /^[0-9a-f]{16}$/;
 
 /**
- * Bringt eine Kennung auf die kanonische Form.
+ * Brings an identifier into canonical form.
  *
- * Akzeptiert `E0:04:03:50:...`-Schreibweise nicht - die ist nicht eindeutig
- * rueckwaerts abbildbar, ohne die Byte-Umkehr des Cores nachzubauen. Wer die
- * Anzeigeform hat, nimmt die `ruid` aus demselben Datensatz.
+ * Does not accept the `E0:04:03:50:...` notation - it cannot be mapped back
+ * unambiguously without replicating the core's byte reversal. Whoever has the
+ * display form should take the `ruid` from the same record.
  *
- * @param raw Eingabe aus Pfad oder Body.
- * @returns Kleingeschriebene RUID.
- * @throws badRequest bei ungueltigem Format.
+ * @param raw Input from path or body.
+ * @returns Lowercase RUID.
+ * @throws badRequest on an invalid format.
  */
 export const normalizeRuid = (raw: string): string => {
     const candidate = raw.trim().toLowerCase();
     if (!RUID_PATTERN.test(candidate)) {
-        throw badRequest(`'${raw}' ist keine gueltige Tonie-RUID (16 Hex-Zeichen erwartet).`);
+        throw badRequest(`'${raw}' is not a valid tonie RUID (16 hex characters expected).`);
     }
     return candidate;
 };
@@ -38,23 +38,23 @@ export const normalizeRuid = (raw: string): string => {
 export const ruidSchema = z
     .string()
     .transform((value) => value.trim().toLowerCase())
-    .refine((value) => RUID_PATTERN.test(value), { message: "RUID muss aus 16 Hex-Zeichen bestehen" });
+    .refine((value) => RUID_PATTERN.test(value), { message: "RUID must consist of 16 hex characters" });
 
 /**
- * Prueft gegen den Core, ob es die Figur wirklich gibt.
+ * Checks against the core whether the figure really exists.
  *
- * Bewusst *nicht* gecacht: der Tag-Index aendert sich, sobald eine Figur auf die
- * Box gelegt wird, und ein falsch positiver Treffer waere schlimmer als ein
- * zusaetzlicher HTTP-Call.
+ * Deliberately *not* cached: the tag index changes as soon as a figure is
+ * placed on the box, and a false positive would be worse than an additional
+ * HTTP call.
  *
- * @param ruid Kanonische RUID.
- * @throws notFound wenn der Core die Figur nicht kennt.
- * @throws CoreError wenn der Core nicht erreichbar ist (=> 502).
+ * @param ruid Canonical RUID.
+ * @throws notFound if the core does not know the figure.
+ * @throws CoreError if the core is not reachable (=> 502).
  */
 export const assertTonieExists = async (ruid: string): Promise<void> => {
     const tags = await coreClient.getTagIndex();
     const known = tags.some((tag) => (tag.ruid ?? "").toLowerCase() === ruid);
     if (!known) {
-        throw notFound(`Der Core kennt keine Figur mit der RUID '${ruid}'.`);
+        throw notFound(`The core knows no figure with RUID '${ruid}'.`);
     }
 };

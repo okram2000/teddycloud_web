@@ -1,17 +1,17 @@
 /**
- * End-to-End gegen den laufenden Compose-Stack (BFF + echter C-Core).
+ * End-to-end tests against the running Compose stack (BFF + real C core).
  *
- * Wird nur ausgefuehrt, wenn BFF_E2E_URL gesetzt ist - sonst bliebe `bun test`
- * von einer laufenden Umgebung abhaengig:
+ * Only runs when BFF_E2E_URL is set; otherwise `bun test` would depend on a
+ * running environment:
  *
  *   BFF_E2E_URL=http://localhost:3010 CORE_E2E_URL=http://localhost \
  *   E2E_USER=e2e-admin E2E_PASSWORD=... bun test test/e2e-live.test.ts
  *
- * Seit ADR 0002 braucht jede /api/v2-Route ein Login; die Suite meldet sich
- * deshalb einmal als Admin an (E2E_USER/E2E_PASSWORD).
+ * Since ADR 0002 every /api/v2 route requires a login, so the suite logs in
+ * once as admin (E2E_USER/E2E_PASSWORD).
  *
- * Voraussetzung: die beiden synthetischen Tags aus docs/TESTBERICHT-bff.md
- * liegen unter data/content/default/.
+ * Prerequisite: a synthetic test tag (E2E_RUID, default e0040350c0ffee01)
+ * exists under data/content/default/.
  */
 
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
@@ -20,7 +20,7 @@ const BFF = Bun.env.BFF_E2E_URL ?? "";
 const CORE = Bun.env.CORE_E2E_URL ?? "http://localhost";
 const RUID = Bun.env.E2E_RUID ?? "e0040350c0ffee01";
 
-/** Praefix fuer alles, was dieser Lauf anlegt - erleichtert das Aufraeumen. */
+/** Prefix for everything this run creates, which makes cleanup easier. */
 const PREFIX = "E2E-";
 
 let sessionCookie = "";
@@ -34,7 +34,7 @@ const login = async (): Promise<void> => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username: Bun.env.E2E_USER ?? "e2e-admin", password: Bun.env.E2E_PASSWORD ?? "" }),
     });
-    if (!response.ok) throw new Error(`Login fuer die E2E-Suite scheiterte: ${response.status}`);
+    if (!response.ok) throw new Error(`Login for the E2E suite failed: ${response.status}`);
     sessionCookie = (response.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
 };
 
@@ -58,7 +58,7 @@ const putJson = (body: unknown): RequestInit => ({
     body: JSON.stringify(body),
 });
 
-/** Raeumt Reste frueherer Laeufe weg, damit der Test wiederholbar ist. */
+/** Removes leftovers of earlier runs so the test is repeatable. */
 const cleanup = async (): Promise<void> => {
     const { entries } = await bffJson<{ entries: { model: string }[] }>("/api/v2/custom-tonies");
     for (const entry of entries.filter((candidate) => candidate.model.startsWith(PREFIX))) {
@@ -83,7 +83,7 @@ const cleanup = async (): Promise<void> => {
 
 const describeLive = BFF === "" ? describe.skip : describe;
 
-describeLive("E2E gegen den laufenden Stack", () => {
+describeLive("E2E against the running stack", () => {
     beforeAll(async () => {
         await login();
         await cleanup();
@@ -92,38 +92,38 @@ describeLive("E2E gegen den laufenden Stack", () => {
         await cleanup();
     });
 
-    test("Stack ist gesund und der Core erreichbar", async () => {
+    test("stack is healthy and the core is reachable", async () => {
         const health = await bffJson<{ status: string; core: { reachable: boolean } }>("/health");
         expect(health.status).toBe("ok");
         expect(health.core.reachable).toBe(true);
     });
 
-    test("der Core kennt die Testfigur", async () => {
+    test("the core knows the test figure", async () => {
         const response = await fetch(`${CORE}/api/getTagIndex`);
         const body = (await response.json()) as { tags: { ruid: string }[] };
         expect(body.tags.some((tag) => tag.ruid === RUID)).toBe(true);
     });
 
-    test("Notiz: anlegen, aendern, loeschen", async () => {
+    test("note: create, update, delete", async () => {
         const created = await bffJson<{ id: number; body: string }>(
             `/api/v2/tonies/${RUID}/notes`,
-            postJson({ body: `${PREFIX}erste Fassung` })
+            postJson({ body: `${PREFIX}first draft` })
         );
-        expect(created.body).toBe(`${PREFIX}erste Fassung`);
+        expect(created.body).toBe(`${PREFIX}first draft`);
 
         const updated = await bffJson<{ body: string }>(`/api/v2/tonies/${RUID}/notes/${created.id}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ body: `${PREFIX}korrigiert` }),
+            body: JSON.stringify({ body: `${PREFIX}corrected` }),
         });
-        expect(updated.body).toBe(`${PREFIX}korrigiert`);
+        expect(updated.body).toBe(`${PREFIX}corrected`);
 
-        const geloescht = await bff(`/api/v2/tonies/${RUID}/notes/${created.id}`, { method: "DELETE" });
-        expect(geloescht.status).toBe(204);
+        const deleted = await bff(`/api/v2/tonies/${RUID}/notes/${created.id}`, { method: "DELETE" });
+        expect(deleted.status).toBe(204);
     });
 
-    test("Kategorie: anlegen, zuordnen, filtern, loesen, loeschen", async () => {
-        const category = await bffJson<{ id: number }>("/api/v2/categories", postJson({ name: `${PREFIX}Einschlafen` }));
+    test("category: create, assign, filter, unassign, delete", async () => {
+        const category = await bffJson<{ id: number }>("/api/v2/categories", postJson({ name: `${PREFIX}Bedtime` }));
 
         await bffJson(`/api/v2/tonies/${RUID}/categories`, putJson({ categoryIds: [category.id] }));
 
@@ -131,82 +131,82 @@ describeLive("E2E gegen den laufenden Stack", () => {
         expect(filter.tonieUids).toContain(RUID);
 
         await bffJson(`/api/v2/tonies/${RUID}/categories`, putJson({ categoryIds: [] }));
-        const leer = await bffJson<{ tonieUids: string[] }>(`/api/v2/categories/${category.id}/tonies`);
-        expect(leer.tonieUids).toEqual([]);
+        const empty = await bffJson<{ tonieUids: string[] }>(`/api/v2/categories/${category.id}/tonies`);
+        expect(empty.tonieUids).toEqual([]);
 
         expect((await bff(`/api/v2/categories/${category.id}`, { method: "DELETE" })).status).toBe(204);
     });
 
-    test("eigener Tonie wird nach dem Reload wirklich vom Core ausgeliefert", async () => {
-        const model = `${PREFIX}MODELL-1`;
-        await bffJson("/api/v2/custom-tonies", postJson({ model, title: "E2E", series: "E2E-Serie", language: "de-de" }));
+    test("a custom tonie is really served by the core after the reload", async () => {
+        const model = `${PREFIX}MODEL-1`;
+        await bffJson("/api/v2/custom-tonies", postJson({ model, title: "E2E", series: "E2E-Series", language: "de-de" }));
 
-        // Die harte Probe: der *Core* muss den Eintrag kennen, nicht nur die Datei.
-        const suche = await fetch(`${CORE}/api/toniesJsonSearch?searchModel=${encodeURIComponent(model)}`);
-        const treffer = (await suche.json()) as { model: string }[];
-        expect(treffer.some((eintrag) => eintrag.model === model)).toBe(true);
+        // The real test: the *core* must know the entry, not just the file.
+        const search = await fetch(`${CORE}/api/toniesJsonSearch?searchModel=${encodeURIComponent(model)}`);
+        const hits = (await search.json()) as { model: string }[];
+        expect(hits.some((item) => item.model === model)).toBe(true);
 
-        // Und der Core liefert die Datei auch selbst aus.
-        const datei = (await (await fetch(`${CORE}/api/toniesCustomJson`)).json()) as { model: string }[];
-        expect(datei.some((eintrag) => eintrag.model === model)).toBe(true);
+        // And the core serves the file itself too.
+        const served = (await (await fetch(`${CORE}/api/toniesCustomJson`)).json()) as { model: string }[];
+        expect(served.some((item) => item.model === model)).toBe(true);
 
         expect((await bff(`/api/v2/custom-tonies/${model}`, { method: "DELETE" })).status).toBe(204);
 
-        const nachher = (await (await fetch(`${CORE}/api/toniesCustomJson`)).json()) as { model: string }[];
-        expect(nachher.some((eintrag) => eintrag.model === model)).toBe(false);
+        const after = (await (await fetch(`${CORE}/api/toniesCustomJson`)).json()) as { model: string }[];
+        expect(after.some((item) => item.model === model)).toBe(false);
     });
 
-    test("Bild-Upload landet im vom Core ausgelieferten Verzeichnis", async () => {
+    test("image upload lands in the directory served by the core", async () => {
         const png = new Uint8Array([
             0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
         ]);
         const form = new FormData();
-        form.append("file", new File([png.slice().buffer as ArrayBuffer], `${PREFIX}bild.png`));
+        form.append("file", new File([png.slice().buffer as ArrayBuffer], `${PREFIX}image.png`));
 
-        const hochgeladen = await bffJson<{ url: string; name: string }>("/api/v2/custom-images", {
+        const uploaded = await bffJson<{ url: string; name: string }>("/api/v2/custom-images", {
             method: "POST",
             body: form,
         });
-        expect(hochgeladen.url).toBe(`/custom_img/${PREFIX}bild.png`);
+        expect(uploaded.url).toBe(`/custom_img/${PREFIX}image.png`);
 
-        // Der Core liefert statische Dateien ohne Reload aus.
-        const abruf = await fetch(`${CORE}${hochgeladen.url}`);
-        expect(abruf.status).toBe(200);
-        expect(new Uint8Array(await abruf.arrayBuffer())).toEqual(png);
+        // The core serves static files without a reload.
+        const fetched = await fetch(`${CORE}${uploaded.url}`);
+        expect(fetched.status).toBe(200);
+        expect(new Uint8Array(await fetched.arrayBuffer())).toEqual(png);
 
-        expect((await bff(`/api/v2/custom-images/${hochgeladen.name}`, { method: "DELETE" })).status).toBe(204);
+        expect((await bff(`/api/v2/custom-images/${uploaded.name}`, { method: "DELETE" })).status).toBe(204);
     });
 
-    test("Haertetest: 20 parallele Anlagen verlieren keinen Eintrag", async () => {
-        const modelle = Array.from({ length: 20 }, (_, index) => `${PREFIX}PAR-${index}`);
+    test("stress test: 20 parallel creates lose no entry", async () => {
+        const models = Array.from({ length: 20 }, (_, index) => `${PREFIX}PAR-${index}`);
 
-        const ergebnisse = await Promise.all(
-            modelle.map((model) => bff("/api/v2/custom-tonies", postJson({ model })).then((r) => r.status))
+        const results = await Promise.all(
+            models.map((model) => bff("/api/v2/custom-tonies", postJson({ model })).then((r) => r.status))
         );
-        expect(ergebnisse.every((status) => status === 201)).toBe(true);
+        expect(results.every((status) => status === 201)).toBe(true);
 
         const { entries } = await bffJson<{ entries: { model: string }[] }>("/api/v2/custom-tonies");
-        const angelegt = entries.filter((entry) => entry.model.startsWith(`${PREFIX}PAR-`));
-        expect(angelegt).toHaveLength(20);
+        const created = entries.filter((entry) => entry.model.startsWith(`${PREFIX}PAR-`));
+        expect(created).toHaveLength(20);
 
-        // Der Core muss am Ende denselben Stand haben wie die Datei.
-        const imCore = (await (await fetch(`${CORE}/api/toniesCustomJson`)).json()) as { model: string }[];
-        expect(imCore.filter((entry) => entry.model.startsWith(`${PREFIX}PAR-`))).toHaveLength(20);
+        // In the end the core must have the same state as the file.
+        const inCore = (await (await fetch(`${CORE}/api/toniesCustomJson`)).json()) as { model: string }[];
+        expect(inCore.filter((entry) => entry.model.startsWith(`${PREFIX}PAR-`))).toHaveLength(20);
 
-        await Promise.all(modelle.map((model) => bff(`/api/v2/custom-tonies/${model}`, { method: "DELETE" })));
-        // Reason: jeder Write triggert einen vollen Core-Reload (~0,2 s, der Core
-        // parst dabei die 6 MB grosse tonies.json neu). 40 serialisierte Schreib-
-        // vorgaenge brauchen deshalb deutlich mehr als die 5 s Standardgrenze.
+        await Promise.all(models.map((model) => bff(`/api/v2/custom-tonies/${model}`, { method: "DELETE" })));
+        // Reason: every write triggers a full core reload (~0.2 s, the core
+        // re-parses the 6 MB tonies.json). 40 serialized writes therefore take
+        // considerably longer than the default 5 s limit.
     }, 60_000);
 
-    test("Haertetest: doppelte Anlage bleibt ein Konflikt, kein Duplikat", async () => {
-        const model = `${PREFIX}DOPPELT`;
-        const [erste, zweite] = await Promise.all([
+    test("stress test: a duplicate create stays a conflict, not a duplicate", async () => {
+        const model = `${PREFIX}DUPLICATE`;
+        const [first, second] = await Promise.all([
             bff("/api/v2/custom-tonies", postJson({ model })),
             bff("/api/v2/custom-tonies", postJson({ model })),
         ]);
 
-        const codes = [erste.status, zweite.status].sort();
+        const codes = [first.status, second.status].sort();
         expect(codes).toEqual([201, 409]);
 
         const { entries } = await bffJson<{ entries: { model: string }[] }>("/api/v2/custom-tonies");

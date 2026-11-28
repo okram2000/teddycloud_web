@@ -1,9 +1,9 @@
 /**
- * Origin-Pruefung fuer schreibende Anfragen (CSRF-Schutz, ADR 0002).
+ * Origin check for write requests (CSRF protection, ADR 0002).
  *
- * SameSite=Lax haelt fremde Sites ab, aber nicht Geschwister-Subdomains
- * derselben Domain (alles unter example.com gilt als "same site"). Deshalb muss
- * bei POST/PUT/PATCH/DELETE ein mitgeschickter Origin zur Konfiguration passen.
+ * SameSite=Lax keeps foreign sites out, but not sibling subdomains of the
+ * same domain (everything under example.com counts as "same site"). Therefore,
+ * for POST/PUT/PATCH/DELETE a provided Origin must match the configuration.
  */
 
 import type { MiddlewareHandler } from "hono";
@@ -12,7 +12,7 @@ import { httpError } from "../lib/http-errors.ts";
 
 const SAFE = new Set(["GET", "HEAD", "OPTIONS"]);
 
-/** Erlaubte Origins aus BFF_CORS_ORIGIN (kommagetrennt); "*" = alle (nur Dev). */
+/** Allowed origins from BFF_CORS_ORIGIN (comma-separated); "*" = all (dev only). */
 export const allowedOrigins = (): string[] | "*" => {
     const raw = config.corsOrigin.trim();
     if (raw === "*") return "*";
@@ -23,15 +23,15 @@ export const allowedOrigins = (): string[] | "*" => {
 };
 
 /**
- * @param method HTTP-Methode.
- * @param origin Origin-Header oder undefined.
- * @returns true, wenn die Anfrage passieren darf.
+ * @param method HTTP method.
+ * @param origin Origin header, or undefined.
+ * @returns true if the request may pass.
  */
 export const originAllowed = (method: string, origin: string | undefined): boolean => {
     if (SAFE.has(method.toUpperCase())) return true;
-    // Reason: ohne Origin-Header kommt die Anfrage nicht aus einem Browser-
-    // Kontext einer fremden Seite (Browser senden ihn bei schreibenden fetch-
-    // und Formular-Anfragen immer) - curl und Caddy-intern bleiben moeglich.
+    // Reason: without an Origin header the request does not come from a foreign
+    // page's browser context (browsers always send it on writing fetch and
+    // form requests) - curl and Caddy-internal calls remain possible.
     if (origin === undefined || origin === "") return true;
     const allowed = allowedOrigins();
     return allowed === "*" || allowed.includes(origin.replace(/\/+$/, ""));
@@ -39,7 +39,7 @@ export const originAllowed = (method: string, origin: string | undefined): boole
 
 export const originGuard: MiddlewareHandler = async (c, next) => {
     if (!originAllowed(c.req.method, c.req.header("origin"))) {
-        throw httpError(403, "origin_rejected", "Anfrage von fremdem Origin abgewiesen.");
+        throw httpError(403, "origin_rejected", "Request from foreign origin rejected.");
     }
     await next();
 };

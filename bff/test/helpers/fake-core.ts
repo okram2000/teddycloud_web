@@ -1,34 +1,34 @@
 /**
- * Minimaler Ersatz-Core fuer Tests: beantwortet genau die Endpunkte, die der
- * BFF anfasst, und laesst sich gezielt kaputtmachen (Reload schlaegt fehl,
- * Core ist weg). Damit sind die Rollback-Pfade ohne echten Stack testbar.
+ * Minimal stand-in core for tests: answers exactly the endpoints the BFF
+ * touches and can be broken on purpose (reload fails, core is gone). This
+ * makes the rollback paths testable without a real stack.
  */
 
 
 
 export interface FakeCore {
     url: string;
-    /** Wie oft /api/toniesJsonReload aufgerufen wurde. */
+    /** How often /api/toniesJsonReload was called. */
     reloadCount: number;
-    /** Wenn true, antwortet der Reload mit 500. */
+    /** If true, the reload responds with 500. */
     failReload: boolean;
-    /** Antwort auf /api/getTagIndex (source = Quelle aus der Sidecar-JSON, z. B. "lib://a.taf"). */
+    /** Response for /api/getTagIndex (source = source from the sidecar JSON, e.g. "lib://a.taf"). */
     tags: FakeTag[];
-    /** Antwort auf /api/getBoxes. */
+    /** Response for /api/getBoxes. */
     boxes: { ID: string; commonName: string; boxName: string; boxModel: string }[];
-    /** Werte fuer /api/settings/get/<key>?overlay=<id>, Schluessel "<key>|<overlay>". */
+    /** Values for /api/settings/get/<key>?overlay=<id>, keyed "<key>|<overlay>". */
     settings: Map<string, string>;
-    /** Simuliert "Tonie auf Box": setzt last_ruid und last_ruid_time des Overlays. */
+    /** Simulates "tonie placed on box": sets last_ruid and last_ruid_time of the overlay. */
     placeTonie: (boxId: string, ruid: string, unixTime?: number) => void;
-    /** Offizieller Katalog fuer /api/toniesJsonSearch (Schluessel: model). */
+    /** Official catalog for /api/toniesJsonSearch (key: model). */
     catalog: Map<string, { model: string; series: string; episode: string; picture: string; language: string; tracks: string[] }>;
-    /** tonie_model je Tag fuer /content/json/get|set/<ruid>. */
+    /** tonie_model per tag for /content/json/get|set/<ruid>. */
     tonieModels: Map<string, string>;
-    /** Wie oft /api/triggerWriteConfig aufgerufen wurde. */
+    /** How often /api/triggerWriteConfig was called. */
     writeConfigCount: number;
-    /** Library-Dateien: Pfad ("/ordner/datei.taf") -> Inhalt. Verzeichnisse entstehen implizit. */
+    /** Library files: path ("/folder/file.taf") -> content. Directories exist implicitly. */
     library: Map<string, string>;
-    /** Letzte Anfragen an Upload-Endpunkte (Pfad + Query), fuer Durchreich-Tests. */
+    /** Recent requests to upload endpoints (path + query), for pass-through tests. */
     uploads: string[];
     stop: () => void;
 }

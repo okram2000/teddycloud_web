@@ -1,14 +1,14 @@
 /**
- * Client fuer die REST-API des C-Cores.
+ * Client for the C core's REST API.
  *
- * Der BFF delegiert alles, was er nicht selbst besitzt, an diese Endpunkte
- * (ADR 0001, Leitplanken 1, 2, 6). Die Routen stammen aus der statischen
- * Tabelle src/src/server.c:104-181.
+ * The BFF delegates everything it does not own itself to these endpoints
+ * (ADR 0001, guardrails 1, 2, 6). The routes come from the static table in
+ * src/src/server.c:104-181.
  */
 
 import { config } from "../config.ts";
 
-/** Fehler beim Sprechen mit dem C-Core. Fuehrt im Handler zu HTTP 502. */
+/** Error while talking to the C core. Results in HTTP 502 in the handler. */
 export class CoreError extends Error {
     readonly status: number | null;
 
@@ -28,15 +28,15 @@ const request = async (path: string, init?: RequestInit): Promise<Response> => {
             signal: AbortSignal.timeout(config.coreTimeoutMs),
         });
     } catch (err) {
-        throw new CoreError(`Core nicht erreichbar (${url}): ${(err as Error).message}`);
+        throw new CoreError(`Core not reachable (${url}): ${(err as Error).message}`);
     }
     if (!response.ok) {
-        throw new CoreError(`Core antwortete ${response.status} auf ${path}`, response.status);
+        throw new CoreError(`Core responded ${response.status} to ${path}`, response.status);
     }
     return response;
 };
 
-/** Katalogeintrag, wie ihn /api/toniesJsonSearch zurueckgibt. */
+/** Catalog entry as returned by /api/toniesJsonSearch. */
 export interface CoreTonieInfo {
     model: string;
     series: string;
@@ -46,7 +46,7 @@ export interface CoreTonieInfo {
     tracks: string[];
 }
 
-/** Eine Box aus /api/getBoxes (src/src/handler_api.c:346). */
+/** A box from /api/getBoxes (src/src/handler_api.c:346). */
 export interface CoreBox {
     ID: string;
     commonName: string;
@@ -54,7 +54,7 @@ export interface CoreBox {
     boxModel: string;
 }
 
-/** Ein Tag-Verzeichnis aus /api/getTagIndex. */
+/** A tag directory from /api/getTagIndex. */
 export interface CoreTag {
     ruid: string;
     uid: string;
@@ -63,7 +63,7 @@ export interface CoreTag {
     [key: string]: unknown;
 }
 
-/** Ein Eintrag aus /api/fileIndexV2. */
+/** An entry from /api/fileIndexV2. */
 export interface CoreFileEntry {
     name: string;
     isDir: boolean;
@@ -72,9 +72,9 @@ export interface CoreFileEntry {
 
 export const coreClient = {
     /**
-     * Prueft, ob der Core ueberhaupt antwortet.
+     * Checks whether the core responds at all.
      *
-     * @returns true, wenn /api/stats erreichbar war.
+     * @returns true if /api/stats was reachable.
      */
     async ping(): Promise<boolean> {
         try {
@@ -86,9 +86,9 @@ export const coreClient = {
     },
 
     /**
-     * Laedt den Tag-Index (die Figuren, die der Core unter data/content sieht).
+     * Loads the tag index (the figures the core sees under data/content).
      *
-     * @returns Liste der Tags; leer, wenn keine Inhalte vorhanden sind.
+     * @returns List of tags; empty if there is no content.
      */
     async getTagIndex(): Promise<CoreTag[]> {
         const response = await request("/api/getTagIndex");
@@ -97,10 +97,10 @@ export const coreClient = {
     },
 
     /**
-     * Liest tonies.custom.json in der Sicht des Cores (nicht von der Platte).
+     * Reads tonies.custom.json as the core sees it (not from disk).
      *
-     * Damit laesst sich nach einem Reload verifizieren, dass der Core die
-     * Aenderung wirklich uebernommen hat.
+     * Used after a reload to verify that the core really picked up the
+     * change.
      */
     async getToniesCustomJson(): Promise<unknown[]> {
         const response = await request("/api/toniesCustomJson");
@@ -109,9 +109,9 @@ export const coreClient = {
     },
 
     /**
-     * Sucht im gemergten Katalog (custom zuerst, dann offiziell).
+     * Searches the merged catalog (custom first, then official).
      *
-     * Entspricht tonies_byModelSeriesEpisode (src/src/toniesJson.c:645).
+     * Equivalent to tonies_byModelSeriesEpisode (src/src/toniesJson.c:645).
      */
     async searchTonies(params: { model?: string; series?: string; episode?: string }): Promise<CoreTonieInfo[]> {
         const query = new URLSearchParams();
@@ -123,24 +123,24 @@ export const coreClient = {
     },
 
     /**
-     * Laesst den Core tonies*.custom.json von der Platte neu einlesen.
+     * Makes the core re-read tonies*.custom.json from disk.
      *
-     * ACHTUNG: nicht /api/toniesJsonUpdate - das holt den Community-Katalog aus
-     * dem Internet und ueberschreibt tonies.json (PROJEKT.md 3.3).
+     * CAUTION: not /api/toniesJsonUpdate - that fetches the community catalog
+     * from the internet and overwrites tonies.json.
      *
-     * @throws CoreError wenn der Reload nicht bestaetigt wurde.
+     * @throws CoreError if the reload was not confirmed.
      */
     async reloadToniesJson(): Promise<void> {
         const response = await request("/api/toniesJsonReload");
         const text = (await response.text()).trim();
         if (text !== "OK") {
-            throw new CoreError(`Reload-Trigger lieferte '${text}' statt 'OK'`);
+            throw new CoreError(`Reload trigger returned '${text}' instead of 'OK'`);
         }
     },
 
     /**
-     * Holt einen JSON-Endpunkt des Cores unveraendert (fuer die gefilterten
-     * Durchreichungen in routes/core-gate.ts).
+     * Fetches a core JSON endpoint unchanged (for the filtered pass-throughs
+     * in routes/core-gate.ts).
      */
     async getRawJson<T>(pathWithQuery: string): Promise<T> {
         const response = await request(pathWithQuery);
@@ -148,16 +148,16 @@ export const coreClient = {
     },
 
     /**
-     * tonie_model eines Tags aus seiner Sidecar-Datei (/content/json/get/<ruid>).
-     * Anders als tonieInfo.model im Tag-Index auch dann gefuellt, wenn der
-     * Schluessel im Katalog nichts findet.
+     * A tag's tonie_model from its sidecar file (/content/json/get/<ruid>).
+     * Unlike tonieInfo.model in the tag index, it is filled even when the key
+     * matches nothing in the catalog.
      */
     async getTonieModel(ruid: string): Promise<string> {
         const body = await this.getRawJson<{ tonie_model?: string }>(`/content/json/get/${encodeURIComponent(ruid)}`);
         return typeof body.tonie_model === "string" ? body.tonie_model : "";
     },
 
-    /** Setzt tonie_model eines Tags (POST /content/json/set/<ruid>, Formular-Body wie das Frontend). */
+    /** Sets a tag's tonie_model (POST /content/json/set/<ruid>, form body like the frontend). */
     async setTonieModel(ruid: string, model: string): Promise<void> {
         await request(`/content/json/set/${encodeURIComponent(ruid)}`, {
             method: "POST",
@@ -166,16 +166,16 @@ export const coreClient = {
         });
     },
 
-    /** Box-Liste aus /api/getBoxes (Overlay-IDs und Namen). */
+    /** Box list from /api/getBoxes (overlay IDs and names). */
     async getBoxes(): Promise<CoreBox[]> {
         const body = await this.getRawJson<{ boxes?: CoreBox[] }>("/api/getBoxes");
         return body.boxes ?? [];
     },
 
     /**
-     * Liest einen Wert aus dem Overlay einer Box.
+     * Reads a value from a box's overlay.
      *
-     * @param overlay Overlay-ID aus /api/getBoxes.
+     * @param overlay Overlay ID from /api/getBoxes.
      */
     async getBoxSetting(key: string, overlay: string): Promise<string> {
         const response = await request(
@@ -185,13 +185,13 @@ export const coreClient = {
     },
 
     /**
-     * Schreibt einen Wert in das Overlay einer Box und laesst den Core die
-     * Konfiguration speichern (wie die Einstellungsseite des Cores).
+     * Writes a value into a box's overlay and makes the core save the
+     * configuration (like the core's settings page).
      *
-     * @param overlay Overlay-ID aus /api/getBoxes - nie leer, sonst traefe es alle Boxen.
+     * @param overlay Overlay ID from /api/getBoxes - never empty, otherwise it would hit all boxes.
      */
     async setBoxSetting(key: string, value: string, overlay: string): Promise<void> {
-        if (overlay === "") throw new CoreError("Box-Einstellung ohne Box-ID abgelehnt.");
+        if (overlay === "") throw new CoreError("Box setting without box ID rejected.");
         await request(`/api/settings/set/${encodeURIComponent(key)}?overlay=${encodeURIComponent(overlay)}`, {
             method: "POST",
             headers: { "Content-Type": "text/plain" },
@@ -199,15 +199,15 @@ export const coreClient = {
         });
     },
 
-    /** Laesst den Core die Konfiguration auf die Platte schreiben. */
+    /** Makes the core write its configuration to disk. */
     async writeConfig(): Promise<void> {
         await request("/api/triggerWriteConfig");
     },
 
     /**
-     * Tag-Index einer Box-Sicht (Overlay) inkl. `source` je Tag.
+     * Tag index of a box view (overlay), including `source` per tag.
      *
-     * @param overlay Overlay-ID oder "" fuer die Standardsicht.
+     * @param overlay Overlay ID, or "" for the default view.
      */
     async getTagIndexFor(overlay: string): Promise<CoreTag[]> {
         const query = overlay === "" ? "" : `?overlay=${encodeURIComponent(overlay)}`;
@@ -216,8 +216,8 @@ export const coreClient = {
     },
 
     /**
-     * Setzt die Quelle eines Tags ("" = keine eigene Quelle, die Box spielt wieder
-     * den Originalinhalt). Formular-Body wie TonieCard im Frontend.
+     * Sets a tag's source ("" = no custom source, the box plays the original
+     * content again). Form body like TonieCard in the frontend.
      */
     async setTonieSource(ruid: string, source: string, overlay: string): Promise<void> {
         const query = overlay === "" ? "" : `?overlay=${encodeURIComponent(overlay)}`;
@@ -229,9 +229,9 @@ export const coreClient = {
     },
 
     /**
-     * Eintraege eines Library-Verzeichnisses.
+     * Entries of a library directory.
      *
-     * @returns leere Liste, wenn das Verzeichnis nicht existiert.
+     * @returns Empty list if the directory does not exist.
      */
     async listLibraryDir(dir: string): Promise<CoreFileEntry[]> {
         try {
@@ -246,9 +246,9 @@ export const coreClient = {
     },
 
     /**
-     * Loescht eine Datei der Library (POST /api/fileDelete, Pfad im Body).
+     * Deletes a library file (POST /api/fileDelete, path in the body).
      *
-     * @throws CoreError, wenn der Core nicht "OK" meldet.
+     * @throws CoreError if the core does not report "OK".
      */
     async deleteLibraryFile(path: string): Promise<void> {
         const response = await fetch(`${config.coreUrl}/api/fileDelete?special=library`, {
@@ -257,16 +257,16 @@ export const coreClient = {
             body: path,
             signal: AbortSignal.timeout(config.coreTimeoutMs),
         }).catch((err: Error) => {
-            throw new CoreError(`Core nicht erreichbar: ${err.message}`);
+            throw new CoreError(`Core not reachable: ${err.message}`);
         });
         const text = (await response.text()).trim();
-        if (!response.ok || text !== "OK") throw new CoreError(`Loeschen fehlgeschlagen: ${text}`, response.status);
+        if (!response.ok || text !== "OK") throw new CoreError(`Delete failed: ${text}`, response.status);
     },
 
     /**
-     * Reicht eine Anfrage unveraendert an den Core weiter (Uploads, ADR 0003).
-     * Ohne das kurze Standard-Timeout - ein Upload darf dauern. Wirft nur, wenn
-     * der Core nicht erreichbar ist; Fehlerstatus kommen als Response zurueck.
+     * Forwards a request unchanged to the core (uploads, ADR 0003).
+     * Without the short default timeout - an upload may take a while. Only
+     * throws if the core is not reachable; error statuses come back as a Response.
      */
     async forward(pathWithQuery: string, init: RequestInit): Promise<Response> {
         try {
@@ -275,11 +275,11 @@ export const coreClient = {
                 signal: AbortSignal.timeout(config.uploadTimeoutMs),
             });
         } catch (err) {
-            throw new CoreError(`Core nicht erreichbar: ${(err as Error).message}`);
+            throw new CoreError(`Core not reachable: ${(err as Error).message}`);
         }
     },
 
-    /** Liest einen einzelnen Konfigurationswert (nur lesend, nie schreibend ueber die Datei). */
+    /** Reads a single configuration value (read-only, never writes via the file). */
     async getSetting(key: string): Promise<string> {
         const response = await request(`/api/settings/get/${encodeURIComponent(key)}`);
         return (await response.text()).trim();

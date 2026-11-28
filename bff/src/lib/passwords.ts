@@ -1,25 +1,25 @@
 /**
- * Passwort-Hashing mit argon2id (Bun.password, keine Fremdabhaengigkeit).
+ * Password hashing with argon2id (Bun.password, no third-party dependency).
  *
- * Siehe ADR 0002, Entscheidung 1.
+ * See ADR 0002, decision 1.
  */
 
 export const MIN_PASSWORD_LENGTH = 10;
 export const MAX_PASSWORD_LENGTH = 256;
 
 /**
- * Hasht ein Passwort mit argon2id.
+ * Hashes a password with argon2id.
  *
- * @param password Klartext.
- * @returns PHC-String (`$argon2id$...`).
+ * @param password Plain text.
+ * @returns PHC string (`$argon2id$...`).
  */
 export const hashPassword = (password: string): Promise<string> =>
     Bun.password.hash(password, { algorithm: "argon2id", memoryCost: 19_456, timeCost: 2 });
 
 /**
- * Prueft ein Passwort gegen einen gespeicherten Hash.
+ * Verifies a password against a stored hash.
  *
- * @returns false auch bei kaputtem Hash - ein Login darf daran nicht crashen.
+ * @returns false also for a broken hash - a login must not crash on it.
  */
 export const verifyPassword = async (password: string, hash: string): Promise<boolean> => {
     try {
@@ -32,27 +32,27 @@ export const verifyPassword = async (password: string, hash: string): Promise<bo
 let dummyHash: Promise<string> | null = null;
 
 /**
- * Prueft gegen einen Wegwerf-Hash.
+ * Verifies against a throwaway hash.
  *
- * Reason: bei unbekanntem Benutzernamen soll der Login genauso lange dauern wie
- * bei falschem Passwort - sonst verraet die Antwortzeit, welche Namen existieren.
+ * Reason: with an unknown username the login should take as long as with a
+ * wrong password - otherwise the response time reveals which names exist.
  */
 export const burnPasswordCheck = async (password: string): Promise<void> => {
-    dummyHash ??= hashPassword("timing-ausgleich-ohne-bedeutung");
+    dummyHash ??= hashPassword("timing-equalizer-without-meaning");
     await verifyPassword(password, await dummyHash);
 };
 
 /**
- * Prueft die Passwort-Richtlinie.
+ * Checks the password policy.
  *
- * @returns Fehlermeldung oder null, wenn das Passwort reicht.
+ * @returns Error message, or null if the password is acceptable.
  */
 export const passwordPolicyError = (password: string): string | null => {
     if (password.length < MIN_PASSWORD_LENGTH) {
-        return `Das Passwort muss mindestens ${MIN_PASSWORD_LENGTH} Zeichen haben.`;
+        return `The password must be at least ${MIN_PASSWORD_LENGTH} characters long.`;
     }
     if (password.length > MAX_PASSWORD_LENGTH) {
-        return `Das Passwort darf hoechstens ${MAX_PASSWORD_LENGTH} Zeichen haben.`;
+        return `The password must be at most ${MAX_PASSWORD_LENGTH} characters long.`;
     }
     return null;
 };

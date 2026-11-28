@@ -1,17 +1,17 @@
 /**
- * Ownership-Store fuer data/config/tonies.custom.json.
+ * Ownership store for data/config/tonies.custom.json.
  *
- * Diese Datei gehoert dem BFF allein (ADR 0001, Leitplanke 1): der C-Core liest
- * sie beim Start in einen RAM-Cache (src/src/toniesJson.c:34-62) und schreibt sie
- * nie - er legt sie hoechstens als `[]` an.
+ * This file is owned by the BFF alone (ADR 0001, guardrail 1): the C core reads
+ * it into a RAM cache at startup (src/src/toniesJson.c:34-62) and never writes
+ * it - at most it creates it as `[]`.
  *
- * Jeder Write laeuft nach demselben Muster (Leitplanken 3-5):
- *   Lock auf den Pfad -> lesen -> aendern -> Backup -> atomar schreiben
- *   -> GET /api/toniesJsonReload -> bei Fehlschlag Rollback und 502.
+ * Every write follows the same pattern (guardrails 3-5):
+ *   lock on the path -> read -> modify -> backup -> write atomically
+ *   -> GET /api/toniesJsonReload -> on failure roll back and return 502.
  *
- * Der Reload ist Teil des Erfolgs: ohne ihn stuende die Aenderung zwar auf der
- * Platte, der Core wuerde sie aber erst beim naechsten Neustart sehen - und das
- * Frontend haette gemeldet, es habe geklappt.
+ * The reload is part of success: without it the change would be on disk, but
+ * the core would only see it after the next restart - and the frontend would
+ * have reported success.
  */
 
 import { readFile } from "node:fs/promises";
@@ -24,26 +24,26 @@ import { customToniesFileSchema, orderFields, type CustomTonie, type CustomTonie
 
 export type CustomTonieEntry = Record<string, unknown>;
 
-/** Ein Modellschluessel ist doppelt vergeben. */
+/** A model key is already taken. */
 export class DuplicateModelError extends Error {
     constructor(model: string) {
-        super(`Es gibt bereits einen eigenen Tonie mit model '${model}'.`);
+        super(`A custom tonie with model '${model}' already exists.`);
         this.name = "DuplicateModelError";
     }
 }
 
-/** Der angefragte Modellschluessel steht nicht in der Datei. */
+/** The requested model key is not in the file. */
 export class UnknownModelError extends Error {
     constructor(model: string) {
-        super(`Kein eigener Tonie mit model '${model}'.`);
+        super(`No custom tonie with model '${model}'.`);
         this.name = "UnknownModelError";
     }
 }
 
-/** Die Datei auf der Platte ist kein JSON-Array - hier wird nicht geraten. */
+/** The file on disk is not a JSON array - no guessing here. */
 export class CorruptFileError extends Error {
     constructor(path: string, reason: string) {
-        super(`${path} ist unbrauchbar: ${reason}. Der BFF schreibt nicht blind darueber.`);
+        super(`${path} is unusable: ${reason}. The BFF will not blindly overwrite it.`);
         this.name = "CorruptFileError";
     }
 }
@@ -54,12 +54,12 @@ const backupDir = (): string => join(config.paths.dataDir, "backups");
 const modelOf = (entry: CustomTonieEntry): string => String(entry["model"] ?? "");
 
 /**
- * Liest die Datei von der Platte.
+ * Reads the file from disk.
  *
- * Eine fehlende Datei ist kein Fehler (der Core legt sie erst bei Bedarf an) -
- * eine kaputte schon.
+ * A missing file is not an error (the core only creates it when needed) -
+ * a broken one is.
  *
- * @throws CorruptFileError wenn der Inhalt kein JSON-Array ist.
+ * @throws CorruptFileError if the content is not a JSON array.
  */
 export const readFileEntries = async (): Promise<CustomTonieEntry[]> => {
     const path = filePath();
@@ -77,22 +77,22 @@ export const readFileEntries = async (): Promise<CustomTonieEntry[]> => {
     try {
         parsed = JSON.parse(raw);
     } catch (err) {
-        throw new CorruptFileError(path, `kein gueltiges JSON (${(err as Error).message})`);
+        throw new CorruptFileError(path, `not valid JSON (${(err as Error).message})`);
     }
 
     const result = customToniesFileSchema.safeParse(parsed);
     if (!result.success) {
-        throw new CorruptFileError(path, "kein Array von Objekten");
+        throw new CorruptFileError(path, "not an array of objects");
     }
     return result.data;
 };
 
 /**
- * Schreibt die Liste atomar und laesst den Core neu einlesen.
+ * Writes the list atomically and makes the core re-read it.
  *
- * @param entries Vollstaendiger neuer Inhalt.
- * @throws CoreError wenn der Reload scheitert - die Datei ist dann bereits
- *         zurueckgerollt.
+ * @param entries Complete new content.
+ * @throws CoreError if the reload fails - the file has then already been
+ *         rolled back.
  */
 const writeAndReload = async (entries: CustomTonieEntry[]): Promise<void> => {
     const path = filePath();
@@ -108,13 +108,13 @@ const writeAndReload = async (entries: CustomTonieEntry[]): Promise<void> => {
     try {
         await coreClient.reloadToniesJson();
     } catch (err) {
-        // Leitplanke 4: kein Reload => kein Erfolg. Zurueck auf den alten Stand,
-        // damit Platte und Core-Cache wieder uebereinstimmen. Ein zweiter Reload
-        // ist nicht noetig: der Core haelt ohnehin noch den alten Zustand.
+        // Guardrail 4: no reload => no success. Revert to the old state so that
+        // disk and core cache match again. A second reload is not needed: the
+        // core still holds the old state anyway.
         await restoreBackup(backup);
         await discardBackup(backup);
         throw new CoreError(
-            `Aenderung zurueckgenommen: der Core hat den Reload nicht bestaetigt (${(err as Error).message}).`
+            `Change reverted: the core did not confirm the reload (${(err as Error).message}).`
         );
     }
 
@@ -122,21 +122,21 @@ const writeAndReload = async (entries: CustomTonieEntry[]): Promise<void> => {
 };
 
 export const customToniesStore = {
-    /** Alle Eintraege, so wie sie in der Datei stehen. */
+    /** All entries as they are in the file. */
     async list(): Promise<CustomTonieEntry[]> {
         return readFileEntries();
     },
 
-    /** Ein Eintrag oder null. */
+    /** One entry or null. */
     async get(model: string): Promise<CustomTonieEntry | null> {
         const entries = await readFileEntries();
         return entries.find((entry) => modelOf(entry) === model) ?? null;
     },
 
     /**
-     * Legt einen Eintrag an.
+     * Creates an entry.
      *
-     * @throws DuplicateModelError wenn der Modellschluessel schon vergeben ist.
+     * @throws DuplicateModelError if the model key is already taken.
      */
     async create(entry: CustomTonie): Promise<CustomTonieEntry> {
         return withLock(filePath(), async () => {
@@ -151,9 +151,9 @@ export const customToniesStore = {
     },
 
     /**
-     * Aendert einzelne Felder eines Eintrags.
+     * Changes individual fields of an entry.
      *
-     * @throws UnknownModelError wenn es den Eintrag nicht gibt.
+     * @throws UnknownModelError if the entry does not exist.
      */
     async update(model: string, patch: CustomToniePatch): Promise<CustomTonieEntry> {
         return withLock(filePath(), async () => {
@@ -161,8 +161,8 @@ export const customToniesStore = {
             const index = entries.findIndex((entry) => modelOf(entry) === model);
             if (index === -1) throw new UnknownModelError(model);
 
-            // Reason: unbekannte Felder eines von Hand gepflegten Eintrags bleiben
-            // erhalten - der BFF ist Verwalter, nicht Eigentuemer des Formats.
+            // Reason: unknown fields of a hand-maintained entry are preserved -
+            // the BFF manages the file but does not own the format.
             const updated = orderFields({ ...entries[index], ...patch, model });
             const next = [...entries];
             next[index] = updated;
@@ -172,9 +172,9 @@ export const customToniesStore = {
     },
 
     /**
-     * Loescht einen Eintrag.
+     * Deletes an entry.
      *
-     * @throws UnknownModelError wenn es den Eintrag nicht gibt.
+     * @throws UnknownModelError if the entry does not exist.
      */
     async remove(model: string): Promise<void> {
         return withLock(filePath(), async () => {
@@ -186,12 +186,12 @@ export const customToniesStore = {
     },
 
     /**
-     * Legt viele Eintraege in **einem** Schreibvorgang mit **einem** Reload an
-     * (Roadmap #9). Alles oder nichts.
+     * Creates many entries in **one** write with **one** reload.
+     * All or nothing.
      *
-     * @param upsert true = vorhandene Modelle werden ersetzt (unbekannte Felder
-     *        bleiben wie bei update), false = ein vorhandenes Modell bricht ab.
-     * @throws DuplicateModelError bei false und schon vergebenem Modell.
+     * @param upsert true = existing models are replaced (unknown fields are
+     *        kept as with update), false = an existing model aborts.
+     * @throws DuplicateModelError if false and a model is already taken.
      */
     async createMany(batch: CustomTonie[], upsert = false): Promise<{ created: number; updated: number }> {
         return withLock(filePath(), async () => {
@@ -216,11 +216,11 @@ export const customToniesStore = {
     },
 
     /**
-     * Freie Aenderung unter dem Datei-Lock - fuer Katalog-Overrides, die einen
-     * Eintrag nicht nur ueber `model`, sondern auch ueber audio_id/hash finden.
+     * Arbitrary change under the file lock - for catalog overrides that find
+     * an entry not only by `model` but also by audio_id/hash.
      *
-     * @param change Bekommt den aktuellen Inhalt und liefert den neuen (oder
-     *        null = nichts schreiben) samt Ergebnis.
+     * @param change Receives the current content and returns the new one (or
+     *        null = write nothing) together with a result.
      */
     async mutate<T>(
         change: (entries: CustomTonieEntry[]) => { next: CustomTonieEntry[] | null; result: T }
@@ -232,6 +232,6 @@ export const customToniesStore = {
         });
     },
 
-    /** Pfad der verwalteten Datei - fuer Tests und Diagnose. */
+    /** Path of the managed file - for tests and diagnostics. */
     path: filePath,
 };

@@ -1,7 +1,7 @@
 /**
- * Absicherung der Core-API: forward_auth-Entscheidungen fuer jede Core-Route
- * (Admin, Besitzer, fremder Benutzer, ohne Login) und die nach Besitz
- * gefilterten Durchreichungen getTagIndex/getBoxes. ADR 0002, Entscheidung 2.
+ * Protection of the core API: forward_auth decisions for every core route
+ * (admin, owner, foreign user, not logged in) and the ownership-filtered
+ * pass-throughs getTagIndex/getBoxes. ADR 0002, decision 2.
  */
 
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
@@ -33,15 +33,15 @@ beforeEach(async () => {
     core = startFakeCore();
     core.tags = [A_TONIE, B_TONIE, FREE_TONIE].map((ruid) => ({ ruid, uid: ruid }));
     core.boxes = [
-        { ID: "AA11", commonName: "aa11", boxName: "Annas Box", boxModel: "1" },
-        { ID: "BB22", commonName: "bb22", boxName: "Bens Box", boxModel: "1" },
+        { ID: "AA11", commonName: "aa11", boxName: "Anna's box", boxModel: "1" },
+        { ID: "BB22", commonName: "bb22", boxName: "Ben's box", boxModel: "1" },
     ];
     Bun.env.BFF_CORE_URL = core.url;
     Bun.env.BFF_DATA_DIR = join(dir, "bffdata");
     Bun.env.BFF_CORS_ORIGIN = "https://admin.teddycloud.example.com";
     freshDb();
     app = createApp();
-    const admin = await createAccount(app, "chef", "admin");
+    const admin = await createAccount(app, "boss", "admin");
     const anna = await createAccount(app, "anna");
     const ben = await createAccount(app, "ben");
     const uploader = await createAccount(app, "uli", "user", { libraryWrite: true });
@@ -74,7 +74,7 @@ const forward = (client: RequestTarget, method: string, uri: string, origin?: st
         })
     );
 
-/** Erwartete Statuscodes je Rolle; "owner" = anna, Besitzerin von A_TONIE. */
+/** Expected status codes per role; "owner" = anna, owner of A_TONIE. */
 type Expect = Record<Role, number>;
 const open: Expect = { admin: 200, owner: 200, foreign: 200, uploader: 200, anon: 200 };
 const loggedIn: Expect = { admin: 200, owner: 200, foreign: 200, uploader: 200, anon: 401 };
@@ -84,28 +84,28 @@ const blocked: Expect = { admin: 403, owner: 403, foreign: 403, uploader: 403, a
 const library: Expect = { admin: 200, owner: 403, foreign: 403, uploader: 200, anon: 401 };
 
 const CORE_ROUTES: [string, string, Expect][] = [
-    // statisch: anonym nur die Oberflaeche (Login-Seite), sonst erst nach Login
+    // static: anonymous only the UI (login page), everything else only after login
     ["GET", "/", open],
     ["GET", "/web", open],
     ["GET", "/web/", open],
     ["GET", "/web/assets/index-abc.js", open],
     ["HEAD", "/web/index.html", open],
-    ["GET", "/custom_img/bild.png", loggedIn],
+    ["GET", "/custom_img/image.png", loggedIn],
     ["GET", "/plugins/x/index.html", loggedIn],
     ["GET", "/.git/config", loggedIn],
     ["GET", "/js/antibot-client.js", loggedIn],
     ["GET", "/webx/a.js", loggedIn],
-    // /robots.txt sperrt den Core bis zum Neustart - nie weiterreichen
+    // /robots.txt locks the core until restart, never forward it
     ["GET", "/robots.txt", blocked],
     ["GET", "/ROBOTS.TXT", blocked],
     ["HEAD", "/robots.txt", blocked],
-    ["POST", "/web/irgendwas", adminOnly],
-    // Box-API und Cloud-Proxy ueber HTTP: nie
+    ["POST", "/web/anything", adminOnly],
+    // box API and cloud proxy over HTTP: never
     ["GET", "/v2/content/0123456789abcdef", blocked],
     ["POST", "/v3/freshness-check", blocked],
     ["GET", "/reverse/x", blocked],
     ["GET", "/V1/claim", blocked],
-    // Ausnahme: Statusanzeige im Header
+    // exception: status display in the header
     ["GET", "/v1/time", loggedIn],
     ["GET", "/reverse/v1/time", loggedIn],
     ["POST", "/v1/time", blocked],
@@ -115,7 +115,7 @@ const CORE_ROUTES: [string, string, Expect][] = [
     ["GET", "/reverseGeneric/a/b/c", blocked],
     ["GET", "/api/plugins/getPlugins", loggedIn],
     ["GET", "/%76%31/claim", blocked],
-    // lesend fuer alle Eingeloggten
+    // read access for everyone logged in
     ["GET", "/api/toniesJson", loggedIn],
     ["GET", "/api/toniesCustomJson", loggedIn],
     ["GET", "/api/toniesJsonSearch?searchModel=10000", loggedIn],
@@ -125,48 +125,48 @@ const CORE_ROUTES: [string, string, Expect][] = [
     ["GET", "/api/settings/get/core.host_url", loggedIn],
     ["GET", "/api/sse", loggedIn],
     ["GET", "/api/stats", loggedIn],
-    ["GET", "/content/download/library/Hoerspiel%20A/x.taf", loggedIn],
-    // Play in der Library (Upstream-URL mit doppeltem Slash), Wurzel und Unterordner
+    ["GET", "/content/download/library/Audiobook%20A/x.taf", loggedIn],
+    // play in the library (upstream URL with double slash), root and subfolder
     ["GET", "/content//Blues%20Brothers.taf?ogg=true&special=library", loggedIn],
-    ["GET", "/content//kinderlieder/Lied%201.taf?ogg=true&special=library", loggedIn],
+    ["GET", "/content//kids-songs/Song%201.taf?ogg=true&special=library", loggedIn],
     ["POST", "/api//triggerExit", adminOnly],
     ["GET", `/content//json/get/${FREE_TONIE}`, adminOnly],
     ["GET", `/content/default/E0040351/C0FFEE02?ogg=true`, loggedIn],
     ["GET", "/cache/abc.png", loggedIn],
-    // auf eigene Figuren beschraenkt
+    // restricted to one's own figures
     ["GET", `/content/json/get/${A_TONIE}`, ownTonie],
     ["GET", `/content/json/get/${A_TONIE.toUpperCase()}`, ownTonie],
     ["POST", `/content/json/set/${A_TONIE}`, ownTonie],
     ["GET", `/api/getTagInfo?ruid=${A_TONIE}`, ownTonie],
-    // Tonie-Karte laedt nach dem Speichern neu - mit eigener Box als overlay,
-    // auch in der alten Upstream-Form mit zweitem "?" (seen in production)
+    // the tonie card reloads after saving, with one's own box as overlay,
+    // also in the legacy upstream form with a second "?" (seen in production)
     ["GET", `/api/getTagInfo?ruid=${A_TONIE}&overlay=AA11`, ownTonie],
     ["GET", `/api/getTagInfo?ruid=${A_TONIE}?overlay=AA11`, ownTonie],
     ["GET", `/api/getTagInfo?ruid=${A_TONIE}?overlay=BB22`, adminOnly],
     ["GET", `/api/getTagInfo?ruid=${A_TONIE}&overlay=BB22`, adminOnly],
-    // Der Core liest nur die ersten 16 Zeichen von ruid - das ist die eigene Figur.
+    // The core reads only the first 16 characters of ruid, and that is one's own figure.
     ["GET", `/api/getTagInfo?ruid=${A_TONIE}?x=1`, ownTonie],
-    // Figur ohne Besitzer: nur Admin
+    // figure without owner: admin only
     ["POST", `/content/json/set/${FREE_TONIE}`, adminOnly],
-    // overlay = gewaehlte Box der Tonie-Seite: eigene Box ja, fremde nur Admin
+    // overlay = box selected on the tonie page: own box yes, foreign box admin only
     ["POST", `/content/json/set/${A_TONIE}?overlay=AA11`, ownTonie],
     ["POST", `/content/json/set/${A_TONIE}?overlay=aa11`, ownTonie],
     ["GET", `/content/json/get/${A_TONIE}?overlay=AA11`, ownTonie],
     ["POST", `/content/json/set/${A_TONIE}?overlay=BB22`, adminOnly],
-    ["POST", `/content/json/set/${A_TONIE}?overlay=FREMD`, adminOnly],
-    // Library-Uploads: Admin oder library_write, nur special=library
-    ["POST", "/api/fileUpload?path=/neu&special=library", library],
+    ["POST", `/content/json/set/${A_TONIE}?overlay=FOREIGN`, adminOnly],
+    // library uploads: admin or library_write, special=library only
+    ["POST", "/api/fileUpload?path=/new&special=library", library],
     ["POST", "/api/tafUpload?special=library&path=/", library],
     ["POST", "/api/dirCreate?special=library", library],
-    ["POST", "/api/fileUpload?path=/neu", adminOnly],
-    // Der Core sucht Parameter per strstr: "zspecial=content" ist fuer ihn special,
-    // "xoverlay=BB22" ist overlay. Entschieden wird ueber dieselben Werte (ADR 0003).
-    ["POST", "/api/fileUpload?path=/neu&zspecial=content&special=library", adminOnly],
-    ["POST", "/api/fileUpload?path=/neu&special=library&xoverlay=BB22", adminOnly],
+    ["POST", "/api/fileUpload?path=/new", adminOnly],
+    // The core looks up parameters via strstr: to it "zspecial=content" is special
+    // and "xoverlay=BB22" is overlay. Decisions use the same values (ADR 0003).
+    ["POST", "/api/fileUpload?path=/new&zspecial=content&special=library", adminOnly],
+    ["POST", "/api/fileUpload?path=/new&special=library&xoverlay=BB22", adminOnly],
     ["POST", "/api/fileUpload?special=libraryx&path=/", adminOnly],
     ["POST", `/content/json/set/${A_TONIE}?xoverlay=BB22`, adminOnly],
     ["POST", `/content/json/set/${A_TONIE}?xoverlay=AA11`, ownTonie],
-    // nur Admin
+    // admin only
     ["POST", "/api/fileDelete?special=library", adminOnly],
     ["POST", "/api/fileMove?special=library", adminOnly],
     ["POST", "/api/dirDelete?special=library", adminOnly],
@@ -184,19 +184,19 @@ const CORE_ROUTES: [string, string, Expect][] = [
     ["POST", "/api/migrateContent2Lib", adminOnly],
     ["POST", "/api/cacheFlush", adminOnly],
     ["POST", "/api/auth/login", adminOnly],
-    ["GET", "/api/irgendwasNeues", adminOnly],
-    // Werden von Caddy an den BFF geleitet; landen sie doch am Core: zu
+    ["GET", "/api/somethingNew", adminOnly],
+    // Routed to the BFF by Caddy; if they reach the core anyway: closed
     ["GET", "/api/getTagIndex", adminOnly],
     ["GET", "/api/getBoxes", adminOnly],
-    // Pfad-Tricks
+    // path tricks
     ["GET", "/content/json/get/../../config/x", blocked],
     ["GET", "/web/%2e%2e/api/triggerExit", blocked],
 ];
 
-describe("forward_auth: jede Core-Route je Rolle", () => {
+describe("forward_auth: every core route per role", () => {
     for (const [method, uri, expected] of CORE_ROUTES) {
         for (const role of ["admin", "owner", "foreign", "uploader", "anon"] as Role[]) {
-            test(`${method} ${uri} als ${role} -> ${expected[role]}`, async () => {
+            test(`${method} ${uri} as ${role} -> ${expected[role]}`, async () => {
                 const response = await forward(clients[role], method, uri);
                 expect(response.status).toBe(expected[role]);
             });
@@ -204,8 +204,8 @@ describe("forward_auth: jede Core-Route je Rolle", () => {
     }
 });
 
-describe("Sicherheit: Benutzer A aendert keine Tonies von B", () => {
-    test("weder ueber Core-Routen ...", async () => {
+describe("security: user A cannot change tonies of user B", () => {
+    test("neither via core routes ...", async () => {
         for (const uri of [
             `/content/json/set/${B_TONIE}`,
             `/content/json/set/${B_TONIE.toUpperCase()}`,
@@ -216,7 +216,7 @@ describe("Sicherheit: Benutzer A aendert keine Tonies von B", () => {
         }
     });
 
-    test("... noch ueber BFF-Routen", async () => {
+    test("... nor via BFF routes", async () => {
         const json = (method: string, path: string, body: unknown) =>
             new Request(`http://bff${path}`, {
                 method,
@@ -238,26 +238,26 @@ describe("Sicherheit: Benutzer A aendert keine Tonies von B", () => {
         expect(ownersRepo.getForTonie(B_TONIE)?.name).toBe("ben");
     });
 
-    test("fremder Origin bei schreibender Core-Anfrage wird abgewiesen", async () => {
+    test("a foreign Origin on a writing core request is rejected", async () => {
         const evil = await forward(clients.admin, "POST", "/api/settings/set/x", "https://evil.example.com");
         expect(evil.status).toBe(403);
         const good = await forward(clients.admin, "POST", "/api/settings/set/x", "https://admin.teddycloud.example.com");
         expect(good.status).toBe(200);
     });
 
-    test("forward ohne X-Forwarded-Header ist 400", async () => {
+    test("forward without X-Forwarded headers is 400", async () => {
         expect((await clients.admin.request("/api/v2/auth/forward")).status).toBe(400);
     });
 
-    test("erlaubte Anfrage meldet Benutzer und Rolle an Caddy", async () => {
+    test("an allowed request reports user and role to Caddy", async () => {
         const response = await forward(clients.owner, "GET", "/api/stats");
         expect(response.headers.get("x-teddy-user")).toBe("anna");
         expect(response.headers.get("x-teddy-role")).toBe("user");
     });
 });
 
-describe("gefilterte Durchreichungen", () => {
-    test("getTagIndex: Benutzer sieht nur eigene, Admin alle", async () => {
+describe("filtered pass-throughs", () => {
+    test("getTagIndex: user sees only own, admin sees all", async () => {
         const own = (await (await clients.owner.request("/api/getTagIndex")).json()) as { tags: { ruid: string }[] };
         expect(own.tags.map((t) => t.ruid)).toEqual([A_TONIE]);
         const all = (await (await clients.admin.request("/api/getTagIndex")).json()) as { tags: unknown[] };
@@ -265,23 +265,23 @@ describe("gefilterte Durchreichungen", () => {
         expect((await clients.anon.request("/api/getTagIndex")).status).toBe(401);
     });
 
-    test("getBoxes: Benutzer sieht nur eigene Boxen", async () => {
+    test("getBoxes: user sees only own boxes", async () => {
         const own = (await (await clients.foreign.request("/api/getBoxes")).json()) as { boxes: { ID: string }[] };
         expect(own.boxes.map((b) => b.ID)).toEqual(["BB22"]);
         const none = (await (await clients.uploader.request("/api/getBoxes")).json()) as { boxes: unknown[] };
         expect(none.boxes).toEqual([]);
     });
 
-    test("Core weg: 502 statt leerer Liste", async () => {
+    test("core gone: 502 instead of an empty list", async () => {
         core.stop();
         expect((await clients.owner.request("/api/getTagIndex")).status).toBe(502);
     });
 });
 
-describe("coreDecision / parseForwardedUri (rein)", () => {
+describe("coreDecision / parseForwardedUri (pure)", () => {
     const user = { id: 1, role: "user", ownerId: 9, libraryWrite: false } as User;
 
-    test("Pfad-Tricks werden abgewiesen", () => {
+    test("path tricks are rejected", () => {
         expect(parseForwardedUri("/a/../b")).toBeNull();
         expect(parseForwardedUri("/a/%2e%2e/b")).toBeNull();
         expect(parseForwardedUri("/a%5cb")).toBeNull();
@@ -289,24 +289,24 @@ describe("coreDecision / parseForwardedUri (rein)", () => {
         expect(parseForwardedUri("//evil")).toBeNull();
         expect(parseForwardedUri("/%2F/evil")).toBeNull();
         expect(parseForwardedUri("/content//a///b.taf")?.path).toBe("/content/a/b.taf");
-        expect(parseForwardedUri("relativ")).toBeNull();
+        expect(parseForwardedUri("relative")).toBeNull();
     });
 
-    test("content/json/set erlaubt nur POST, get nur GET", () => {
+    test("content/json/set allows only POST, get only GET", () => {
         const lookup = () => [9];
         expect(coreDecision("GET", `/content/json/set/${A_TONIE}`, user, lookup).allow).toBe(false);
         expect(coreDecision("POST", `/content/json/get/${A_TONIE}`, user, lookup).allow).toBe(false);
         expect(coreDecision("POST", `/content/json/set/${A_TONIE}`, user, lookup).allow).toBe(true);
     });
 
-    test("Mitbesitzer (geteilter Tonie) darf wie der Besitzer", () => {
+    test("a co-owner (shared tonie) has the same rights as the owner", () => {
         const shared = () => [4, 9];
         expect(coreDecision("POST", `/content/json/set/${A_TONIE}`, user, shared).allow).toBe(true);
         expect(coreDecision("GET", `/api/getTagInfo?ruid=${A_TONIE}`, user, shared).allow).toBe(true);
         expect(coreDecision("POST", `/content/json/set/${A_TONIE}`, user, () => [4]).allow).toBe(false);
     });
 
-    test("RUID mit falscher Laenge faellt nicht in die Besitzer-Regel", () => {
+    test("a RUID with the wrong length does not fall under the owner rule", () => {
         expect(coreDecision("POST", `/content/json/set/${A_TONIE}0`, user, () => [9]).allow).toBe(false);
     });
 });

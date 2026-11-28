@@ -1,6 +1,6 @@
 /**
- * Atomare Writes (ADR 0001, Leitplanke 3). Getestet wird vor allem, was der
- * C-Core zu sehen bekommt: entweder der alte oder der neue Inhalt, nie ein Rest.
+ * Atomic writes (ADR 0001, guardrail 3). The main thing tested is what the
+ * C core gets to see: either the old or the new content, never a leftover.
  */
 
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
@@ -20,46 +20,46 @@ afterEach(async () => {
 });
 
 describe("atomicWrite", () => {
-    test("schreibt eine neue Datei", async () => {
-        const target = join(dir, "neu.json");
-        await atomicWrite(target, "hallo");
-        expect(await readFile(target, "utf8")).toBe("hallo");
+    test("writes a new file", async () => {
+        const target = join(dir, "new.json");
+        await atomicWrite(target, "hello");
+        expect(await readFile(target, "utf8")).toBe("hello");
     });
 
-    test("ersetzt eine bestehende Datei vollstaendig", async () => {
-        const target = join(dir, "alt.json");
-        await writeFile(target, "ein sehr langer alter Inhalt");
-        await atomicWrite(target, "kurz");
-        expect(await readFile(target, "utf8")).toBe("kurz");
+    test("replaces an existing file completely", async () => {
+        const target = join(dir, "old.json");
+        await writeFile(target, "a very long old content");
+        await atomicWrite(target, "short");
+        expect(await readFile(target, "utf8")).toBe("short");
     });
 
-    test("hinterlaesst keine tmp-Dateien", async () => {
-        const target = join(dir, "sauber.json");
+    test("leaves no tmp files behind", async () => {
+        const target = join(dir, "clean.json");
         await atomicWrite(target, "a");
         await atomicWrite(target, "b");
-        expect(await readdir(dir)).toEqual(["sauber.json"]);
+        expect(await readdir(dir)).toEqual(["clean.json"]);
     });
 
-    test("laesst die alte Datei unberuehrt, wenn das Verzeichnis nicht existiert", async () => {
-        const target = join(dir, "gibtsnicht", "x.json");
+    test("leaves the old file untouched if the directory does not exist", async () => {
+        const target = join(dir, "does-not-exist", "x.json");
         await expect(atomicWrite(target, "a")).rejects.toThrow();
     });
 
-    test("parallele Writes auf dieselbe Datei hinterlassen immer gueltiges JSON", async () => {
+    test("parallel writes to the same file always leave valid JSON", async () => {
         const target = join(dir, "parallel.json");
-        const payloads = Array.from({ length: 30 }, (_, i) => ({ lauf: i, fuellung: "x".repeat(2000) }));
+        const payloads = Array.from({ length: 30 }, (_, i) => ({ run: i, filler: "x".repeat(2000) }));
 
         await Promise.all(payloads.map((payload) => atomicWriteJson(target, payload)));
 
-        // Reason: ohne rename() waere hier je nach Timing ein abgeschnittenes
-        // JSON zu sehen - genau der Fall, den der C-Parser als leer verwirft.
-        const parsed = JSON.parse(await readFile(target, "utf8")) as { lauf: number };
-        expect(typeof parsed.lauf).toBe("number");
+        // Reason: without rename() a truncated JSON could show up here depending
+        // on timing, exactly the case the C parser discards as empty.
+        const parsed = JSON.parse(await readFile(target, "utf8")) as { run: number };
+        expect(typeof parsed.run).toBe("number");
         expect(await readdir(dir)).toEqual(["parallel.json"]);
     });
 
-    test("schreibt auch Binaerdaten unveraendert", async () => {
-        const target = join(dir, "bild.png");
+    test("writes binary data unchanged too", async () => {
+        const target = join(dir, "image.png");
         const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0xff]);
         await atomicWrite(target, bytes);
         expect(new Uint8Array(await readFile(target))).toEqual(bytes);
@@ -67,8 +67,8 @@ describe("atomicWrite", () => {
 });
 
 describe("atomicWriteJson", () => {
-    test("schreibt eingerueckt und mit Zeilenumbruch am Ende", async () => {
-        const target = join(dir, "hübsch.json");
+    test("writes indented and with a trailing newline", async () => {
+        const target = join(dir, "pretty-ü.json");
         await atomicWriteJson(target, [{ model: "A" }]);
         const raw = await readFile(target, "utf8");
         expect(raw.endsWith("\n")).toBe(true);
@@ -76,38 +76,38 @@ describe("atomicWriteJson", () => {
     });
 });
 
-describe("Backup und Rollback", () => {
-    test("stellt den alten Inhalt wieder her", async () => {
+describe("backup and rollback", () => {
+    test("restores the old content", async () => {
         const target = join(dir, "config.json");
         const backups = join(dir, "backups");
-        await writeFile(target, "vorher");
+        await writeFile(target, "before");
 
         const backup = await backupFile(target, backups);
-        await atomicWrite(target, "nachher");
-        expect(await readFile(target, "utf8")).toBe("nachher");
+        await atomicWrite(target, "after");
+        expect(await readFile(target, "utf8")).toBe("after");
 
         await restoreBackup(backup);
-        expect(await readFile(target, "utf8")).toBe("vorher");
+        expect(await readFile(target, "utf8")).toBe("before");
     });
 
-    test("entfernt die Datei wieder, wenn es sie vorher nicht gab", async () => {
-        const target = join(dir, "frisch.json");
+    test("removes the file again if it did not exist before", async () => {
+        const target = join(dir, "fresh.json");
         const backups = join(dir, "backups");
 
         const backup = await backupFile(target, backups);
         expect(backup.copy).toBeNull();
 
-        await atomicWrite(target, "neu");
+        await atomicWrite(target, "new");
         await restoreBackup(backup);
 
         await expect(readFile(target, "utf8")).rejects.toThrow();
     });
 
-    test("discardBackup raeumt die Kopie weg", async () => {
-        const target = join(dir, "weg.json");
+    test("discardBackup removes the copy", async () => {
+        const target = join(dir, "gone.json");
         const backups = join(dir, "backups");
         await mkdir(backups, { recursive: true });
-        await writeFile(target, "inhalt");
+        await writeFile(target, "content");
 
         const backup = await backupFile(target, backups);
         expect((await readdir(backups)).length).toBe(1);

@@ -1,11 +1,11 @@
 /**
- * Anzeigenamen von Figuren, unabhaengig vom Modell (Fallback = Modellname).
+ * Display names of figures, independent of the model (fallback = model name).
  *
- *   GET /api/v2/tonie-names          Alle Namen (Benutzer: nur eigene Figuren)
- *   GET /api/v2/tonies/:uid/name     Name einer Figur oder null
- *   PUT /api/v2/tonies/:uid/name     { name } - leer = Name entfernen
+ *   GET /api/v2/tonie-names          All names (users: only their own figures)
+ *   GET /api/v2/tonies/:uid/name     Name of a figure, or null
+ *   PUT /api/v2/tonies/:uid/name     { name } - empty = remove the name
  *
- * Rechte: Admin und Besitzer der Figur (bff-policy.ts, /tonies/:uid/...).
+ * Permissions: admin and owner of the figure (bff-policy.ts, /tonies/:uid/...).
  */
 
 import { Hono } from "hono";
@@ -16,7 +16,7 @@ import { parseBody } from "../lib/validate.ts";
 import { currentUser, isAdmin, type AppEnv } from "../auth/session.ts";
 
 const nameSchema = z.object({
-    name: z.string().trim().max(80, "Hoechstens 80 Zeichen."),
+    name: z.string().trim().max(80, "At most 80 characters."),
 });
 
 export const tonieNamesRoutes = new Hono<AppEnv>();

@@ -1,10 +1,10 @@
 /**
- * Benutzerverwaltung - nur fuer Admins (Rechte siehe auth/bff-policy.ts).
+ * User management - admins only (permissions see auth/bff-policy.ts).
  *
  *   GET    /api/v2/users
  *   POST   /api/v2/users          { username, password, role, ownerId?, libraryWrite? }
  *   PATCH  /api/v2/users/:id      { username?, role?, disabled?, libraryWrite?, password?, unlock? }
- *   DELETE /api/v2/users/:id      Konto weg, Besitzer mit Tonies/Boxen bleibt
+ *   DELETE /api/v2/users/:id      Account removed, owner with Tonies/boxes remains
  */
 
 import { Hono } from "hono";
@@ -17,11 +17,11 @@ import { parseBody, parseIdParam } from "../lib/validate.ts";
 import { badRequest, conflict, notFound } from "../lib/http-errors.ts";
 import { currentUser, type AppEnv } from "../auth/session.ts";
 
-/** Buchstaben (auch Umlaute), Ziffern, Punkt, Unterstrich, Bindestrich. */
+/** Letters (including non-ASCII letters), digits, dot, underscore, hyphen. */
 const usernameSchema = z
     .string()
     .trim()
-    .regex(/^[\p{L}\p{N}._-]{2,32}$/u, "2-32 Zeichen: Buchstaben, Ziffern, . _ -");
+    .regex(/^[\p{L}\p{N}._-]{2,32}$/u, "2-32 characters: letters, digits, . _ -");
 
 const roleSchema = z.enum(["admin", "user"]);
 
@@ -43,7 +43,7 @@ const updateSchema = z
         unlock: z.boolean().optional(),
     })
     .refine((value) => Object.values(value).some((field) => field !== undefined), {
-        message: "Es muss mindestens ein Feld geaendert werden",
+        message: "At least one field must be changed",
     });
 
 const checkPassword = (password: string): void => {
@@ -59,7 +59,7 @@ usersRoutes.post("/users", async (c) => {
     const input = await parseBody(c, createSchema);
     checkPassword(input.password);
     if (input.ownerId !== undefined && ownersRepo.get(input.ownerId) === null) {
-        throw notFound(`Keinen Besitzer ${input.ownerId}.`);
+        throw notFound(`No owner ${input.ownerId}.`);
     }
     try {
         const user = usersRepo.create({
@@ -77,17 +77,17 @@ usersRoutes.post("/users", async (c) => {
 });
 
 usersRoutes.patch("/users/:id", async (c) => {
-    const id = parseIdParam(c.req.param("id"), "Benutzer-ID");
+    const id = parseIdParam(c.req.param("id"), "user ID");
     const input = await parseBody(c, updateSchema);
     const target = usersRepo.get(id);
-    if (target === null) throw notFound(`Keinen Benutzer ${id}.`);
+    if (target === null) throw notFound(`No user ${id}.`);
 
-    // Reason: der letzte aktive Admin darf sich nicht selbst aussperren -
-    // sonst hilft nur noch die CLI auf dem Server.
+    // Reason: the last active admin must not lock themselves out -
+    // otherwise only the CLI on the server can help.
     const losesAdmin =
         target.role === "admin" && !target.disabled && (input.role === "user" || input.disabled === true);
     if (losesAdmin && usersRepo.countActiveAdmins() <= 1) {
-        throw conflict("Der letzte aktive Admin kann nicht herabgestuft oder deaktiviert werden.");
+        throw conflict("The last active admin cannot be demoted or disabled.");
     }
 
     if (input.password !== undefined) checkPassword(input.password);
@@ -106,8 +106,8 @@ usersRoutes.patch("/users/:id", async (c) => {
         throw err;
     }
 
-    // Deaktivieren oder Passwort-Reset beendet alle Sitzungen des Kontos -
-    // beim eigenen Konto bis auf die laufende, sonst sperrt sich der Admin aus.
+    // Disabling or a password reset ends all sessions of the account -
+    // for one's own account except the current one, otherwise the admin locks themselves out.
     if (input.disabled === true || input.password !== undefined) {
         const keep = id === currentUser(c).id ? (c.get("session")?.tokenHash ?? null) : null;
         sessionsRepo.removeForUser(id, keep);
@@ -116,12 +116,12 @@ usersRoutes.patch("/users/:id", async (c) => {
 });
 
 usersRoutes.delete("/users/:id", (c) => {
-    const id = parseIdParam(c.req.param("id"), "Benutzer-ID");
-    if (id === currentUser(c).id) throw conflict("Das eigene Konto kann man nicht selbst loeschen.");
+    const id = parseIdParam(c.req.param("id"), "user ID");
+    if (id === currentUser(c).id) throw conflict("You cannot delete your own account.");
     const target = usersRepo.get(id);
-    if (target === null) throw notFound(`Keinen Benutzer ${id}.`);
+    if (target === null) throw notFound(`No user ${id}.`);
     if (target.role === "admin" && !target.disabled && usersRepo.countActiveAdmins() <= 1) {
-        throw conflict("Der letzte aktive Admin kann nicht geloescht werden.");
+        throw conflict("The last active admin cannot be deleted.");
     }
     usersRepo.remove(id);
     return c.body(null, 204);

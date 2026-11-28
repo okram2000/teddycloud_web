@@ -1,19 +1,19 @@
 /**
- * Pfade in der Library (ADR 0003).
+ * Paths in the library (ADR 0003).
  *
- * Eine Form fuer alles, was der BFF ueber Library-Dateien speichert oder
- * vergleicht: relativ zur Library, mit fuehrendem "/", ohne doppelte und ohne
- * abschliessende Slashes. Pfad-Tricks werden abgelehnt statt "repariert" -
- * entschieden wird nur ueber Pfade, die der Core genau so bedient.
+ * One form for everything the BFF stores or compares about library files:
+ * relative to the library, with a leading "/", without duplicate or trailing
+ * slashes. Path tricks are rejected rather than "repaired" - decisions are
+ * only made on paths that the core serves exactly that way.
  */
 
 const LIB_PREFIX = "lib://";
 
 /**
- * Normalisiert einen Library-Pfad.
+ * Normalizes a library path.
  *
- * @returns "/ordner/datei.taf" oder null bei leerem Pfad, "..", ".", "\\", NUL
- *   oder Steuerzeichen.
+ * @returns "/folder/file.taf", or null for an empty path, "..", ".", "\\", NUL
+ *   or control characters.
  */
 export const normalizeLibraryPath = (raw: string): string | null => {
     // eslint-disable-next-line no-control-regex
@@ -24,18 +24,18 @@ export const normalizeLibraryPath = (raw: string): string | null => {
     return "/" + segments.join("/");
 };
 
-/** Verzeichnis eines normalisierten Pfads ("/" fuer die Wurzel). */
+/** Directory of a normalized path ("/" for the root). */
 export const parentDir = (path: string): string => path.slice(0, path.lastIndexOf("/")) || "/";
 
-/** Dateiname eines normalisierten Pfads. */
+/** File name of a normalized path. */
 export const baseName = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 
 /**
- * Wandelt die Quelle eines Tags (source in der Sidecar-JSON) in einen
- * Library-Pfad. Das Upstream-Frontend schreibt "lib://ordner/datei.taf",
- * aeltere Staende auch mit fuehrendem Slash.
+ * Converts a tag's source (source in the sidecar JSON) into a library path.
+ * The upstream frontend writes "lib://folder/file.taf", older versions also
+ * with a leading slash.
  *
- * @returns Pfad oder null, wenn die Quelle nicht in der Library liegt.
+ * @returns Path, or null if the source is not in the library.
  */
 export const sourceToLibraryPath = (source: unknown): string | null => {
     if (typeof source !== "string" || !source.startsWith(LIB_PREFIX)) return null;

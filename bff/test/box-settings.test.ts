@@ -1,6 +1,6 @@
 /**
- * Einstellungen der eigenen Box: Besitzer und Admin ja, fremde Box nein,
- * nur die freigegebenen Felder, Werte landen im Overlay der Box.
+ * Settings of one's own box: owner and admin yes, someone else's box no,
+ * only the allowed fields, values end up in the box overlay.
  */
 
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
@@ -37,8 +37,8 @@ beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), "bff-box-settings-"));
     core = startFakeCore();
     core.boxes = [
-        { ID: ANNA_BOX, commonName: "a", boxName: "Annas Box", boxModel: "" },
-        { ID: BEN_BOX, commonName: "b", boxName: "Bens Box", boxModel: "" },
+        { ID: ANNA_BOX, commonName: "a", boxName: "Anna's box", boxModel: "" },
+        { ID: BEN_BOX, commonName: "b", boxName: "Ben's box", boxModel: "" },
     ];
     for (const box of [ANNA_BOX, BEN_BOX]) {
         core.settings.set(`toniebox.max_vol_spk|${box}`, "3");
@@ -53,7 +53,7 @@ beforeEach(async () => {
     Bun.env.BFF_CORS_ORIGIN = "*";
     freshDb();
     app = createApp();
-    admin = asAccount(app, (await createAccount(app, "chef", "admin")).cookie);
+    admin = asAccount(app, (await createAccount(app, "boss", "admin")).cookie);
     const a = await createAccount(app, "anna");
     const b = await createAccount(app, "ben");
     boxesRepo.setOwner(ANNA_BOX, a.user.ownerId);
@@ -67,8 +67,8 @@ afterEach(async () => {
     await rm(dir, { recursive: true, force: true });
 });
 
-describe("Box-Einstellungen durch Benutzer", () => {
-    test("Besitzer liest und aendert die eigene Box, Core speichert die Konfiguration", async () => {
+describe("box settings by users", () => {
+    test("owner reads and changes their own box, core saves the configuration", async () => {
         const read = (await (await anna.request(`/api/v2/boxes/${ANNA_BOX}/settings`)).json()) as any;
         expect(read.settings).toEqual({ maxVolSpeaker: 3, maxVolHeadphone: 3, slapEnabled: true, slapBackLeft: false, led: 0 });
 
@@ -78,16 +78,16 @@ describe("Box-Einstellungen durch Benutzer", () => {
         expect(core.settings.get(`toniebox.max_vol_spk|${ANNA_BOX}`)).toBe("1");
         expect(core.settings.get(`toniebox.slap_enabled|${ANNA_BOX}`)).toBe("false");
         expect(core.writeConfigCount).toBe(1);
-        // Bens Box bleibt, wie sie war.
+        // Ben's box stays as it was.
         expect(core.settings.get(`toniebox.max_vol_spk|${BEN_BOX}`)).toBe("3");
     });
 
-    test("Box-ID in Kleinschreibung trifft die Box des Cores", async () => {
+    test("lowercase box id matches the core's box", async () => {
         expect((await put(anna, ANNA_BOX.toLowerCase(), { led: 1 })).status).toBe(200);
         expect(core.settings.get(`toniebox.led|${ANNA_BOX}`)).toBe("1");
     });
 
-    test("fremde Box: lesen und aendern 403, Admin darf beide", async () => {
+    test("someone else's box: read and change 403, admin may do both", async () => {
         expect((await anna.request(`/api/v2/boxes/${BEN_BOX}/settings`)).status).toBe(403);
         expect((await put(anna, BEN_BOX, { led: 1 })).status).toBe(403);
         expect(core.settings.get(`toniebox.led|${BEN_BOX}`)).toBe("0");
@@ -95,21 +95,21 @@ describe("Box-Einstellungen durch Benutzer", () => {
         expect((await ben.request(`/api/v2/boxes/${BEN_BOX}/settings`)).status).toBe(200);
     });
 
-    test("nur freigegebene Felder und gueltige Werte; ohne Aenderung kein Speichern", async () => {
+    test("only allowed fields and valid values; no change means no save", async () => {
         expect((await put(anna, ANNA_BOX, { maxVolSpeaker: 4 })).status).toBe(422);
-        expect((await put(anna, ANNA_BOX, { led: "an" })).status).toBe(422);
+        expect((await put(anna, ANNA_BOX, { led: "on" })).status).toBe(422);
         expect((await put(anna, ANNA_BOX, { apiAccess: false })).status).toBe(422);
         expect((await put(anna, ANNA_BOX, {})).status).toBe(200);
         expect(core.writeConfigCount).toBe(0);
     });
 
-    test("unbekannte Box 404, kaputte ID 400, ohne Login 401", async () => {
+    test("unknown box 404, broken id 400, no login 401", async () => {
         expect((await anna.request("/api/v2/boxes/CC33/settings")).status).toBe(404);
         expect((await anna.request("/api/v2/boxes/a..b/settings")).status).toBe(400);
         expect((await asAccount(app, null).request(`/api/v2/boxes/${ANNA_BOX}/settings`)).status).toBe(401);
     });
 
-    test("andere Box-Routen bleiben Admin-Sache", async () => {
+    test("other box routes remain admin-only", async () => {
         const owner = await anna.request(
             new Request(`http://bff/api/v2/boxes/${ANNA_BOX}/owner`, {
                 method: "PUT",

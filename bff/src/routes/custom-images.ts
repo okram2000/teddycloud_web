@@ -1,8 +1,8 @@
 /**
- * Bild-Upload fuer eigene Modelle: /api/v2/custom-images
+ * Image upload for custom models: /api/v2/custom-images
  *
- * Der zurueckgegebene `url`-Wert (/custom_img/<datei>) laesst sich direkt als
- * `pic` in einem Custom-Tonie eintragen.
+ * The returned `url` value (/custom_img/<file>) can be used directly as
+ * `pic` in a custom Tonie.
  */
 
 import { Hono } from "hono";
@@ -14,8 +14,8 @@ import { badRequest, conflict, notFound } from "../lib/http-errors.ts";
 export const customImagesRoutes = new Hono();
 
 /**
- * Wer ein Bild noch braucht: Modelle, deren `pic` darauf zeigt, und Sicherungen
- * fuer "Zuruecksetzen" (catalog_overrides) - ohne Bild liefe ein Reset ins Leere.
+ * Who still needs an image: models whose `pic` points to it, and backups
+ * for "reset" (catalog_overrides) - without the image a reset would lead nowhere.
  */
 const usage = async (): Promise<Map<string, string[]>> => {
     const used = new Map<string, string[]>();
@@ -25,7 +25,7 @@ const usage = async (): Promise<Map<string, string[]>> => {
         used.set(name, [...(used.get(name) ?? []), by]);
     };
     for (const entry of await customToniesStore.list()) add(entry["pic"], String(entry["model"] ?? ""));
-    for (const row of catalogRepo.list()) add(row.originalEntry?.["pic"], `Sicherung ${row.model}`);
+    for (const row of catalogRepo.list()) add(row.originalEntry?.["pic"], `backup ${row.model}`);
     return used;
 };
 
@@ -40,16 +40,16 @@ customImagesRoutes.post("/custom-images", async (c) => {
     try {
         form = await c.req.formData();
     } catch {
-        throw badRequest("Erwartet wird multipart/form-data mit dem Feld 'file'.");
+        throw badRequest("Expected multipart/form-data with the field 'file'.");
     }
 
     const file = form.get("file");
     if (!(file instanceof File)) {
-        throw badRequest("Feld 'file' fehlt oder ist keine Datei.");
+        throw badRequest("Field 'file' is missing or is not a file.");
     }
 
-    // Reason: der Client darf einen Wunschnamen mitgeben (z. B. den Modellschluessel),
-    // sonst nehmen wir den Namen der hochgeladenen Datei.
+    // Reason: the client may pass a preferred name (e.g. the model key),
+    // otherwise we use the name of the uploaded file.
     const wanted = form.get("name");
     const name = typeof wanted === "string" && wanted.trim() !== "" ? wanted : file.name;
 
@@ -59,8 +59,8 @@ customImagesRoutes.post("/custom-images", async (c) => {
 
 customImagesRoutes.delete("/custom-images/:name", async (c) => {
     const users = (await usage()).get(c.req.param("name") ?? "") ?? [];
-    if (users.length > 0) throw conflict(`Bild wird noch verwendet: ${users.join(", ")}.`);
+    if (users.length > 0) throw conflict(`Image is still in use: ${users.join(", ")}.`);
     const removed = await imageStore.remove(c.req.param("name") ?? "");
-    if (!removed) throw notFound(`Kein Bild '${c.req.param("name")}'.`);
+    if (!removed) throw notFound(`No image '${c.req.param("name")}'.`);
     return c.body(null, 204);
 });

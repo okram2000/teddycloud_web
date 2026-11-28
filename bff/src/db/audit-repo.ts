@@ -1,8 +1,8 @@
 /**
- * Audit-Log: wer hat wann was Folgenreiches getan (Loeschen, Uploads, Zuweisungen).
+ * Audit log: who did something consequential, and when (deletes, uploads, assignments).
  *
- * Nur anhaengen, nie aendern. Der Benutzername wird mitgeschrieben, damit der
- * Eintrag auch nach dem Loeschen des Kontos lesbar bleibt.
+ * Append only, never modify. The username is stored as well so the entry stays
+ * readable after the account has been deleted.
  */
 
 import type { Database } from "bun:sqlite";
@@ -43,7 +43,7 @@ export const auditRepo = {
         );
     },
 
-    /** Neueste zuerst. */
+    /** Newest first. */
     list(limit = 100, db: Database = getDb()): AuditEntry[] {
         const rows = db.query("SELECT * FROM audit_log ORDER BY id DESC LIMIT ?").all(limit) as AuditRow[];
         return rows.map((row) => ({

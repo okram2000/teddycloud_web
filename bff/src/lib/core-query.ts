@@ -1,25 +1,25 @@
 /**
- * Query-Parameter so lesen, wie der Core sie liest (ADR 0003).
+ * Reads query parameters the same way the core reads them (ADR 0003).
  *
- * Der Core sucht einen Schluessel per strstr (src/src/server_helpers.c:106):
- * das erste Vorkommen des Schluessels *irgendwo* im Query-String, auf das ein
- * "=" folgt - also findet "special" auch "xspecial=...". URLSearchParams sieht
- * dort einen anderen Parameter. Entscheidet der BFF mit URLSearchParams, der
- * Core aber mit strstr, laesst sich die Pruefung mit "?xspecial=content&special=library"
- * umgehen. Deshalb hier dieselbe Suche, dieselbe Dekodierung (urldecode, "+" ist
- * Leerzeichen) und dieselben Puffergrenzen.
+ * The core looks up a key via strstr (src/src/server_helpers.c:106): the first
+ * occurrence of the key *anywhere* in the query string that is followed by
+ * "=" - so "special" also matches "xspecial=...". URLSearchParams sees a
+ * different parameter there. If the BFF decided with URLSearchParams but the
+ * core with strstr, the check could be bypassed with "?xspecial=content&special=library".
+ * Hence the same search, the same decoding (urldecode, "+" is a space) and
+ * the same buffer limits here.
  */
 
 const encoder = new TextEncoder();
 const strictUtf8 = new TextDecoder("utf-8", { fatal: true });
 
-/** Groesse des Zwischenpuffers in queryGetMulti (Rohwert vor dem Dekodieren). */
+/** Size of the intermediate buffer in queryGetMulti (raw value before decoding). */
 const RAW_BUFFER = 1024;
 
 export interface CoreQueryValue {
-    /** Wert, wie ihn der Core sieht (bei truncated: gekuerzt wie im Core). */
+    /** Value as the core sees it (if truncated: shortened as in the core). */
     value: string;
-    /** true, wenn der Core den Wert abgeschnitten hat oder er kein gueltiges UTF-8 ist. */
+    /** true if the core truncated the value or it is not valid UTF-8. */
     truncated: boolean;
 }
 
@@ -32,12 +32,12 @@ const indexOfBytes = (haystack: Uint8Array, needle: Uint8Array, from: number): n
     Buffer.from(haystack.buffer, haystack.byteOffset, haystack.byteLength).indexOf(Buffer.from(needle), from);
 
 /**
- * Liest einen Parameter wie queryGet des Cores.
+ * Reads a parameter like the core's queryGet.
  *
- * @param query Query-String ohne "?" (bzw. ein Formular-Body).
- * @param key Schluessel.
- * @param destMax Groesse des Zielpuffers im Core (inkl. NUL), z. B. 16 fuer overlay.
- * @returns null, wenn der Core den Schluessel nicht findet.
+ * @param query Query string without "?" (or a form body).
+ * @param key Key.
+ * @param destMax Size of the target buffer in the core (including NUL), e.g. 16 for overlay.
+ * @returns null if the core does not find the key.
  */
 export const coreQueryGet = (query: string, key: string, destMax: number): CoreQueryValue | null => {
     const bytes = encoder.encode(query);
@@ -69,7 +69,7 @@ export const coreQueryGet = (query: string, key: string, destMax: number): CoreQ
             }
         }
         if (i < raw.length) truncated = true;
-        // Reason: der Core kopiert bis zum ersten NUL - ein %00 kuerzt den Wert.
+        // Reason: the core copies up to the first NUL - a %00 truncates the value.
         const nul = out.indexOf(0);
         const decoded = Uint8Array.from(nul < 0 ? out : out.slice(0, nul));
         if (nul >= 0) truncated = true;
@@ -81,6 +81,6 @@ export const coreQueryGet = (query: string, key: string, destMax: number): CoreQ
     }
 };
 
-/** Wert oder "" (nicht gesetzt); fuer Schalter wie special/overlay. */
+/** Value or "" (not set); for switches like special/overlay. */
 export const coreQueryString = (query: string, key: string, destMax: number): string =>
     coreQueryGet(query, key, destMax)?.value ?? "";

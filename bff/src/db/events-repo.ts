@@ -1,18 +1,18 @@
 /**
- * Protokoll der Besitz-Ereignisse: automatische Zuordnung, fremder Tonie auf
- * einer Box, Umhaengen durch den Admin. Die UI zeigt offene Eintraege als
- * Hinweis an, bis sie bestaetigt werden.
+ * Log of ownership events: automatic assignment, someone else's tonie on a
+ * box, reassignment by the admin. The UI shows open entries as notices until
+ * they are acknowledged.
  */
 
 import type { Database } from "bun:sqlite";
 import { getDb } from "./database.ts";
 
 /**
- * - auto_assigned: Tonie ohne Besitzer stand auf Box -> tonieOwner = boxOwner = Box-Besitzer.
- * - foreign_tonie: Tonie von tonieOwner stand auf Box von boxOwner, nichts geaendert.
- * - reassigned:    Admin hat umgehaengt; tonieOwner = neuer Besitzer (null = keiner),
- *                  boxOwner = **vorheriger** Besitzer, boxId leer. So sehen beide
- *                  Beteiligten den Eintrag ueber denselben Besitzer-Filter.
+ * - auto_assigned: tonie without owner was on a box -> tonieOwner = boxOwner = box owner.
+ * - foreign_tonie: tonie of tonieOwner was on a box of boxOwner, nothing changed.
+ * - reassigned:    admin reassigned it; tonieOwner = new owner (null = none),
+ *                  boxOwner = **previous** owner, boxId empty. This way both
+ *                  parties see the entry through the same owner filter.
  */
 export type EventKind = "auto_assigned" | "foreign_tonie" | "reassigned";
 
@@ -74,7 +74,7 @@ export interface RecordEventInput {
 }
 
 export interface ListEventsFilter {
-    /** Nur Ereignisse, die diesen Besitzer betreffen (als Tonie- oder Box-Besitzer). */
+    /** Only events concerning this owner (as tonie or box owner). */
     ownerId?: number;
     openOnly?: boolean;
     limit?: number;
@@ -82,11 +82,11 @@ export interface ListEventsFilter {
 
 export const eventsRepo = {
     /**
-     * Protokolliert ein Ereignis.
+     * Records an event.
      *
-     * Reason: ein Kind stellt denselben fremden Tonie gern zehnmal hintereinander
-     * auf dieselbe Box. Statt zehn Hinweisen zaehlt ein offener Eintrag gleicher
-     * Art (Tonie + Box) hoch.
+     * Reason: a child likes to put the same foreign tonie on the same box ten
+     * times in a row. Instead of ten notices, an open entry of the same kind
+     * (tonie + box) is counted up.
      */
     record(input: RecordEventInput, db: Database = getDb()): OwnershipEvent {
         const stamp = new Date().toISOString();

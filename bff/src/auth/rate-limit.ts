@@ -1,9 +1,9 @@
 /**
- * Fehlversuche je Client-IP, im Speicher.
+ * Failed attempts per client IP, in memory.
  *
- * Ergaenzt die Kontosperre (users.locked_until): die sperrt einen Namen, dieses
- * Limit bremst das Durchprobieren vieler Namen von einer Adresse. Bewusst nicht
- * persistent - ein BFF-Neustart setzt es zurueck, die Kontosperre bleibt.
+ * Complements the account lockout (users.locked_until): that locks one name, this
+ * limit slows down trying many names from one address. Deliberately not
+ * persistent - a BFF restart resets it, the account lockout remains.
  */
 
 interface Bucket {
@@ -27,7 +27,7 @@ export class FailureLimiter {
         return bucket;
     }
 
-    /** true, wenn von dieser Adresse aktuell keine Versuche mehr angenommen werden. */
+    /** true if no further attempts are currently accepted from this address. */
     isBlocked(key: string, now = Date.now()): boolean {
         return this.prune(key, now).failures.length >= this.maxFailures();
     }

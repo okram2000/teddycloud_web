@@ -1,15 +1,15 @@
 /**
- * Eigene Library-Dateien (ADR 0003).
+ * Own library files (ADR 0003).
  *
- *   GET    /api/v2/library/files?dir=/ordner        Eigentuemer-Eintraege im Verzeichnis
- *   GET    /api/v2/library/file/usage?path=/a.taf   wem gehoert sie, welche Tonies spielen sie
+ *   GET    /api/v2/library/files?dir=/folder        Owner entries in the directory
+ *   GET    /api/v2/library/file/usage?path=/a.taf   who owns it, which Tonies play it
  *   DELETE /api/v2/library/file?path=/a.taf[&unassign=1]
- *   PUT    /api/v2/library/file/owner?path=/a.taf   { ownerId: number | null }   nur Admin
- *   GET    /api/v2/audit?limit=100                                              nur Admin
+ *   PUT    /api/v2/library/file/owner?path=/a.taf   { ownerId: number | null }   admin only
+ *   GET    /api/v2/audit?limit=100                                              admin only
  *
- * Rechte: bff-policy.ts prueft den Eigentuemer schon vor dem Handler, hier wird
- * er noch einmal geprueft (Verteidigung in der Tiefe). Benutzer sehen nur ihre
- * eigenen Eintraege und fremde Tonies nur als Anzahl.
+ * Permissions: bff-policy.ts already checks the owner before the handler; here it
+ * is checked once more (defense in depth). Users only see their own entries,
+ * and other users' Tonies only as a count.
  */
 
 import { Hono, type Context } from "hono";
@@ -25,7 +25,7 @@ import { badRequest, notFound } from "../lib/http-errors.ts";
 
 const queryPath = (c: Context<AppEnv>, key = "path"): string => {
     const path = normalizeLibraryPath(c.req.query(key) ?? "");
-    if (path === null) throw badRequest("Ungueltiger Pfad.");
+    if (path === null) throw badRequest("Invalid path.");
     return path;
 };
 
@@ -37,7 +37,7 @@ libraryFilesRoutes.get("/library/files", (c) => {
     const user = currentUser(c);
     const raw = c.req.query("dir") ?? "/";
     const dir = raw.split("/").every((segment) => segment === "") ? "/" : normalizeLibraryPath(raw);
-    if (dir === null) throw badRequest("Ungueltiges Verzeichnis.");
+    if (dir === null) throw badRequest("Invalid directory.");
     const files = libraryFilesRepo.listInDir(dir, isAdmin(user) ? undefined : user.ownerId);
     return c.json({
         dir,
@@ -56,7 +56,7 @@ libraryFilesRoutes.get("/library/files", (c) => {
 libraryFilesRoutes.get("/library/file/usage", async (c) => {
     const user = currentUser(c);
     const path = queryPath(c);
-    if (!(await fileExists(path))) throw notFound(`Keine Datei ${path} in der Library.`);
+    if (!(await fileExists(path))) throw notFound(`No file ${path} in the library.`);
     const owner = libraryFilesRepo.get(path);
     const usages = await findUsages(path);
     const foreign = foreignUsages(user, usages);
@@ -76,7 +76,7 @@ libraryFilesRoutes.get("/library/file/usage", async (c) => {
 libraryFilesRoutes.delete("/library/file", async (c) => {
     const user = currentUser(c);
     const path = queryPath(c);
-    if (!ownsFile(user, path)) throw forbidden("Diese Datei hast du nicht hochgeladen.");
+    if (!ownsFile(user, path)) throw forbidden("You did not upload this file.");
     const unassign = c.req.query("unassign") === "1" || c.req.query("unassign") === "true";
     const unassigned = await deleteLibraryFile(user, path, unassign);
     return c.json({ path, unassigned });
@@ -86,11 +86,11 @@ libraryFilesRoutes.put("/library/file/owner", async (c) => {
     const user = currentUser(c);
     const path = queryPath(c);
     const { ownerId } = await parseBody(c, ownerSchema);
-    if (!(await fileExists(path))) throw notFound(`Keine Datei ${path} in der Library.`);
+    if (!(await fileExists(path))) throw notFound(`No file ${path} in the library.`);
     if (ownerId === null) {
         libraryFilesRepo.remove(path);
     } else {
-        if (ownersRepo.get(ownerId) === null) throw notFound(`Kein Besitzer ${ownerId}.`);
+        if (ownersRepo.get(ownerId) === null) throw notFound(`No owner ${ownerId}.`);
         libraryFilesRepo.record(path, ownerId, null, "admin");
     }
     auditRepo.log(user, "library.owner", path, { ownerId });

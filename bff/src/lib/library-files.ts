@@ -1,10 +1,10 @@
 /**
- * Eigene Library-Dateien loeschen (ADR 0003): Nutzung durch Tonies finden,
- * Zuordnungen entkoppeln, Datei ueber den Core loeschen, protokollieren.
+ * Deleting own library files (ADR 0003): find usage by tonies, detach
+ * assignments, delete the file via the core, write an audit log entry.
  *
- * Reihenfolge mit Absicht: erst die Quellen der Tonies leeren, dann loeschen.
- * Scheitert das Loeschen, spielen die Tonies wieder ihren Originalinhalt - es
- * bleibt nie ein Verweis auf eine Datei, die es nicht mehr gibt.
+ * The order is deliberate: clear the tonies' sources first, then delete.
+ * If the delete fails, the tonies play their original content again - there
+ * is never a reference left to a file that no longer exists.
  */
 
 import type { User } from "../db/users-repo.ts";
@@ -16,14 +16,14 @@ import { coreClient, type CoreTag } from "./core-client.ts";
 import { baseName, parentDir, sourceToLibraryPath } from "./library-path.ts";
 import { conflict, httpError, notFound } from "./http-errors.ts";
 
-/** Ein Tonie, dessen Quelle auf die Datei zeigt. */
+/** A tonie whose source points to the file. */
 export interface FileUsage {
     ruid: string;
-    /** Box-Sicht, in der die Zuordnung gefunden wurde ("" = Standard). */
+    /** Box view in which the assignment was found ("" = default). */
     overlay: string;
-    /** Anzeigename (eigener Name, sonst Serie/Folge, sonst RUID). */
+    /** Display name (custom name, otherwise series/episode, otherwise RUID). */
     name: string;
-    /** Haupt- und Mitbesitzer. */
+    /** Primary owner and co-owners. */
     ownerIds: number[];
 }
 
@@ -36,8 +36,8 @@ const displayName = (tag: CoreTag): string => {
 };
 
 /**
- * Alle Tonies, deren Quelle die Datei ist - ueber die Standardsicht und die
- * Sicht jeder Box (eine Box kann ein eigenes Content-Verzeichnis haben).
+ * All tonies whose source is the file - across the default view and the view
+ * of every box (a box can have its own content directory).
  */
 export const findUsages = async (path: string): Promise<FileUsage[]> => {
     const views = ["", ...(await coreClient.getBoxes()).map((box) => box.ID)];
@@ -52,33 +52,33 @@ export const findUsages = async (path: string): Promise<FileUsage[]> => {
     return [...found.values()];
 };
 
-/** Gibt es die Datei (und ist sie keine Verzeichnis)? */
+/** Does the file exist (and is it not a directory)? */
 export const fileExists = async (path: string): Promise<boolean> =>
     (await coreClient.listLibraryDir(parentDir(path))).some((entry) => entry.name === baseName(path) && !entry.isDir);
 
-/** Darf der Benutzer die Datei loeschen? Admin immer, sonst nur der Eigentuemer. */
+/** May the user delete the file? Admins always, otherwise only the owner. */
 export const ownsFile = (user: User, path: string): boolean =>
     user.role === "admin" || libraryFilesRepo.ownerOf(path) === user.ownerId;
 
-/** Nutzungen durch Tonies, die dem Benutzer weder gehoeren noch mit ihm geteilt sind. */
+/** Usages by tonies that the user neither owns nor has shared with them. */
 export const foreignUsages = (user: User, usages: FileUsage[]): FileUsage[] =>
     user.role === "admin" ? [] : usages.filter((usage) => !usage.ownerIds.includes(user.ownerId));
 
 /**
- * Loescht eine Library-Datei. Die Rechte (Eigentuemer) prueft der Aufrufer.
+ * Deletes a library file. The caller checks permissions (ownership).
  *
- * @param unassign Zuordnungen zu Tonies entfernen; ohne das ist eine genutzte Datei 409.
- * @returns RUIDs der entkoppelten Tonies.
+ * @param unassign Remove assignments to tonies; without it, a file in use yields 409.
+ * @returns RUIDs of the detached tonies.
  */
 export const deleteLibraryFile = async (user: User, path: string, unassign: boolean): Promise<string[]> => {
-    if (!(await fileExists(path))) throw notFound(`Keine Datei ${path} in der Library.`);
+    if (!(await fileExists(path))) throw notFound(`No file ${path} in the library.`);
 
     const usages = await findUsages(path);
     if (foreignUsages(user, usages).length > 0) {
-        throw httpError(409, "used_by_foreign", "Ein fremder Tonie spielt diese Datei - loeschen kann sie nur der Admin.");
+        throw httpError(409, "used_by_foreign", "A tonie owned by someone else plays this file - only an admin can delete it.");
     }
     if (usages.length > 0 && !unassign) {
-        throw httpError(409, "in_use", "Die Datei ist Tonies zugeordnet.", {
+        throw httpError(409, "in_use", "The file is assigned to tonies.", {
             tonies: usages.map(({ ruid, name }) => ({ ruid, name })),
         });
     }
@@ -104,10 +104,10 @@ export const deleteLibraryFile = async (user: User, path: string, unassign: bool
     return usages.map((usage) => usage.ruid);
 };
 
-/** 409, wenn eine Datei schon existiert und nicht dem Benutzer gehoert (Uploads). */
+/** 409 if a file already exists and does not belong to the user (uploads). */
 export const assertMayWrite = async (user: User, path: string): Promise<void> => {
     if (user.role === "admin") return;
     if ((await fileExists(path)) && libraryFilesRepo.ownerOf(path) !== user.ownerId) {
-        throw conflict(`'${baseName(path)}' gibt es dort schon und gehoert dir nicht - bitte einen anderen Namen waehlen.`);
+        throw conflict(`'${baseName(path)}' already exists there and does not belong to you - please choose a different name.`);
     }
 };

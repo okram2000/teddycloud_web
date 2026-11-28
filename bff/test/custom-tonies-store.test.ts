@@ -1,7 +1,7 @@
 /**
- * Der Ownership-Store ist die Stelle, an der die Leitplanken 1, 3, 4 und 5
- * zusammenkommen. Getestet wird deshalb nicht nur das Happy-Path-CRUD, sondern
- * vor allem: was passiert, wenn der Reload-Trigger nicht kommt.
+ * The ownership store is where guardrails 1, 3, 4 and 5 come together. So the
+ * tests cover not just happy-path CRUD but above all what happens when the
+ * reload trigger does not come through.
  */
 
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
@@ -34,192 +34,192 @@ afterEach(async () => {
     await rm(dir, { recursive: true, force: true });
 });
 
-describe("Lesen", () => {
-    test("eine fehlende Datei ist eine leere Liste", async () => {
+describe("reading", () => {
+    test("a missing file is an empty list", async () => {
         expect(await customToniesStore.list()).toEqual([]);
     });
 
-    test("eine leere Datei ist eine leere Liste", async () => {
+    test("an empty file is an empty list", async () => {
         await writeFile(customToniesStore.path(), "");
         expect(await customToniesStore.list()).toEqual([]);
     });
 
-    test("'[]' ist eine leere Liste - so legt der Core die Datei an", async () => {
+    test("'[]' is an empty list, which is how the core creates the file", async () => {
         await writeFile(customToniesStore.path(), "[]");
         expect(await customToniesStore.list()).toEqual([]);
     });
 
-    test("kaputtes JSON wird gemeldet, nicht ueberschrieben", async () => {
-        await writeFile(customToniesStore.path(), "[{kaputt");
+    test("broken JSON is reported, not overwritten", async () => {
+        await writeFile(customToniesStore.path(), "[{broken");
         await expect(customToniesStore.list()).rejects.toThrow(CorruptFileError);
-        // Reason: der Inhalt muss unangetastet bleiben - vielleicht hat ihn
-        // jemand von Hand gepflegt und nur einen Tippfehler drin.
-        expect(await readFile(customToniesStore.path(), "utf8")).toBe("[{kaputt");
+        // Reason: the content must stay untouched; maybe someone maintains it
+        // by hand and just has a typo in it.
+        expect(await readFile(customToniesStore.path(), "utf8")).toBe("[{broken");
     });
 
-    test("ein JSON-Objekt statt eines Arrays wird gemeldet", async () => {
+    test("a JSON object instead of an array is reported", async () => {
         await writeFile(customToniesStore.path(), '{"model":"X"}');
         await expect(customToniesStore.list()).rejects.toThrow(CorruptFileError);
     });
 });
 
-describe("Anlegen", () => {
-    test("legt an, schreibt die Datei und triggert genau einen Reload", async () => {
-        const created = await customToniesStore.create(entry("EIGEN-1", { title: "Testtitel" }));
+describe("creating", () => {
+    test("creates, writes the file and triggers exactly one reload", async () => {
+        const created = await customToniesStore.create(entry("CUSTOM-1", { title: "Test title" }));
 
-        expect(created["model"]).toBe("EIGEN-1");
+        expect(created["model"]).toBe("CUSTOM-1");
         expect(await fileContent()).toEqual([created]);
         expect(core.reloadCount).toBe(1);
     });
 
-    test("haengt an bestehende Eintraege an, statt sie zu ersetzen", async () => {
-        await customToniesStore.create(entry("EIGEN-1"));
-        await customToniesStore.create(entry("EIGEN-2"));
+    test("appends to existing entries instead of replacing them", async () => {
+        await customToniesStore.create(entry("CUSTOM-1"));
+        await customToniesStore.create(entry("CUSTOM-2"));
 
         const content = (await fileContent()) as Record<string, unknown>[];
-        expect(content.map((e) => e["model"])).toEqual(["EIGEN-1", "EIGEN-2"]);
+        expect(content.map((e) => e["model"])).toEqual(["CUSTOM-1", "CUSTOM-2"]);
     });
 
-    test("weist einen doppelten Modellschluessel ab, ohne zu schreiben", async () => {
-        await customToniesStore.create(entry("EIGEN-1"));
-        const reloadsVorher = core.reloadCount;
+    test("rejects a duplicate model key without writing", async () => {
+        await customToniesStore.create(entry("CUSTOM-1"));
+        const reloadsBefore = core.reloadCount;
 
-        await expect(customToniesStore.create(entry("EIGEN-1"))).rejects.toThrow(DuplicateModelError);
-        expect(core.reloadCount).toBe(reloadsVorher);
+        await expect(customToniesStore.create(entry("CUSTOM-1"))).rejects.toThrow(DuplicateModelError);
+        expect(core.reloadCount).toBe(reloadsBefore);
         expect((await fileContent()) as unknown[]).toHaveLength(1);
     });
 
-    test("laesst von Hand gepflegte Eintraege in Ruhe", async () => {
+    test("leaves hand-maintained entries alone", async () => {
         await writeFile(
             customToniesStore.path(),
-            JSON.stringify([{ model: "VON-HAND", title: "alt", eigenesFeld: "bleibt" }])
+            JSON.stringify([{ model: "BY-HAND", title: "old", customField: "stays" }])
         );
 
-        await customToniesStore.create(entry("EIGEN-1"));
+        await customToniesStore.create(entry("CUSTOM-1"));
 
         const content = (await fileContent()) as Record<string, unknown>[];
-        expect(content[0]?.["eigenesFeld"]).toBe("bleibt");
+        expect(content[0]?.["customField"]).toBe("stays");
         expect(content).toHaveLength(2);
     });
 });
 
-describe("Aendern und Loeschen", () => {
-    test("aendert einzelne Felder und laesst den Rest stehen", async () => {
-        await customToniesStore.create(entry("EIGEN-1", { title: "alt", series: "Serie" }));
-        const updated = await customToniesStore.update("EIGEN-1", { title: "neu" });
+describe("updating and deleting", () => {
+    test("changes individual fields and keeps the rest", async () => {
+        await customToniesStore.create(entry("CUSTOM-1", { title: "old", series: "Series" }));
+        const updated = await customToniesStore.update("CUSTOM-1", { title: "new" });
 
-        expect(updated["title"]).toBe("neu");
-        expect(updated["series"]).toBe("Serie");
+        expect(updated["title"]).toBe("new");
+        expect(updated["series"]).toBe("Series");
     });
 
-    test("behaelt unbekannte Felder beim Aendern", async () => {
-        await writeFile(customToniesStore.path(), JSON.stringify([{ model: "VON-HAND", eigenesFeld: 42 }]));
-        const updated = await customToniesStore.update("VON-HAND", { title: "jetzt mit Titel" });
+    test("keeps unknown fields when updating", async () => {
+        await writeFile(customToniesStore.path(), JSON.stringify([{ model: "BY-HAND", customField: 42 }]));
+        const updated = await customToniesStore.update("BY-HAND", { title: "now with a title" });
 
-        expect(updated["eigenesFeld"]).toBe(42);
-        expect(updated["title"]).toBe("jetzt mit Titel");
+        expect(updated["customField"]).toBe(42);
+        expect(updated["title"]).toBe("now with a title");
     });
 
-    test("meldet ein unbekanntes Modell beim Aendern", async () => {
-        await expect(customToniesStore.update("GIBTSNICHT", { title: "x" })).rejects.toThrow(UnknownModelError);
+    test("reports an unknown model when updating", async () => {
+        await expect(customToniesStore.update("DOES-NOT-EXIST", { title: "x" })).rejects.toThrow(UnknownModelError);
     });
 
-    test("loescht und triggert einen Reload", async () => {
-        await customToniesStore.create(entry("EIGEN-1"));
-        await customToniesStore.create(entry("EIGEN-2"));
-        const reloadsVorher = core.reloadCount;
+    test("deletes and triggers a reload", async () => {
+        await customToniesStore.create(entry("CUSTOM-1"));
+        await customToniesStore.create(entry("CUSTOM-2"));
+        const reloadsBefore = core.reloadCount;
 
-        await customToniesStore.remove("EIGEN-1");
+        await customToniesStore.remove("CUSTOM-1");
 
         const content = (await fileContent()) as Record<string, unknown>[];
-        expect(content.map((e) => e["model"])).toEqual(["EIGEN-2"]);
-        expect(core.reloadCount).toBe(reloadsVorher + 1);
+        expect(content.map((e) => e["model"])).toEqual(["CUSTOM-2"]);
+        expect(core.reloadCount).toBe(reloadsBefore + 1);
     });
 
-    test("meldet ein unbekanntes Modell beim Loeschen", async () => {
-        await expect(customToniesStore.remove("GIBTSNICHT")).rejects.toThrow(UnknownModelError);
+    test("reports an unknown model when deleting", async () => {
+        await expect(customToniesStore.remove("DOES-NOT-EXIST")).rejects.toThrow(UnknownModelError);
     });
 });
 
-describe("Reload-Trigger als Teil des Write-Erfolgs (Leitplanke 4)", () => {
-    test("nimmt das Anlegen zurueck, wenn der Reload scheitert", async () => {
+describe("reload trigger as part of write success (guardrail 4)", () => {
+    test("rolls back a create when the reload fails", async () => {
         core.failReload = true;
 
-        await expect(customToniesStore.create(entry("EIGEN-1"))).rejects.toThrow(CoreError);
+        await expect(customToniesStore.create(entry("CUSTOM-1"))).rejects.toThrow(CoreError);
 
-        // Die Datei gab es vorher nicht - sie darf danach auch nicht existieren.
+        // The file did not exist before, so it must not exist afterwards either.
         expect(await customToniesStore.list()).toEqual([]);
     });
 
-    test("nimmt eine Aenderung zurueck, wenn der Reload scheitert", async () => {
-        await customToniesStore.create(entry("EIGEN-1", { title: "original" }));
-        const vorher = await fileContent();
+    test("rolls back an update when the reload fails", async () => {
+        await customToniesStore.create(entry("CUSTOM-1", { title: "original" }));
+        const before = await fileContent();
 
         core.failReload = true;
-        await expect(customToniesStore.update("EIGEN-1", { title: "verpfuscht" })).rejects.toThrow(CoreError);
+        await expect(customToniesStore.update("CUSTOM-1", { title: "botched" })).rejects.toThrow(CoreError);
 
-        expect(await fileContent()).toEqual(vorher);
+        expect(await fileContent()).toEqual(before);
     });
 
-    test("nimmt ein Loeschen zurueck, wenn der Reload scheitert", async () => {
-        await customToniesStore.create(entry("EIGEN-1"));
-        const vorher = await fileContent();
+    test("rolls back a delete when the reload fails", async () => {
+        await customToniesStore.create(entry("CUSTOM-1"));
+        const before = await fileContent();
 
         core.failReload = true;
-        await expect(customToniesStore.remove("EIGEN-1")).rejects.toThrow(CoreError);
+        await expect(customToniesStore.remove("CUSTOM-1")).rejects.toThrow(CoreError);
 
-        expect(await fileContent()).toEqual(vorher);
+        expect(await fileContent()).toEqual(before);
     });
 
-    test("meldet einen nicht erreichbaren Core als Fehler und rollt zurueck", async () => {
-        await customToniesStore.create(entry("EIGEN-1", { title: "original" }));
-        const vorher = await fileContent();
+    test("reports an unreachable core as an error and rolls back", async () => {
+        await customToniesStore.create(entry("CUSTOM-1", { title: "original" }));
+        const before = await fileContent();
 
         core.stop();
-        await expect(customToniesStore.update("EIGEN-1", { title: "neu" })).rejects.toThrow(CoreError);
+        await expect(customToniesStore.update("CUSTOM-1", { title: "new" })).rejects.toThrow(CoreError);
 
-        expect(await fileContent()).toEqual(vorher);
+        expect(await fileContent()).toEqual(before);
     });
 
-    test("laesst nach erfolgreichem Write keine Backups liegen", async () => {
-        await customToniesStore.create(entry("EIGEN-1"));
-        await customToniesStore.update("EIGEN-1", { title: "x" });
+    test("leaves no backups behind after a successful write", async () => {
+        await customToniesStore.create(entry("CUSTOM-1"));
+        await customToniesStore.update("CUSTOM-1", { title: "x" });
 
         const backups = await readdir(join(dir, "bffdata", "backups")).catch(() => []);
         expect(backups).toEqual([]);
     });
 });
 
-describe("Nebenlaeufigkeit (Leitplanke 5)", () => {
-    test("parallele Anlage-Requests verlieren keinen Eintrag", async () => {
+describe("concurrency (guardrail 5)", () => {
+    test("parallel create requests lose no entry", async () => {
         const models = Array.from({ length: 12 }, (_, i) => `PARALLEL-${i}`);
 
         await Promise.all(models.map((model) => customToniesStore.create(entry(model))));
 
         const content = (await fileContent()) as Record<string, unknown>[];
-        // Reason: ohne Lock wuerde jeder Request denselben Ausgangsstand lesen
-        // und die Datei am Ende nur einen Eintrag enthalten (lost update).
+        // Reason: without the lock every request would read the same initial state
+        // and the file would end up with only one entry (lost update).
         expect(content).toHaveLength(12);
         expect(new Set(content.map((e) => e["model"])).size).toBe(12);
     });
 
-    test("paralleles Anlegen und Loeschen fuehrt zu einem konsistenten Endstand", async () => {
-        await customToniesStore.create(entry("BLEIBT"));
+    test("parallel create and delete lead to a consistent final state", async () => {
+        await customToniesStore.create(entry("KEEP"));
 
         await Promise.all([
-            customToniesStore.create(entry("NEU-1")),
-            customToniesStore.create(entry("NEU-2")),
-            customToniesStore.remove("BLEIBT"),
+            customToniesStore.create(entry("NEW-1")),
+            customToniesStore.create(entry("NEW-2")),
+            customToniesStore.remove("KEEP"),
         ]);
 
         const content = (await fileContent()) as Record<string, unknown>[];
-        expect(content.map((e) => e["model"]).sort()).toEqual(["NEU-1", "NEU-2"]);
+        expect(content.map((e) => e["model"]).sort()).toEqual(["NEW-1", "NEW-2"]);
     });
 
-    test("die Datei ist zu jedem Zeitpunkt gueltiges JSON", async () => {
+    test("the file is valid JSON at all times", async () => {
         const writes = Array.from({ length: 15 }, (_, i) => customToniesStore.create(entry(`RACE-${i}`)));
 
-        // Waehrend geschrieben wird, immer wieder lesen - so wie es der Core tut.
+        // Keep reading while writes happen, just like the core does.
         const reads = Array.from({ length: 40 }, async () => {
             await Bun.sleep(1);
             return customToniesStore.list();

@@ -1,18 +1,18 @@
 /**
- * Anmelde-Helfer fuer API-Tests: Konten anlegen, Session-Cookie holen und eine
- * App-Huelle, die das Cookie an jede Anfrage haengt.
+ * Login helpers for API tests: create accounts, obtain a session cookie, and an
+ * app wrapper that attaches the cookie to every request.
  */
 
 import type { Hono } from "hono";
 import { usersRepo, type Role, type User } from "../../src/db/users-repo.ts";
 import { ipLimiter } from "../../src/auth/login.ts";
 
-export const TEST_PASSWORD = "test-passwort-123";
+export const TEST_PASSWORD = "test-password-123";
 
 /**
- * Reason: mit den Produktionsparametern (19 MiB) kostet jeder Login ~80 ms -
- * bei der Rechte-Matrix ueber hundert Mal. Fuer Tests reicht argon2id mit
- * minimalem Aufwand; verify liest die Parameter aus dem Hash selbst.
+ * Reason: with the production parameters (19 MiB) every login costs ~80 ms,
+ * and the permission matrix logs in more than a hundred times. For tests,
+ * argon2id with minimal cost is enough; verify reads the parameters from the hash itself.
  */
 let cachedHash: Promise<string> | null = null;
 
@@ -21,15 +21,15 @@ export interface TestAccount {
     cookie: string;
 }
 
-/** Minimal-Schnittstelle, die Tests von der App brauchen. */
+/** Minimal interface the tests need from the app. */
 export interface RequestTarget {
     request: (input: string | Request, init?: RequestInit) => Promise<Response>;
 }
 
 /**
- * Legt ein Konto an und meldet es ueber die echte Login-Route an.
+ * Creates an account and logs it in through the real login route.
  *
- * @returns Konto und Cookie-Header-Wert ("teddy_session=...").
+ * @returns Account and cookie header value ("teddy_session=...").
  */
 export const createAccount = async (
     app: Hono<any>,
@@ -47,13 +47,13 @@ export const createAccount = async (
             body: JSON.stringify({ username, password: TEST_PASSWORD }),
         })
     );
-    if (response.status !== 200) throw new Error(`Login fuer ${username} scheiterte: ${response.status}`);
+    if (response.status !== 200) throw new Error(`Login for ${username} failed: ${response.status}`);
     const setCookie = response.headers.get("set-cookie") ?? "";
     const cookie = setCookie.split(";")[0] ?? "";
     return { user, cookie };
 };
 
-/** Haengt das Cookie an jede Anfrage. Ohne Cookie: unveraendert durchreichen. */
+/** Attaches the cookie to every request. Without a cookie: pass through unchanged. */
 export const asAccount = (app: Hono<any>, cookie: string | null): RequestTarget => ({
     request: (input, init) => {
         const request = typeof input === "string" ? new Request(`http://bff${input}`, init) : input;

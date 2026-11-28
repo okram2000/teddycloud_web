@@ -1,12 +1,12 @@
 /**
- * Absicherung der rohen Core-API (ADR 0002, Entscheidung 2).
+ * Protection of the raw core API (ADR 0002, decision 2).
  *
- *   GET /api/v2/auth/forward   Ziel von Caddy forward_auth fuer jede Core-Anfrage
- *   GET /api/getTagIndex       wie der Core, aber nach Besitz gefiltert
- *   GET /api/getBoxes          wie der Core, aber nach Box-Besitz gefiltert
+ *   GET /api/v2/auth/forward   Target of Caddy forward_auth for every core request
+ *   GET /api/getTagIndex       like the core, but filtered by ownership
+ *   GET /api/getBoxes          like the core, but filtered by box ownership
  *
- * Die beiden gefilterten Endpunkte behalten Pfad und Antwortform des Cores -
- * Caddy leitet sie an den BFF statt an den Core, das Frontend merkt davon nichts.
+ * The two filtered endpoints keep the core's path and response shape -
+ * Caddy routes them to the BFF instead of the core; the frontend doesn't notice.
  */
 
 import { Hono } from "hono";
@@ -28,13 +28,13 @@ coreGateRoutes.get("/api/v2/auth/forward", (c) => {
     const method = c.req.header("x-forwarded-method") ?? "";
     const uri = c.req.header("x-forwarded-uri") ?? "";
     if (method === "" || uri === "") {
-        throw httpError(400, "bad_forward", "X-Forwarded-Method und X-Forwarded-Uri fehlen.");
+        throw httpError(400, "bad_forward", "X-Forwarded-Method and X-Forwarded-Uri are missing.");
     }
-    // Reason: Caddy reicht die Original-Header durch - also auch Origin. Die
-    // CSRF-Pruefung muss hier mit der *urspruenglichen* Methode laufen, der
-    // forward-Aufruf selbst ist ja immer ein GET.
+    // Reason: Caddy passes the original headers through - including Origin. The
+    // CSRF check here must use the *original* method, since the forward call
+    // itself is always a GET.
     if (!originAllowed(method, c.req.header("origin"))) {
-        throw httpError(403, "origin_rejected", "Anfrage von fremdem Origin abgewiesen.");
+        throw httpError(403, "origin_rejected", "Request from foreign origin rejected.");
     }
 
     const user = c.get("user");
@@ -55,7 +55,7 @@ coreGateRoutes.get("/api/getTagIndex", async (c) => {
     const body = await coreClient.getRawJson<{ tags?: { ruid?: string }[] }>(`/api/getTagIndex${query}`);
     if (isAdmin(user)) return c.json(body);
 
-    // Nicht zugeordnete und fremde Figuren sieht nur der Admin.
+    // Only the admin sees unassigned figures and those of others.
     const own = new Set(ownersRepo.listToniesForOwner(user.ownerId));
     return c.json({ ...body, tags: (body.tags ?? []).filter((tag) => own.has((tag.ruid ?? "").toLowerCase())) });
 });

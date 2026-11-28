@@ -1,6 +1,6 @@
 /**
- * Automatische Zuordnung "Tonie auf Box" (ADR 0002, Entscheidung 3):
- * Regel, Poller gegen einen simulierten Core und die Box-/Hinweis-Routen.
+ * Automatic "tonie on box" assignment (ADR 0002, decision 3):
+ * rule, poller against a simulated core, and the box/notice routes.
  */
 
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
@@ -33,9 +33,9 @@ beforeEach(async () => {
     core = startFakeCore();
     core.tags = [NEW_TONIE, BENS_TONIE].map((ruid) => ({ ruid, uid: ruid }));
     core.boxes = [
-        { ID: "AA11", commonName: "aa11", boxName: "Annas Box", boxModel: "1" },
-        { ID: "BB22", commonName: "bb22", boxName: "Bens Box", boxModel: "1" },
-        { ID: "CC33", commonName: "cc33", boxName: "Gaestebox", boxModel: "1" },
+        { ID: "AA11", commonName: "aa11", boxName: "Anna's box", boxModel: "1" },
+        { ID: "BB22", commonName: "bb22", boxName: "Ben's box", boxModel: "1" },
+        { ID: "CC33", commonName: "cc33", boxName: "Guest box", boxModel: "1" },
     ];
     for (const box of core.boxes) {
         core.settings.set(`internal.last_ruid|${box.ID}`, "ffffffffffffffff");
@@ -46,7 +46,7 @@ beforeEach(async () => {
     Bun.env.BFF_CORS_ORIGIN = "*";
     freshDb();
     app = createApp();
-    admin = asAccount(app, (await createAccount(app, "chef", "admin")).cookie);
+    admin = asAccount(app, (await createAccount(app, "boss", "admin")).cookie);
     anna = await createAccount(app, "anna");
     ben = await createAccount(app, "ben");
     boxesRepo.setOwner("AA11", anna.user.ownerId);
@@ -59,14 +59,14 @@ afterEach(async () => {
     await rm(dir, { recursive: true, force: true });
 });
 
-describe("Regel handlePlacement", () => {
-    test("neuer Tonie bekommt den Besitzer der Box", () => {
+describe("handlePlacement rule", () => {
+    test("a new tonie gets the owner of the box", () => {
         const outcome = handlePlacement("AA11", NEW_TONIE);
         expect(outcome.action).toBe("assigned");
         expect(ownersRepo.getForTonie(NEW_TONIE)?.id).toBe(anna.user.ownerId);
     });
 
-    test("fremder Tonie wird nicht umgehaengt, nur protokolliert", () => {
+    test("a foreign tonie is not reassigned, only logged", () => {
         const outcome = handlePlacement("AA11", BENS_TONIE);
         expect(outcome.action).toBe("foreign");
         expect(ownersRepo.getForTonie(BENS_TONIE)?.id).toBe(ben.user.ownerId);
@@ -76,26 +76,26 @@ describe("Regel handlePlacement", () => {
         }
     });
 
-    test("eigener Tonie: nichts passiert", () => {
+    test("own tonie: nothing happens", () => {
         expect(handlePlacement("BB22", BENS_TONIE).action).toBe("already_own");
         expect(eventsRepo.list()).toEqual([]);
     });
 
-    test("geteilter Tonie an der Box des Mitbesitzers: kein Hinweis, Besitz bleibt", () => {
+    test("shared tonie on the co-owner's box: no notice, ownership stays", () => {
         ownersRepo.setSharesForTonie(BENS_TONIE, [anna.user.ownerId]);
         expect(handlePlacement("AA11", BENS_TONIE).action).toBe("already_own");
         expect(ownersRepo.getForTonie(BENS_TONIE)?.id).toBe(ben.user.ownerId);
         expect(eventsRepo.list()).toEqual([]);
     });
 
-    test("Box ohne Besitzer: Tonie bleibt ohne Besitzer", () => {
+    test("box without owner: tonie stays without owner", () => {
         expect(handlePlacement("CC33", NEW_TONIE).action).toBe("box_unowned");
         expect(ownersRepo.getForTonie(NEW_TONIE)).toBeNull();
     });
 });
 
-describe("Poller gegen simulierten Core", () => {
-    test("simuliertes 'Tonie auf Box' ordnet zu, Wiederholung ohne Aenderung tut nichts", async () => {
+describe("poller against a simulated core", () => {
+    test("simulated 'tonie on box' assigns, repeating without change does nothing", async () => {
         core.placeTonie("AA11", NEW_TONIE);
         const first = await pollOnce();
         expect(first).toHaveLength(1);
@@ -105,7 +105,7 @@ describe("Poller gegen simulierten Core", () => {
         expect(await pollOnce()).toEqual([]);
     });
 
-    test("erneutes Auflegen (neuer Zeitstempel) zaehlt fremde Vorkommen hoch", async () => {
+    test("placing again (new timestamp) increments foreign occurrences", async () => {
         core.placeTonie("AA11", BENS_TONIE);
         await pollOnce();
         core.placeTonie("AA11", BENS_TONIE);
@@ -115,39 +115,39 @@ describe("Poller gegen simulierten Core", () => {
         expect(events[0]?.occurrences).toBe(2);
     });
 
-    test("Grossbuchstaben vom Core werden normalisiert", async () => {
+    test("uppercase from the core is normalized", async () => {
         core.placeTonie("AA11", NEW_TONIE.toUpperCase());
         await pollOnce();
         expect(ownersRepo.getForTonie(NEW_TONIE)?.name).toBe("anna");
     });
 
-    test("leerer Wert (ffff...) und Unsinn werden ignoriert", async () => {
+    test("empty value (ffff...) and nonsense are ignored", async () => {
         core.placeTonie("AA11", "ffffffffffffffff");
-        core.placeTonie("BB22", "kein-ruid");
+        core.placeTonie("BB22", "not-a-ruid");
         expect(await pollOnce()).toEqual([]);
     });
 
-    test("kaputtes Overlay einer Box blockiert die anderen nicht", async () => {
+    test("a broken overlay of one box does not block the others", async () => {
         core.settings.delete("internal.last_ruid|CC33");
         core.placeTonie("AA11", NEW_TONIE);
         const results = await pollOnce();
         expect(results.map((r) => r.boxId)).toEqual(["AA11"]);
     });
 
-    test("parallele Aufrufe verarbeiten ein Ereignis nur einmal", async () => {
+    test("parallel calls process an event only once", async () => {
         core.placeTonie("AA11", BENS_TONIE);
         const [a, b] = await Promise.all([pollOnce(), pollOnce()]);
         expect(a).toBe(b);
         expect(eventsRepo.list()[0]?.occurrences).toBe(1);
     });
 
-    test("Core weg: Poll wirft, Zustand bleibt unveraendert", async () => {
+    test("core gone: poll throws, state stays unchanged", async () => {
         core.stop();
         expect(pollOnce()).rejects.toThrow();
     });
 });
 
-describe("Box- und Hinweis-Routen", () => {
+describe("box and notice routes", () => {
     const putOwner = (boxId: string, ownerId: number | null) =>
         new Request(`http://bff/api/v2/boxes/${boxId}/owner`, {
             method: "PUT",
@@ -155,7 +155,7 @@ describe("Box- und Hinweis-Routen", () => {
             body: JSON.stringify({ ownerId }),
         });
 
-    test("Admin setzt Box-Besitzer, unbekannte Box 404, Benutzer 403", async () => {
+    test("admin sets box owner, unknown box 404, user 403", async () => {
         const set = await admin.request(putOwner("CC33", anna.user.ownerId));
         expect(set.status).toBe(200);
         expect(((await set.json()) as any).owner.name).toBe("anna");
@@ -164,7 +164,7 @@ describe("Box- und Hinweis-Routen", () => {
         expect((await asAccount(app, anna.cookie).request(putOwner("CC33", null))).status).toBe(403);
     });
 
-    test("GET /boxes: Admin alle, Benutzer nur eigene, anonym 401", async () => {
+    test("GET /boxes: admin all, user only own, anonymous 401", async () => {
         const all = (await (await admin.request("/api/v2/boxes")).json()) as any;
         expect(all.boxes.map((b: { id: string }) => b.id)).toEqual(["AA11", "BB22", "CC33"]);
         const own = (await (await asAccount(app, anna.cookie).request("/api/v2/boxes")).json()) as any;
@@ -172,7 +172,7 @@ describe("Box- und Hinweis-Routen", () => {
         expect((await asAccount(app, null).request("/api/v2/boxes")).status).toBe(401);
     });
 
-    test("POST /boxes/poll: Admin loest Abfrage aus, Benutzer nicht", async () => {
+    test("POST /boxes/poll: admin triggers a poll, user does not", async () => {
         core.placeTonie("AA11", NEW_TONIE);
         const annaPoll = await asAccount(app, anna.cookie).request(
             new Request("http://bff/api/v2/boxes/poll", { method: "POST" })
@@ -182,7 +182,7 @@ describe("Box- und Hinweis-Routen", () => {
         expect(poll.results[0].outcome.action).toBe("assigned");
     });
 
-    test("Hinweise: beide Beteiligten sehen sie, Dritte nicht; Bestaetigen", async () => {
+    test("notices: both parties see them, third parties do not; acknowledging", async () => {
         handlePlacement("AA11", BENS_TONIE);
         const carl = await createAccount(app, "carl");
         const list = async (cookie: string) =>
@@ -202,13 +202,13 @@ describe("Box- und Hinweis-Routen", () => {
     });
 });
 
-describe("Meldungsliste: Besitzer bleibt, Wechsel nur von Hand", () => {
+describe("notice list: owner stays, change only by hand", () => {
     const events = async (target: RequestTarget) =>
         ((await (await target.request("/api/v2/ownership-events?open=1")).json()) as any).events as any[];
     const transfer = (target: RequestTarget, id: number) =>
         target.request(new Request(`http://bff/api/v2/ownership-events/${id}/transfer`, { method: "POST" }));
 
-    test("neuer Tonie an Annas Box wird Anna zugeordnet, Meldung entsteht", async () => {
+    test("a new tonie on Anna's box is assigned to Anna, a notice is created", async () => {
         core.placeTonie("AA11", NEW_TONIE);
         await pollOnce();
         expect(ownersRepo.getForTonie(NEW_TONIE)?.name).toBe("anna");
@@ -216,8 +216,8 @@ describe("Meldungsliste: Besitzer bleibt, Wechsel nur von Hand", () => {
         expect(list.map((e) => [e.kind, e.tonieUid])).toEqual([["auto_assigned", NEW_TONIE]]);
     });
 
-    test("bekannter Tonie an fremder Box bleibt beim Besitzer, Meldung fuer beide", async () => {
-        // Bens Tonie erst auf Annas, dann auf die Gaestebox: nie ein Besitzerwechsel.
+    test("a known tonie on a foreign box stays with its owner, notice for both", async () => {
+        // Ben's tonie first on Anna's box, then on the guest box: never a change of owner.
         core.placeTonie("AA11", BENS_TONIE);
         await pollOnce();
         expect(ownersRepo.getForTonie(BENS_TONIE)?.name).toBe("ben");
@@ -234,12 +234,12 @@ describe("Meldungsliste: Besitzer bleibt, Wechsel nur von Hand", () => {
         expect(await events(asAccount(app, anna.cookie))).toHaveLength(2);
     });
 
-    test("bisheriger Besitzer gibt ab: Tonie gehoert danach dem Box-Besitzer", async () => {
+    test("previous owner hands over: the tonie then belongs to the box owner", async () => {
         const event = handlePlacement("AA11", BENS_TONIE);
-        if (event.action !== "foreign") throw new Error("erwartet: foreign");
+        if (event.action !== "foreign") throw new Error("expected: foreign");
         const id = event.event.id;
 
-        // Box-Besitzerin allein und Unbeteiligte duerfen nicht.
+        // The box owner alone and uninvolved users may not.
         const carl = await createAccount(app, "carl");
         expect((await transfer(asAccount(app, anna.cookie), id)).status).toBe(403);
         expect((await transfer(asAccount(app, carl.cookie), id)).status).toBe(403);
@@ -250,35 +250,35 @@ describe("Meldungsliste: Besitzer bleibt, Wechsel nur von Hand", () => {
         expect(((await done.json()) as any).owner.name).toBe("anna");
         expect(ownersRepo.getForTonie(BENS_TONIE)?.name).toBe("anna");
 
-        // Meldung erledigt, Wechsel protokolliert mit Akteur.
+        // Notice done, change logged with actor.
         expect(eventsRepo.get(id)?.acknowledgedAt).not.toBeNull();
         const reassigned = eventsRepo.list().find((e) => e.kind === "reassigned");
         expect(reassigned?.tonieOwnerName).toBe("anna");
         expect(reassigned?.boxOwnerName).toBe("ben");
         expect(reassigned?.actorUserId).toBe(ben.user.id);
 
-        // Zweiter Klick auf dieselbe Meldung: Besitzer passt nicht mehr -> 409.
+        // Second click on the same notice: owner no longer matches -> 409.
         expect((await transfer(admin, id)).status).toBe(409);
     });
 
-    test("Admin stellt aus der Meldung um; falsche Meldungsart 409, unbekannt 404", async () => {
+    test("admin reassigns from the notice; wrong notice kind 409, unknown 404", async () => {
         const foreign = handlePlacement("AA11", BENS_TONIE);
         const assigned = handlePlacement("BB22", NEW_TONIE);
-        if (foreign.action !== "foreign" || assigned.action !== "assigned") throw new Error("Vorbedingung");
+        if (foreign.action !== "foreign" || assigned.action !== "assigned") throw new Error("precondition");
 
         expect((await transfer(admin, assigned.event.id)).status).toBe(409);
         expect((await transfer(admin, 999)).status).toBe(404);
         expect((await transfer(admin, foreign.event.id)).status).toBe(200);
         expect(ownersRepo.getForTonie(BENS_TONIE)?.name).toBe("anna");
 
-        // Danach gilt die neue Zuordnung: erneutes Auflegen auf Annas Box ist "eigener Tonie".
+        // Afterwards the new assignment applies: placing it on Anna's box again is "own tonie".
         expect(handlePlacement("AA11", BENS_TONIE).action).toBe("already_own");
-        // ... und auf Bens Box eine neue Meldung, ohne Rueckwechsel.
+        // ... and on Ben's box a new notice, without switching back.
         expect(handlePlacement("BB22", BENS_TONIE).action).toBe("foreign");
         expect(ownersRepo.getForTonie(BENS_TONIE)?.name).toBe("anna");
     });
 
-    test("Admin kann jeden Tonie direkt umhaengen (PUT /tonies/:uid/owner)", async () => {
+    test("admin can reassign any tonie directly (PUT /tonies/:uid/owner)", async () => {
         const put = await admin.request(
             new Request(`http://bff/api/v2/tonies/${BENS_TONIE}/owner`, {
                 method: "PUT",

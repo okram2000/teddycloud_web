@@ -1,6 +1,6 @@
 /**
- * Der Lock ist die einzige Absicherung gegen zwei gleichzeitige read-modify-write
- * Zyklen auf derselben Datei (ADR 0001, Leitplanke 5). Entsprechend genau getestet.
+ * The lock is the only safeguard against two concurrent read-modify-write
+ * cycles on the same file (ADR 0001, guardrail 5), so it is tested thoroughly.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -9,64 +9,64 @@ import { withLock, activeLockCount } from "../src/lib/locks.ts";
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe("withLock", () => {
-    test("serialisiert Zugriffe auf denselben Key", async () => {
+    test("serializes access to the same key", async () => {
         const events: string[] = [];
 
         const task = (name: string, delay: number) =>
-            withLock("datei-a", async () => {
+            withLock("file-a", async () => {
                 events.push(`${name}:start`);
                 await sleep(delay);
-                events.push(`${name}:ende`);
+                events.push(`${name}:end`);
             });
 
-        await Promise.all([task("erst", 30), task("dann", 5)]);
+        await Promise.all([task("first", 30), task("second", 5)]);
 
-        // Ohne Lock waere die Reihenfolge erst:start, dann:start, dann:ende, erst:ende.
-        expect(events).toEqual(["erst:start", "erst:ende", "dann:start", "dann:ende"]);
+        // Without the lock the order would be first:start, second:start, second:end, first:end.
+        expect(events).toEqual(["first:start", "first:end", "second:start", "second:end"]);
     });
 
-    test("laesst verschiedene Keys parallel laufen", async () => {
+    test("lets different keys run in parallel", async () => {
         const events: string[] = [];
 
         await Promise.all([
-            withLock("datei-a", async () => {
+            withLock("file-a", async () => {
                 events.push("a:start");
                 await sleep(20);
-                events.push("a:ende");
+                events.push("a:end");
             }),
-            withLock("datei-b", async () => {
+            withLock("file-b", async () => {
                 events.push("b:start");
                 await sleep(5);
-                events.push("b:ende");
+                events.push("b:end");
             }),
         ]);
 
-        expect(events).toEqual(["a:start", "b:start", "b:ende", "a:ende"]);
+        expect(events).toEqual(["a:start", "b:start", "b:end", "a:end"]);
     });
 
-    test("gibt den Lock auch frei, wenn der Abschnitt wirft", async () => {
+    test("releases the lock even if the section throws", async () => {
         await expect(
-            withLock("datei-c", async () => {
-                throw new Error("kaputt");
+            withLock("file-c", async () => {
+                throw new Error("broken");
             })
-        ).rejects.toThrow("kaputt");
+        ).rejects.toThrow("broken");
 
-        // Der naechste Zugriff darf nicht haengen bleiben.
-        const result = await withLock("datei-c", async () => "geht wieder");
-        expect(result).toBe("geht wieder");
+        // The next access must not hang.
+        const result = await withLock("file-c", async () => "works again");
+        expect(result).toBe("works again");
     });
 
-    test("raeumt die Lock-Tabelle auf, wenn niemand mehr wartet", async () => {
+    test("cleans up the lock table when nobody is waiting anymore", async () => {
         const before = activeLockCount();
-        await withLock("datei-d", async () => sleep(1));
+        await withLock("file-d", async () => sleep(1));
         expect(activeLockCount()).toBe(before);
     });
 
-    test("haelt die Reihenfolge auch bei vielen Wartenden", async () => {
+    test("keeps the order even with many waiters", async () => {
         const order: number[] = [];
         await Promise.all(
             Array.from({ length: 25 }, (_, index) =>
-                withLock("datei-e", async () => {
+                withLock("file-e", async () => {
                     order.push(index);
                     await sleep(1);
                 })

@@ -1,18 +1,18 @@
 /**
- * Besitzer und ihre Zuordnung zu Figuren.
+ * Owners and their assignment to figures.
  *
- * Seit ADR 0002 mit Rechten: schreiben und umhaengen nur Admins
- * (auth/bff-policy.ts), ein Benutzer sieht nur sich selbst und seine Figuren.
+ * Since ADR 0002 with permissions: only admins write and reassign
+ * (auth/bff-policy.ts); a user only sees themselves and their figures.
  *
- *   /api/v2/owners                       Verwaltung
- *   /api/v2/owners/assignments           Alle Zuordnungen fuer die Uebersicht
- *   /api/v2/owners/:id/tonies            Filter "wessen Tonies"
- *   /api/v2/tonies/:uid/owner            Anzeige und Zuweisung an der Figur
- *   /api/v2/tonies/:uid/shares           Mitbesitzer (geteilte Tonies, Schema v6)
+ *   /api/v2/owners                       Management
+ *   /api/v2/owners/assignments           All assignments for the overview
+ *   /api/v2/owners/:id/tonies            Filter "whose Tonies"
+ *   /api/v2/tonies/:uid/owner            Display and assignment on the figure
+ *   /api/v2/tonies/:uid/shares           Co-owners (shared Tonies, schema v6)
  *
- * Bewusst parallel zu routes/categories.ts aufgebaut. Eine Figur hat hoechstens
- * *einen* Hauptbesitzer (skalares PUT); Mitbesitzer kommen als Liste dazu und
- * duerfen an der Figur dasselbe wie der Hauptbesitzer. Teilen darf nur der Admin.
+ * Deliberately structured in parallel to routes/categories.ts. A figure has at most
+ * *one* primary owner (scalar PUT); co-owners are added as a list and may do the
+ * same on the figure as the primary owner. Only the admin may share.
  */
 
 import { Hono } from "hono";
@@ -25,14 +25,14 @@ import { OwnerHasAccountError } from "../db/owners-repo.ts";
 import { eventsRepo } from "../db/events-repo.ts";
 import { currentUser, isAdmin, type AppEnv } from "../auth/session.ts";
 
-/** Farben kommen als Hex aus dem Ant-Design-Picker; null = keine Farbe. */
+/** Colors arrive as hex from the Ant Design picker; null = no color. */
 const colorSchema = z
     .string()
-    .regex(/^#[0-9a-fA-F]{6}$/, "Farbe muss #rrggbb sein")
+    .regex(/^#[0-9a-fA-F]{6}$/, "Color must be #rrggbb")
     .nullable();
 
 const createSchema = z.object({
-    name: z.string().trim().min(1, "Name darf nicht leer sein").max(64),
+    name: z.string().trim().min(1, "Name must not be empty").max(64),
     color: colorSchema.optional().default(null),
 });
 
@@ -42,17 +42,17 @@ const updateSchema = z
         color: colorSchema.optional(),
     })
     .refine((value) => value.name !== undefined || value.color !== undefined, {
-        message: "Es muss mindestens ein Feld geaendert werden",
+        message: "At least one field must be changed",
     });
 
 const assignSchema = z.object({
-    /** null loest die Zuordnung - "gehoert niemandem" ist ein gueltiger Zustand. */
+    /** null removes the assignment - "belongs to nobody" is a valid state. */
     ownerId: z.number().int().positive().nullable(),
 });
 
 export const ownersRoutes = new Hono<AppEnv>();
 
-/* ---------- Verwaltung ---------- */
+/* ---------- Management ---------- */
 
 ownersRoutes.get("/owners", (c) => {
     const user = currentUser(c);
@@ -60,8 +60,8 @@ ownersRoutes.get("/owners", (c) => {
     return c.json({ owners: isAdmin(user) ? owners : owners.filter((owner) => owner.id === user.ownerId) });
 });
 
-// Reason: vor "/owners/:id" registriert, damit 'assignments' nicht als ID
-// interpretiert wird.
+// Reason: registered before "/owners/:id" so that 'assignments' is not
+// interpreted as an ID.
 ownersRoutes.get("/owners/assignments", (c) => {
     const user = currentUser(c);
     return c.json({ assignments: ownersRepo.listAssignments(undefined, isAdmin(user) ? undefined : user.ownerId) });
@@ -78,11 +78,11 @@ ownersRoutes.post("/owners", async (c) => {
 });
 
 ownersRoutes.patch("/owners/:id", async (c) => {
-    const id = parseIdParam(c.req.param("id"), "Besitzer-ID");
+    const id = parseIdParam(c.req.param("id"), "owner ID");
     const input = await parseBody(c, updateSchema);
     try {
         const updated = ownersRepo.update(id, input);
-        if (updated === null) throw notFound(`Keinen Besitzer ${id}.`);
+        if (updated === null) throw notFound(`No owner ${id}.`);
         return c.json(updated);
     } catch (err) {
         if (err instanceof DuplicateOwnerError) throw conflict(err.message);
@@ -91,9 +91,9 @@ ownersRoutes.patch("/owners/:id", async (c) => {
 });
 
 ownersRoutes.delete("/owners/:id", (c) => {
-    const id = parseIdParam(c.req.param("id"), "Besitzer-ID");
+    const id = parseIdParam(c.req.param("id"), "owner ID");
     try {
-        if (!ownersRepo.remove(id)) throw notFound(`Keinen Besitzer ${id}.`);
+        if (!ownersRepo.remove(id)) throw notFound(`No owner ${id}.`);
     } catch (err) {
         if (err instanceof OwnerHasAccountError) throw conflict(err.message);
         throw err;
@@ -102,12 +102,12 @@ ownersRoutes.delete("/owners/:id", (c) => {
 });
 
 ownersRoutes.get("/owners/:id/tonies", (c) => {
-    const id = parseIdParam(c.req.param("id"), "Besitzer-ID");
-    if (ownersRepo.get(id) === null) throw notFound(`Keinen Besitzer ${id}.`);
+    const id = parseIdParam(c.req.param("id"), "owner ID");
+    if (ownersRepo.get(id) === null) throw notFound(`No owner ${id}.`);
     return c.json({ ownerId: id, tonieUids: ownersRepo.listToniesForOwner(id) });
 });
 
-/* ---------- Zuordnung ---------- */
+/* ---------- Assignment ---------- */
 
 ownersRoutes.get("/tonies/:uid/owner", (c) => {
     const ruid = normalizeRuid(c.req.param("uid"));
@@ -119,16 +119,16 @@ ownersRoutes.put("/tonies/:uid/owner", async (c) => {
     const input = await parseBody(c, assignSchema);
 
     if (input.ownerId !== null && ownersRepo.get(input.ownerId) === null) {
-        throw notFound(`Keinen Besitzer ${input.ownerId}.`);
+        throw notFound(`No owner ${input.ownerId}.`);
     }
-    // Reason: wie bei Kategorien - eine Zuordnung an eine Figur, die der Core
-    // nicht kennt, waere eine Karteileiche.
+    // Reason: as with categories - an assignment to a figure the core doesn't
+    // know would be a dead record.
     await assertTonieExists(ruid);
 
     const previous = ownersRepo.getForTonie(ruid);
     const owner = ownersRepo.setForTonie(ruid, input.ownerId);
-    // Reason: Umhaengen ist der Admin-Weg fuer "Tonie von X stand auf Box von
-    // Y" - es wird protokolliert, damit nachvollziehbar bleibt, wer es war.
+    // Reason: reassigning is the admin's way to handle "X's Tonie was on Y's
+    // box" - it is logged so it stays traceable who did it.
     if (previous !== null && previous.id !== owner?.id) {
         eventsRepo.record({
             kind: "reassigned",
@@ -143,7 +143,7 @@ ownersRoutes.put("/tonies/:uid/owner", async (c) => {
 
 ownersRoutes.delete("/tonies/:uid/owner", (c) => {
     const ruid = normalizeRuid(c.req.param("uid"));
-    if (!ownersRepo.clearForTonie(ruid)) throw notFound(`Figur '${ruid}' hat keinen Besitzer.`);
+    if (!ownersRepo.clearForTonie(ruid)) throw notFound(`Figure '${ruid}' has no owner.`);
     return c.body(null, 204);
 });
 
@@ -160,10 +160,10 @@ ownersRoutes.put("/tonies/:uid/shares", async (c) => {
     const ruid = normalizeRuid(c.req.param("uid"));
     const input = await parseBody(c, sharesSchema);
     for (const id of input.ownerIds) {
-        if (ownersRepo.get(id) === null) throw notFound(`Keinen Besitzer ${id}.`);
+        if (ownersRepo.get(id) === null) throw notFound(`No owner ${id}.`);
     }
     if (ownersRepo.getForTonie(ruid) === null && input.ownerIds.length > 0) {
-        throw conflict("Erst einen Besitzer zuweisen, dann teilen.");
+        throw conflict("Assign an owner first, then share.");
     }
     return c.json({ tonieUid: ruid, owner: ownersRepo.getForTonie(ruid), shares: ownersRepo.setSharesForTonie(ruid, input.ownerIds) });
 });

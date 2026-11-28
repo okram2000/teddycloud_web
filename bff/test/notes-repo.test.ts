@@ -13,18 +13,18 @@ beforeEach(() => {
 });
 
 describe("notesRepo", () => {
-    test("legt eine Notiz an und liest sie zurueck", () => {
-        const created = notesRepo.create(RUID_A, "Lieblingstonie von Mia", db);
+    test("creates a note and reads it back", () => {
+        const created = notesRepo.create(RUID_A, "Mia's favorite tonie", db);
 
         expect(created.id).toBeGreaterThan(0);
         expect(created.tonieUid).toBe(RUID_A);
-        expect(created.body).toBe("Lieblingstonie von Mia");
+        expect(created.body).toBe("Mia's favorite tonie");
         expect(created.createdAt).toBe(created.updatedAt);
 
         expect(notesRepo.listByTonie(RUID_A, db)).toHaveLength(1);
     });
 
-    test("trennt Notizen verschiedener Figuren", () => {
+    test("keeps notes of different figures separate", () => {
         notesRepo.create(RUID_A, "A1", db);
         notesRepo.create(RUID_A, "A2", db);
         notesRepo.create(RUID_B, "B1", db);
@@ -33,39 +33,39 @@ describe("notesRepo", () => {
         expect(notesRepo.listByTonie(RUID_B, db).map((n) => n.body)).toEqual(["B1"]);
     });
 
-    test("liefert eine leere Liste fuer eine unbekannte Figur", () => {
+    test("returns an empty list for an unknown figure", () => {
         expect(notesRepo.listByTonie("ffffffffffffffff", db)).toEqual([]);
     });
 
-    test("aktualisiert Text und updated_at", async () => {
-        const created = notesRepo.create(RUID_A, "alt", db);
-        // Reason: ISO-Zeitstempel haben Millisekundenaufloesung - ohne kurze
-        // Pause waeren created_at und updated_at identisch und der Test blind.
+    test("updates text and updated_at", async () => {
+        const created = notesRepo.create(RUID_A, "old", db);
+        // Reason: ISO timestamps have millisecond resolution; without a short
+        // pause created_at and updated_at would be identical and the test blind.
         await new Promise((resolve) => setTimeout(resolve, 5));
 
-        const updated = notesRepo.update(created.id, "neu", db);
+        const updated = notesRepo.update(created.id, "new", db);
 
-        expect(updated?.body).toBe("neu");
+        expect(updated?.body).toBe("new");
         expect(updated?.createdAt).toBe(created.createdAt);
         expect(updated?.updatedAt).not.toBe(created.updatedAt);
     });
 
-    test("update auf eine unbekannte id liefert null", () => {
-        expect(notesRepo.update(4711, "egal", db)).toBeNull();
+    test("update on an unknown id returns null", () => {
+        expect(notesRepo.update(4711, "whatever", db)).toBeNull();
     });
 
-    test("loescht eine Notiz und meldet es nur beim ersten Mal", () => {
-        const created = notesRepo.create(RUID_A, "weg damit", db);
+    test("deletes a note and reports it only the first time", () => {
+        const created = notesRepo.create(RUID_A, "get rid of it", db);
 
         expect(notesRepo.remove(created.id, db)).toBe(true);
         expect(notesRepo.remove(created.id, db)).toBe(false);
         expect(notesRepo.listByTonie(RUID_A, db)).toEqual([]);
     });
 
-    test("removeByTonie raeumt alle Notizen einer Figur ab", () => {
+    test("removeByTonie clears all notes of a figure", () => {
         notesRepo.create(RUID_A, "1", db);
         notesRepo.create(RUID_A, "2", db);
-        notesRepo.create(RUID_B, "bleibt", db);
+        notesRepo.create(RUID_B, "stays", db);
 
         expect(notesRepo.removeByTonie(RUID_A, db)).toBe(2);
         expect(notesRepo.listByTonie(RUID_B, db)).toHaveLength(1);

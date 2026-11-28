@@ -1,8 +1,8 @@
 /**
- * Notizen an Figuren: /api/v2/tonies/:uid/notes
+ * Notes on figures: /api/v2/tonies/:uid/notes
  *
- * Die Daten liegen ausschliesslich in der BFF-eigenen SQLite (Leitplanke 1) -
- * der C-Core hat dafuer kein Feld und erfaehrt davon nichts.
+ * The data lives exclusively in the BFF's own SQLite (guardrail 1) -
+ * the C core has no field for it and knows nothing about it.
  */
 
 import { Hono } from "hono";
@@ -13,7 +13,7 @@ import { parseBody, parseIdParam } from "../lib/validate.ts";
 import { notFound } from "../lib/http-errors.ts";
 
 const bodySchema = z.object({
-    body: z.string().trim().min(1, "Eine leere Notiz ergibt keinen Sinn.").max(10_000),
+    body: z.string().trim().min(1, "An empty note makes no sense.").max(10_000),
 });
 
 export const notesRoutes = new Hono();
@@ -26,20 +26,20 @@ notesRoutes.get("/tonies/:uid/notes", (c) => {
 notesRoutes.post("/tonies/:uid/notes", async (c) => {
     const ruid = normalizeRuid(c.req.param("uid"));
     const input = await parseBody(c, bodySchema);
-    // Reason: erst anlegen, wenn der Core die Figur kennt - sonst sammeln sich
-    // Notizen zu Tippfehlern an.
+    // Reason: only create once the core knows the figure - otherwise notes
+    // for typos would pile up.
     await assertTonieExists(ruid);
     return c.json(notesRepo.create(ruid, input.body), 201);
 });
 
 notesRoutes.patch("/tonies/:uid/notes/:noteId", async (c) => {
     const ruid = normalizeRuid(c.req.param("uid"));
-    const noteId = parseIdParam(c.req.param("noteId"), "Notiz-ID");
+    const noteId = parseIdParam(c.req.param("noteId"), "note ID");
     const input = await parseBody(c, bodySchema);
 
     const existing = notesRepo.get(noteId);
     if (existing === null || existing.tonieUid !== ruid) {
-        throw notFound(`Keine Notiz ${noteId} an Figur '${ruid}'.`);
+        throw notFound(`No note ${noteId} on figure '${ruid}'.`);
     }
 
     return c.json(notesRepo.update(noteId, input.body));
@@ -47,11 +47,11 @@ notesRoutes.patch("/tonies/:uid/notes/:noteId", async (c) => {
 
 notesRoutes.delete("/tonies/:uid/notes/:noteId", (c) => {
     const ruid = normalizeRuid(c.req.param("uid"));
-    const noteId = parseIdParam(c.req.param("noteId"), "Notiz-ID");
+    const noteId = parseIdParam(c.req.param("noteId"), "note ID");
 
     const existing = notesRepo.get(noteId);
     if (existing === null || existing.tonieUid !== ruid) {
-        throw notFound(`Keine Notiz ${noteId} an Figur '${ruid}'.`);
+        throw notFound(`No note ${noteId} on figure '${ruid}'.`);
     }
 
     notesRepo.remove(noteId);

@@ -1,5 +1,5 @@
 /**
- * Hono-App. Getrennt von index.ts, damit Tests die App ohne Listener bauen koennen.
+ * Hono app. Kept separate from index.ts so tests can build the app without a listener.
  */
 
 import { Hono } from "hono";
@@ -29,16 +29,16 @@ import { originGuard, allowedOrigins } from "./auth/origin.ts";
 export const createApp = (): Hono<AppEnv> => {
     const app = new Hono<AppEnv>();
 
-    // Reason: in Tests wuerde das Request-Log die Ausgabe zumuellen.
+    // Reason: in tests the request log would clutter the output.
     if (Bun.env.NODE_ENV !== "test") {
         app.use("*", logger());
     }
     app.use(
         "*",
         cors({
-            // Reason: mit Cookies (credentials) ist "*" als Antwort verboten. Im
-            // Dev-Stack ("*") wird deshalb der anfragende Origin gespiegelt; auf
-            // in production this is exactly the admin domain.
+            // Reason: with cookies (credentials), "*" is not allowed in the response.
+            // In the dev stack ("*") the requesting origin is therefore mirrored; in
+            // production this is exactly the admin UI's domain.
             origin: (origin) => {
                 const allowed = allowedOrigins();
                 if (allowed === "*") return origin;
@@ -52,17 +52,17 @@ export const createApp = (): Hono<AppEnv> => {
     app.use("*", originGuard);
     app.use("*", loadSession);
     app.use("/api/v2/*", bffPolicy);
-    // Reason: das globale Limit ist wegen der Library-Uploads gross; die eigenen
-    // Routen lesen Bodies komplett ein und brauchen hoechstens ein Bild.
+    // Reason: the global limit is large because of library uploads; our own
+    // routes read bodies in full and need at most one image.
     app.use("/api/v2/*", async (c, next) => {
         if (Number(c.req.header("content-length") ?? 0) > config.maxImageBytes + 1024 * 1024) {
-            return c.json({ error: "too_large", message: "Anfrage zu gross." }, 413);
+            return c.json({ error: "too_large", message: "Request too large." }, 413);
         }
         await next();
     });
 
     app.onError(onError);
-    app.notFound((c) => c.json({ error: "not_found", message: `Kein Handler fuer ${c.req.path}` }, 404));
+    app.notFound((c) => c.json({ error: "not_found", message: `No handler for ${c.req.path}` }, 404));
 
     app.route("/", metaRoutes);
     app.route("/api/v2", authRoutes);

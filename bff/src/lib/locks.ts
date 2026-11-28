@@ -1,33 +1,34 @@
 /**
- * In-Process-Lock je Pfad (ADR 0001, Leitplanke 5).
+ * In-process lock per path (ADR 0001, guardrail 5).
  *
- * Der C-Core sperrt seine Dateien nur prozessintern (include/mutex_manager.h),
- * daran kann ein fremder Prozess nicht teilnehmen. Der BFF serialisiert deshalb
- * wenigstens seine *eigenen* Writes strikt pro Datei - zwei parallele Requests
- * auf dieselbe Ressource koennen sich damit nicht ins read-modify-write graetschen.
+ * The C core locks its files only within its own process
+ * (include/mutex_manager.h), which another process cannot take part in. The
+ * BFF therefore at least serializes its *own* writes strictly per file - two
+ * parallel requests on the same resource cannot interfere with each other's
+ * read-modify-write.
  *
- * Folge, bewusst in Kauf genommen: der BFF ist nicht horizontal skalierbar.
+ * Consequence, accepted deliberately: the BFF does not scale horizontally.
  */
 
 interface Chain {
-    /** Auf dieses Promise wartet der naechste Zugriff. */
+    /** The next access waits on this promise. */
     tail: Promise<void>;
-    /** Wie viele Zugriffe halten oder warten auf diesen Key. */
+    /** How many accesses hold or wait for this key. */
     waiters: number;
 }
 
 const chains = new Map<string, Chain>();
 
-/** Nur fuer Tests/Diagnose: wie viele Pfade sind gerade belegt. */
+/** For tests/diagnostics only: how many paths are currently locked. */
 export const activeLockCount = (): number => chains.size;
 
 /**
- * Fuehrt `fn` unter dem Lock fuer `key` aus. Aufrufe auf denselben Key laufen
- * strikt nacheinander in Aufrufreihenfolge, Aufrufe auf verschiedene Keys parallel.
+ * Runs `fn` under the lock for `key`. Calls on the same key run strictly one
+ * after another in call order; calls on different keys run in parallel.
  *
- * @param key Lock-Schluessel, ueblicherweise ein absoluter Dateipfad.
- * @param fn Kritischer Abschnitt.
- * @returns Rueckgabewert von `fn`.
+ * @param key Lock key, usually an absolute file path.
+ * @param fn Critical section.
+ * @returns Return value of `fn`.
  */
 export const withLock = async <T>(key: string, fn: () => Promise<T>): Promise<T> => {
     const existing = chains.get(key);
@@ -39,7 +40,7 @@ export const withLock = async <T>(key: string, fn: () => Promise<T>): Promise<T>
     });
 
     const chain: Chain = {
-        // Reason: an die Kette des Vorgaengers anhaengen, damit die Reihenfolge stimmt.
+        // Reason: append to the predecessor's chain so the order is preserved.
         tail: previous.then(() => current),
         waiters: (existing?.waiters ?? 0) + 1,
     };
@@ -51,9 +52,9 @@ export const withLock = async <T>(key: string, fn: () => Promise<T>): Promise<T>
         return await fn();
     } finally {
         release();
-        // Reason: der letzte Halter raeumt den Eintrag weg, sonst waechst die Map
-        // mit jedem je benutzten Pfad. `chains.get` neu lesen - waiters kann sich
-        // waehrend fn() erhoeht haben.
+        // Reason: the last holder removes the entry, otherwise the map grows
+        // with every path ever used. Re-read `chains.get` - waiters may have
+        // increased during fn().
         const currentChain = chains.get(key);
         if (currentChain !== undefined) {
             currentChain.waiters -= 1;

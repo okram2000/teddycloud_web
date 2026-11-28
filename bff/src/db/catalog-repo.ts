@@ -1,10 +1,10 @@
 /**
- * Sicherung der Katalog-Overrides (Schema v4).
+ * Backup of catalog overrides (schema v4).
  *
- * Song-Metadaten und Bilder aendert der BFF als Eintrag in tonies.custom.json.
- * Vor der *ersten* Aenderung je Song bzw. Tonie haelt diese Tabelle fest, was
- * vorher galt - spaetere Aenderungen ueberschreiben das nicht. "Zuruecksetzen"
- * stellt genau diesen Stand wieder her und loescht die Zeile.
+ * The BFF changes song metadata and images as an entry in tonies.custom.json.
+ * Before the *first* change per song or tonie, this table records what applied
+ * before - later changes do not overwrite it. "Reset" restores exactly that
+ * state and deletes the row.
  */
 
 import type { Database } from "bun:sqlite";
@@ -17,9 +17,9 @@ export interface CatalogOverride {
     kind: OverrideKind;
     subject: string;
     model: string;
-    /** Eintrag vor der ersten Aenderung; null = es gab keinen eigenen Eintrag. */
+    /** Entry before the first change; null = there was no own entry. */
     originalEntry: Record<string, unknown> | null;
-    /** Nur Tonie: tonie_model des Tags vorher; null = nicht angefasst. */
+    /** Tonie only: the tag's previous tonie_model; null = not touched. */
     originalTonieModel: string | null;
     updatedBy: number | null;
     createdAt: string;
@@ -73,8 +73,8 @@ export const catalogRepo = {
     },
 
     /**
-     * Haelt den Ursprungszustand fest - nur beim ersten Mal. Gibt es schon eine
-     * Zeile, wird nur `updated_*` nachgezogen, die Sicherung bleibt unberuehrt.
+     * Records the original state - only the first time. If a row already
+     * exists, only `updated_*` is updated; the backup stays untouched.
      */
     record(input: RecordOverrideInput, db: Database = getDb()): CatalogOverride {
         const stamp = new Date().toISOString();

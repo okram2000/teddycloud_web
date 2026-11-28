@@ -1,8 +1,8 @@
 /**
- * SQLite-Anbindung (bun:sqlite).
+ * SQLite access (bun:sqlite).
  *
- * Die Datenbank liegt in data/bff/bff.db - dem einzigen Verzeichnis, das dem BFF
- * allein gehoert (ADR 0001, Leitplanke 1). Der C-Core weiss davon nichts.
+ * The database lives in data/bff/bff.db - the only directory owned by the BFF
+ * alone (ADR 0001, guardrail 1). The C core knows nothing about it.
  */
 
 import { Database } from "bun:sqlite";
@@ -14,26 +14,26 @@ import { migrations, latestVersion } from "./migrations.ts";
 let db: Database | null = null;
 
 /**
- * Fuehrt alle noch fehlenden Migrationen aus.
+ * Runs all pending migrations.
  *
- * @param database Offene Datenbank.
- * @returns Die Schemaversion nach der Migration.
+ * @param database Open database.
+ * @returns The schema version after migrating.
  */
 export const migrate = (database: Database): number => {
     const current = (database.query("PRAGMA user_version").get() as { user_version: number }).user_version;
 
     for (const migration of migrations) {
         if (migration.version <= current) continue;
-        // Reason: DDL und user_version in einer Transaktion, damit ein Abbruch
-        // keine halb migrierte Datenbank hinterlaesst.
+        // Reason: DDL and user_version in one transaction so that an abort does
+        // not leave a half-migrated database behind.
         database.transaction(() => {
             database.run(migration.up);
             database.run(`PRAGMA user_version = ${migration.version}`);
         })();
-        // Reason: in Tests laeuft die Migration je Testfall einmal - das wuerde
-        // die Ausgabe zumuellen und echte Meldungen verstecken.
+        // Reason: in tests the migration runs once per test case - that would
+        // clutter the output and hide real messages.
         if (Bun.env.NODE_ENV !== "test") {
-            console.log(`[bff] Migration ${migration.version} (${migration.name}) angewendet`);
+            console.log(`[bff] Migration ${migration.version} (${migration.name}) applied`);
         }
     }
 
@@ -41,9 +41,9 @@ export const migrate = (database: Database): number => {
 };
 
 /**
- * Oeffnet (einmalig) die Datenbank und migriert sie auf den aktuellen Stand.
+ * Opens the database (once) and migrates it to the current version.
  *
- * @param path Abweichender Pfad, z. B. ":memory:" in Tests.
+ * @param path Alternative path, e.g. ":memory:" in tests.
  */
 export const initDb = (path?: string): Database => {
     if (db !== null) return db;
@@ -54,10 +54,10 @@ export const initDb = (path?: string): Database => {
     }
 
     const database = new Database(file, { create: true });
-    // WAL: gleichzeitige Leser blockieren den Schreiber nicht.
+    // WAL: concurrent readers do not block the writer.
     database.run("PRAGMA journal_mode = WAL");
     database.run("PRAGMA foreign_keys = ON");
-    // Reason: ohne busy_timeout wirft SQLite bei parallelen Writes sofort SQLITE_BUSY.
+    // Reason: without busy_timeout SQLite throws SQLITE_BUSY immediately on parallel writes.
     database.run("PRAGMA busy_timeout = 5000");
 
     migrate(database);
@@ -72,7 +72,7 @@ export const getDb = (): Database => {
     return db;
 };
 
-/** Nur fuer Tests: verbindet das Modul mit einer frischen In-Memory-Datenbank. */
+/** For tests only: connects the module to a fresh in-memory database. */
 export const setDbForTests = (database: Database): void => {
     db = database;
 };
