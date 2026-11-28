@@ -1,8 +1,8 @@
 /**
- * Repository fuer Notizen an Figuren.
+ * Repository for notes on figures.
  *
- * Reine Datenschicht: kein HTTP, keine Validierung ausser dem, was SQLite selbst
- * erzwingt. Damit ist sie ohne laufenden Stack testbar.
+ * Pure data layer: no HTTP, no validation beyond what SQLite itself enforces.
+ * That makes it testable without a running stack.
  */
 
 import type { Database } from "bun:sqlite";
@@ -36,9 +36,9 @@ const now = (): string => new Date().toISOString();
 
 export const notesRepo = {
     /**
-     * Alle Notizen einer Figur, aelteste zuerst.
+     * All notes of a figure, oldest first.
      *
-     * @param tonieUid Kanonische RUID.
+     * @param tonieUid Canonical RUID.
      */
     listByTonie(tonieUid: string, db: Database = getDb()): Note[] {
         const rows = db
@@ -48,9 +48,9 @@ export const notesRepo = {
     },
 
     /**
-     * Legt eine Notiz an.
+     * Creates a note.
      *
-     * @returns Die angelegte Notiz inklusive vergebener id.
+     * @returns The created note including its assigned id.
      */
     create(tonieUid: string, body: string, db: Database = getDb()): Note {
         const timestamp = now();
@@ -69,9 +69,9 @@ export const notesRepo = {
     },
 
     /**
-     * Aendert den Text einer Notiz.
+     * Changes the text of a note.
      *
-     * @returns Die geaenderte Notiz, oder null wenn es sie nicht gibt.
+     * @returns The changed note, or null if it does not exist.
      */
     update(id: number, body: string, db: Database = getDb()): Note | null {
         const row = db
@@ -81,16 +81,16 @@ export const notesRepo = {
     },
 
     /**
-     * Loescht eine Notiz.
+     * Deletes a note.
      *
-     * @returns true, wenn tatsaechlich eine Zeile entfernt wurde.
+     * @returns true if a row was actually removed.
      */
     remove(id: number, db: Database = getDb()): boolean {
         const row = db.query("DELETE FROM notes WHERE id = ? RETURNING id").get(id) as { id: number } | null;
         return row !== null;
     },
 
-    /** Loescht alle Notizen einer Figur. Nur fuer Aufraeumzwecke. */
+    /** Deletes all notes of a figure. For cleanup purposes only. */
     removeByTonie(tonieUid: string, db: Database = getDb()): number {
         const rows = db.query("DELETE FROM notes WHERE tonie_uid = ? RETURNING id").all(tonieUid) as { id: number }[];
         return rows.length;

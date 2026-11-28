@@ -1,10 +1,10 @@
 /**
- * Health- und Discovery-Endpunkte.
+ * Health and discovery endpoints.
  *
- * /health         - Liveness fuer Compose und Monitoring
- * /api/info       - Feature-Discovery fuers Frontend: welche BFF-Faehigkeiten
- *                   stehen bereit? Das Frontend blendet Views danach ein, statt
- *                   die BFF-Version zu raten.
+ * /health         - liveness for Compose and monitoring
+ * /api/info       - feature discovery for the frontend: which BFF capabilities
+ *                   are available? The frontend shows views based on this instead
+ *                   of guessing from the BFF version.
  */
 
 import { Hono } from "hono";
@@ -29,9 +29,9 @@ metaRoutes.get("/health", async (c) => {
             status: healthy ? "ok" : "degraded",
             version: config.version,
             schemaVersion: schemaVersion(),
-            // Reason: ein nicht erreichbarer Core macht den BFF nicht ungesund -
-            // Notizen/Kategorien funktionieren weiter. Nur Writes an
-            // tonies.custom.json scheitern dann bewusst (Leitplanke 4).
+            // Reason: an unreachable core does not make the BFF unhealthy -
+            // notes/categories keep working. Only writes to
+            // tonies.custom.json then deliberately fail (guardrail 4).
             core: { url: config.coreUrl, reachable: coreReachable },
             db: { ok: dbOk },
         },
@@ -58,7 +58,7 @@ metaRoutes.get("/api/info", (c) =>
             boxSettings: true,
             libraryOwnership: true,
         },
-        /** Was der BFF exklusiv besitzt - zur Dokumentation im Frontend. */
+        /** What the BFF exclusively owns - for documentation in the frontend. */
         ownership: ["tonies.custom.json", "tonieboxes.custom.json", "custom_img/**", "bff.db"],
     })
 );

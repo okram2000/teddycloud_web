@@ -1,10 +1,10 @@
 /**
- * Repository fuer Benutzerkonten.
+ * Repository for user accounts.
  *
- * Ein Benutzer ist ein Besitzer mit Login (ADR 0002): jedes Konto haengt an
- * genau einem Datensatz in `owners`, ueber den auch Tonies und Boxen zugeordnet
- * sind. Wird ein Konto ohne vorhandenen Besitzer angelegt, entsteht der
- * Besitzer gleich mit.
+ * A user is an owner with a login (ADR 0002): every account is linked to
+ * exactly one record in `owners`, through which tonies and boxes are assigned
+ * as well. If an account is created without an existing owner, the owner is
+ * created along with it.
  */
 
 import type { Database } from "bun:sqlite";
@@ -17,7 +17,7 @@ export interface User {
     username: string;
     role: Role;
     ownerId: number;
-    /** Name des verknuepften Besitzers (Anzeige in Listen und Hinweisen). */
+    /** Name of the linked owner (shown in lists and notices). */
     ownerName: string;
     disabled: boolean;
     libraryWrite: boolean;
@@ -27,7 +27,7 @@ export interface User {
     updatedAt: string;
 }
 
-/** Nur intern: mit Hash und Zaehler fuer den Login-Pfad. */
+/** Internal only: with hash and counter for the login path. */
 export interface UserWithSecret extends User {
     passwordHash: string;
     failedLogins: number;
@@ -73,15 +73,15 @@ const toUserWithSecret = (row: UserRow): UserWithSecret => ({
 
 export class DuplicateUserError extends Error {
     constructor(username: string) {
-        super(`Es gibt bereits einen Benutzer namens '${username}'.`);
+        super(`A user named '${username}' already exists.`);
         this.name = "DuplicateUserError";
     }
 }
 
-/** Der gewaehlte Besitzer hat schon ein Konto. */
+/** The chosen owner already has an account. */
 export class OwnerTakenError extends Error {
     constructor(ownerId: number) {
-        super(`Besitzer ${ownerId} ist schon mit einem Konto verknuepft.`);
+        super(`Owner ${ownerId} is already linked to an account.`);
         this.name = "OwnerTakenError";
     }
 }
@@ -95,19 +95,19 @@ export interface CreateUserInput {
     username: string;
     passwordHash: string;
     role: Role;
-    /** Bestehender Besitzer; ohne Angabe wird einer mit dem Benutzernamen angelegt. */
+    /** Existing owner; if omitted, one is created with the username. */
     ownerId?: number;
     libraryWrite?: boolean;
 }
 
 export interface UpdateUserInput {
-    /** Neuer Anmeldename; der gleichnamige Besitzer wird mit umbenannt (siehe update). */
+    /** New login name; the owner with the same name is renamed too (see update). */
     username?: string;
     role?: Role;
     disabled?: boolean;
     libraryWrite?: boolean;
     passwordHash?: string;
-    /** true setzt Fehlversuche und Sperre zurueck. */
+    /** true resets failed attempts and the lock. */
     unlock?: boolean;
 }
 
@@ -147,19 +147,19 @@ export const usersRepo = {
     },
 
     /**
-     * Legt ein Konto an, bei Bedarf samt Besitzer - in einer Transaktion.
+     * Creates an account, with an owner if needed - in one transaction.
      *
-     * @throws DuplicateUserError bei Namenskollision (case-insensitiv).
-     * @throws OwnerTakenError wenn der Besitzer schon ein Konto hat.
+     * @throws DuplicateUserError on a name collision (case-insensitive).
+     * @throws OwnerTakenError if the owner already has an account.
      */
     create(input: CreateUserInput, db: Database = getDb()): User {
         const stamp = now();
         const run = db.transaction((): number => {
             let ownerId = input.ownerId;
             if (ownerId === undefined) {
-                // Reason: gibt es schon einen Besitzer gleichen Namens ohne
-                // Konto (aus der v2-Zeit), wird er uebernommen statt dupliziert -
-                // so landen seine Tonies automatisch beim neuen Konto.
+                // Reason: if an owner with the same name and no account already
+                // exists (from the v2 era), it is reused instead of duplicated -
+                // so its tonies automatically end up with the new account.
                 const existing = db
                     .query(
                         `SELECT o.id FROM owners o LEFT JOIN users u ON u.owner_id = o.id
@@ -205,8 +205,8 @@ export const usersRepo = {
     },
 
     /**
-     * @returns Das geaenderte Konto oder null, wenn es nicht existiert.
-     * @throws DuplicateUserError wenn der neue Name schon vergeben ist (case-insensitiv).
+     * @returns The changed account, or null if it does not exist.
+     * @throws DuplicateUserError if the new name is already taken (case-insensitive).
      */
     update(id: number, patch: UpdateUserInput, db: Database = getDb()): User | null {
         const sets: string[] = [];
@@ -241,10 +241,10 @@ export const usersRepo = {
             const before = this.get(id, db);
             if (before === null) return false;
             db.query(`UPDATE users SET ${sets.join(", ")} WHERE id = ?`).run(...values);
-            // Reason: beim Anlegen heisst der Besitzer wie das Konto. Traegt er noch
-            // den alten Namen, folgt er der Umbenennung - sonst zeigen Tonie-Listen
-            // und Filter weiter den alten Namen. Ein von Hand vergebener Besitzername
-            // bleibt stehen, ebenso wenn ein anderer Besitzer den neuen Namen schon hat.
+            // Reason: on creation the owner is named like the account. If it still
+            // has the old name, it follows the rename - otherwise tonie lists and
+            // filters would keep showing the old name. A manually chosen owner name
+            // is kept, as is the case when another owner already has the new name.
             if (
                 patch.username !== undefined &&
                 before.ownerName.toLowerCase() === before.username.toLowerCase()
@@ -270,15 +270,15 @@ export const usersRepo = {
     },
 
     /**
-     * Loescht ein Konto. Der Besitzer bleibt mit allen Tonies und Boxen stehen.
+     * Deletes an account. The owner remains with all its tonies and boxes.
      *
-     * @returns true, wenn ein Konto entfernt wurde.
+     * @returns true if an account was removed.
      */
     remove(id: number, db: Database = getDb()): boolean {
         return db.query("DELETE FROM users WHERE id = ? RETURNING id").get(id) !== null;
     },
 
-    /** Login-Fehlversuch zaehlen; ab `maxAttempts` wird bis `lockUntil` gesperrt. */
+    /** Counts a failed login; from `maxAttempts` on, the account is locked until `lockUntil`. */
     recordFailedLogin(id: number, maxAttempts: number, lockUntil: string, db: Database = getDb()): void {
         db.query(
             `UPDATE users SET failed_logins = failed_logins + 1,

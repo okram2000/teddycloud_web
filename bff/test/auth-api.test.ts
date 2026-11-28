@@ -1,5 +1,5 @@
 /**
- * Login, Sessions, Benutzerverwaltung und Bootstrap (ADR 0002).
+ * Login, sessions, user management and bootstrap (ADR 0002).
  */
 
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
@@ -46,7 +46,7 @@ afterEach(async () => {
 });
 
 describe("Login", () => {
-    test("richtige Daten liefern HttpOnly-Secure-Cookie und /me", async () => {
+    test("correct credentials yield an HttpOnly Secure cookie and /me", async () => {
         const { user } = await createAccount(app, "anna");
         const response = await app.request(loginReq("ANNA", TEST_PASSWORD));
         expect(response.status).toBe(200);
@@ -61,39 +61,39 @@ describe("Login", () => {
         expect((await me.json() as any).user.id).toBe(user.id);
     });
 
-    test("falsches Passwort und unbekannter Name antworten gleich", async () => {
+    test("wrong password and unknown name respond identically", async () => {
         await createAccount(app, "anna");
-        const wrong = await app.request(loginReq("anna", "falsch-falsch"));
-        const unknown = await app.request(loginReq("niemand", "falsch-falsch"));
+        const wrong = await app.request(loginReq("anna", "wrong-wrong"));
+        const unknown = await app.request(loginReq("nobody", "wrong-wrong"));
         expect(wrong.status).toBe(401);
         expect(unknown.status).toBe(401);
         expect((await wrong.json() as any).error).toBe((await unknown.json() as any).error);
     });
 
-    test("ohne Login: /me ist 401, Routen sind 401", async () => {
+    test("without login: /me is 401, routes are 401", async () => {
         expect((await app.request("/api/v2/auth/me")).status).toBe(401);
         expect((await app.request("/api/v2/owners")).status).toBe(401);
         expect((await app.request("/health")).status).toBe(200);
         expect((await app.request("/api/info")).status).toBe(200);
     });
 
-    test("fuenf Fehlversuche sperren das Konto, auch fuer das richtige Passwort", async () => {
+    test("five failed attempts lock the account, even for the correct password", async () => {
         await createAccount(app, "anna");
         for (let i = 0; i < 4; i++) {
-            expect((await app.request(loginReq("anna", "falsch-falsch"))).status).toBe(401);
+            expect((await app.request(loginReq("anna", "wrong-wrong"))).status).toBe(401);
         }
-        expect((await app.request(loginReq("anna", "falsch-falsch"))).status).toBe(423);
+        expect((await app.request(loginReq("anna", "wrong-wrong"))).status).toBe(423);
         expect((await app.request(loginReq("anna", TEST_PASSWORD))).status).toBe(423);
     });
 
-    test("abgelaufene Sperre: Zaehler beginnt neu", async () => {
+    test("expired lock: the counter starts over", async () => {
         const { user } = await createAccount(app, "anna");
         usersRepo.recordFailedLogin(user.id, 1, new Date(Date.now() - 1000).toISOString());
-        expect((await app.request(loginReq("anna", "falsch-falsch"))).status).toBe(401);
+        expect((await app.request(loginReq("anna", "wrong-wrong"))).status).toBe(401);
         expect((await app.request(loginReq("anna", TEST_PASSWORD))).status).toBe(200);
     });
 
-    test("IP-Limit greift ueber verschiedene Namen hinweg", async () => {
+    test("the IP limit applies across different names", async () => {
         Bun.env.BFF_LOGIN_IP_MAX_FAILURES = "3";
         try {
             for (const name of ["a1", "a2", "a3"]) {
@@ -106,14 +106,14 @@ describe("Login", () => {
         }
     });
 
-    test("deaktiviertes Konto kann sich nicht anmelden und verliert die Session", async () => {
+    test("a disabled account cannot log in and loses its session", async () => {
         const anna = await createAccount(app, "anna");
         usersRepo.update(anna.user.id, { disabled: true });
         expect((await asAccount(app, anna.cookie).request("/api/v2/auth/me")).status).toBe(401);
         expect((await app.request(loginReq("anna", TEST_PASSWORD))).status).toBe(401);
     });
 
-    test("Logout beendet die Session", async () => {
+    test("logout ends the session", async () => {
         const anna = await createAccount(app, "anna");
         const client = asAccount(app, anna.cookie);
         const out = await client.request(jsonReq("POST", "/api/v2/auth/logout", {}));
@@ -122,46 +122,46 @@ describe("Login", () => {
         expect((await client.request("/api/v2/auth/me")).status).toBe(401);
     });
 
-    test("gefaelschtes Cookie gilt nicht", async () => {
-        const client = asAccount(app, "teddy_session=ausgedacht");
+    test("a forged cookie is not valid", async () => {
+        const client = asAccount(app, "teddy_session=made-up");
         expect((await client.request("/api/v2/auth/me")).status).toBe(401);
     });
 });
 
-describe("Passwort aendern", () => {
-    test("beendet andere Sessions, die eigene bleibt", async () => {
+describe("changing the password", () => {
+    test("ends other sessions, the current one stays", async () => {
         const anna = await createAccount(app, "anna");
         const other = await app.request(loginReq("anna", TEST_PASSWORD));
         const otherCookie = (other.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
 
         const client = asAccount(app, anna.cookie);
         const changed = await client.request(
-            jsonReq("POST", "/api/v2/auth/password", { currentPassword: TEST_PASSWORD, newPassword: "neu-und-lang-1" })
+            jsonReq("POST", "/api/v2/auth/password", { currentPassword: TEST_PASSWORD, newPassword: "new-and-long-1" })
         );
         expect(changed.status).toBe(204);
         expect((await client.request("/api/v2/auth/me")).status).toBe(200);
         expect((await asAccount(app, otherCookie).request("/api/v2/auth/me")).status).toBe(401);
-        expect((await app.request(loginReq("anna", "neu-und-lang-1"))).status).toBe(200);
+        expect((await app.request(loginReq("anna", "new-and-long-1"))).status).toBe(200);
     });
 
-    test("falsches aktuelles Passwort: 403, zu kurzes neues: 400", async () => {
+    test("wrong current password: 403, new one too short: 400", async () => {
         const client = asAccount(app, (await createAccount(app, "anna")).cookie);
         const wrong = await client.request(
-            jsonReq("POST", "/api/v2/auth/password", { currentPassword: "falsch", newPassword: "neu-und-lang-1" })
+            jsonReq("POST", "/api/v2/auth/password", { currentPassword: "wrong", newPassword: "new-and-long-1" })
         );
         expect(wrong.status).toBe(403);
         const short = await client.request(
-            jsonReq("POST", "/api/v2/auth/password", { currentPassword: TEST_PASSWORD, newPassword: "kurz" })
+            jsonReq("POST", "/api/v2/auth/password", { currentPassword: TEST_PASSWORD, newPassword: "short" })
         );
         expect(short.status).toBe(400);
     });
 });
 
-describe("Benutzerverwaltung", () => {
-    test("Admin legt an, aendert, loescht", async () => {
-        const admin = asAccount(app, (await createAccount(app, "chef", "admin")).cookie);
+describe("user management", () => {
+    test("admin creates, updates, deletes", async () => {
+        const admin = asAccount(app, (await createAccount(app, "admin", "admin")).cookie);
         const created = await admin.request(
-            jsonReq("POST", "/api/v2/users", { username: "ben", password: "lang-genug-1", libraryWrite: true })
+            jsonReq("POST", "/api/v2/users", { username: "ben", password: "long-enough-1", libraryWrite: true })
         );
         expect(created.status).toBe(201);
         const ben = await created.json() as any;
@@ -170,7 +170,7 @@ describe("Benutzerverwaltung", () => {
         expect(ben.passwordHash).toBeUndefined();
 
         const list = await (await admin.request("/api/v2/users")).json() as any;
-        expect(list.users.map((u: { username: string }) => u.username)).toEqual(["ben", "chef"]);
+        expect(list.users.map((u: { username: string }) => u.username)).toEqual(["admin", "ben"]);
 
         const patched = await admin.request(jsonReq("PATCH", `/api/v2/users/${ben.id}`, { role: "admin" }));
         expect((await patched.json() as any).role).toBe("admin");
@@ -180,54 +180,54 @@ describe("Benutzerverwaltung", () => {
         );
     });
 
-    test("doppelter Name 409, schwaches Passwort 400, unbekannter Besitzer 404", async () => {
-        const admin = asAccount(app, (await createAccount(app, "chef", "admin")).cookie);
+    test("duplicate name 409, weak password 400, unknown owner 404", async () => {
+        const admin = asAccount(app, (await createAccount(app, "admin", "admin")).cookie);
         expect(
-            (await admin.request(jsonReq("POST", "/api/v2/users", { username: "CHEF", password: "lang-genug-1" })))
+            (await admin.request(jsonReq("POST", "/api/v2/users", { username: "ADMIN", password: "long-enough-1" })))
                 .status
         ).toBe(409);
         expect(
-            (await admin.request(jsonReq("POST", "/api/v2/users", { username: "neu", password: "kurz" }))).status
+            (await admin.request(jsonReq("POST", "/api/v2/users", { username: "newuser", password: "short" }))).status
         ).toBe(400);
         expect(
             (
                 await admin.request(
-                    jsonReq("POST", "/api/v2/users", { username: "neu", password: "lang-genug-1", ownerId: 999 })
+                    jsonReq("POST", "/api/v2/users", { username: "newuser", password: "long-enough-1", ownerId: 999 })
                 )
             ).status
         ).toBe(404);
         expect(
-            (await admin.request(jsonReq("POST", "/api/v2/users", { username: "a b", password: "lang-genug-1" })))
+            (await admin.request(jsonReq("POST", "/api/v2/users", { username: "a b", password: "long-enough-1" })))
                 .status
         ).toBe(422);
     });
 
-    test("letzter Admin kann sich weder herabstufen noch loeschen", async () => {
-        const chef = await createAccount(app, "chef", "admin");
-        const admin = asAccount(app, chef.cookie);
-        expect((await admin.request(jsonReq("PATCH", `/api/v2/users/${chef.user.id}`, { role: "user" }))).status).toBe(
+    test("the last admin can neither demote nor delete themselves", async () => {
+        const adminAccount = await createAccount(app, "admin", "admin");
+        const admin = asAccount(app, adminAccount.cookie);
+        expect((await admin.request(jsonReq("PATCH", `/api/v2/users/${adminAccount.user.id}`, { role: "user" }))).status).toBe(
             409
         );
         expect(
-            (await admin.request(jsonReq("PATCH", `/api/v2/users/${chef.user.id}`, { disabled: true }))).status
+            (await admin.request(jsonReq("PATCH", `/api/v2/users/${adminAccount.user.id}`, { disabled: true }))).status
         ).toBe(409);
         expect(
-            (await admin.request(new Request(`http://bff/api/v2/users/${chef.user.id}`, { method: "DELETE" }))).status
+            (await admin.request(new Request(`http://bff/api/v2/users/${adminAccount.user.id}`, { method: "DELETE" }))).status
         ).toBe(409);
     });
 
-    test("Passwort-Reset durch Admin beendet die Sessions des Kontos", async () => {
-        const admin = asAccount(app, (await createAccount(app, "chef", "admin")).cookie);
+    test("a password reset by the admin ends the account's sessions", async () => {
+        const admin = asAccount(app, (await createAccount(app, "admin", "admin")).cookie);
         const ben = await createAccount(app, "ben");
-        await admin.request(jsonReq("PATCH", `/api/v2/users/${ben.user.id}`, { password: "ganz-neu-123" }));
+        await admin.request(jsonReq("PATCH", `/api/v2/users/${ben.user.id}`, { password: "brand-new-123" }));
         expect((await asAccount(app, ben.cookie).request("/api/v2/auth/me")).status).toBe(401);
     });
 
-    test("Admin benennt um und setzt Passwort, Login danach nur mit neuen Daten", async () => {
-        const admin = asAccount(app, (await createAccount(app, "chef", "admin")).cookie);
+    test("admin renames and sets the password, afterwards login only with the new credentials", async () => {
+        const admin = asAccount(app, (await createAccount(app, "admin", "admin")).cookie);
         const ben = await createAccount(app, "ben");
         const patched = await admin.request(
-            jsonReq("PATCH", `/api/v2/users/${ben.user.id}`, { username: "benjamin", password: "ganz-neu-123" })
+            jsonReq("PATCH", `/api/v2/users/${ben.user.id}`, { username: "benjamin", password: "brand-new-123" })
         );
         expect(patched.status).toBe(200);
         const body = await patched.json() as any;
@@ -236,31 +236,31 @@ describe("Benutzerverwaltung", () => {
         expect(body.passwordHash).toBeUndefined();
 
         expect((await app.request(loginReq("ben", TEST_PASSWORD))).status).toBe(401);
-        expect((await app.request(loginReq("ben", "ganz-neu-123"))).status).toBe(401);
+        expect((await app.request(loginReq("ben", "brand-new-123"))).status).toBe(401);
         expect((await app.request(loginReq("benjamin", TEST_PASSWORD))).status).toBe(401);
-        const login = await app.request(loginReq("benjamin", "ganz-neu-123"));
+        const login = await app.request(loginReq("benjamin", "brand-new-123"));
         expect(login.status).toBe(200);
         expect((await login.json() as any).user.username).toBe("benjamin");
     });
 
-    test("Umbenennen: belegter Name 409, ungueltiger Name 422, schwaches Passwort 400", async () => {
-        const chef = await createAccount(app, "chef", "admin");
-        const admin = asAccount(app, chef.cookie);
+    test("renaming: taken name 409, invalid name 422, weak password 400", async () => {
+        const adminAccount = await createAccount(app, "admin", "admin");
+        const admin = asAccount(app, adminAccount.cookie);
         const ben = await createAccount(app, "ben");
         const patch = (body: unknown) => admin.request(jsonReq("PATCH", `/api/v2/users/${ben.user.id}`, body));
-        expect((await patch({ username: "CHEF" })).status).toBe(409);
+        expect((await patch({ username: "ADMIN" })).status).toBe(409);
         expect((await patch({ username: "a b" })).status).toBe(422);
-        expect((await patch({ username: "benno", password: "kurz" })).status).toBe(400);
-        // Nichts davon wurde teilweise uebernommen.
+        expect((await patch({ username: "benno", password: "short" })).status).toBe(400);
+        // None of it was partially applied.
         expect(usersRepo.get(ben.user.id)?.username).toBe("ben");
         expect((await app.request(loginReq("ben", TEST_PASSWORD))).status).toBe(200);
     });
 
-    test("Admin aendert eigenes Konto und bleibt angemeldet", async () => {
-        const chef = await createAccount(app, "chef", "admin");
-        const admin = asAccount(app, chef.cookie);
+    test("admin changes their own account and stays logged in", async () => {
+        const adminAccount = await createAccount(app, "admin", "admin");
+        const admin = asAccount(app, adminAccount.cookie);
         const patched = await admin.request(
-            jsonReq("PATCH", `/api/v2/users/${chef.user.id}`, { username: "boss", password: "ganz-neu-123" })
+            jsonReq("PATCH", `/api/v2/users/${adminAccount.user.id}`, { username: "boss", password: "brand-new-123" })
         );
         expect(patched.status).toBe(200);
         const me = await admin.request("/api/v2/auth/me");
@@ -268,8 +268,8 @@ describe("Benutzerverwaltung", () => {
         expect((await me.json() as any).user.username).toBe("boss");
     });
 
-    test("Admin entsperrt ein gesperrtes Konto", async () => {
-        const admin = asAccount(app, (await createAccount(app, "chef", "admin")).cookie);
+    test("admin unlocks a locked account", async () => {
+        const admin = asAccount(app, (await createAccount(app, "admin", "admin")).cookie);
         const ben = await createAccount(app, "ben");
         usersRepo.recordFailedLogin(ben.user.id, 1, new Date(Date.now() + 60_000).toISOString());
         expect((await app.request(loginReq("ben", TEST_PASSWORD))).status).toBe(423);
@@ -279,7 +279,7 @@ describe("Benutzerverwaltung", () => {
 });
 
 describe("CSRF / Origin", () => {
-    test("schreibende Anfrage von fremdem Origin wird abgewiesen", async () => {
+    test("a writing request from a foreign Origin is rejected", async () => {
         Bun.env.BFF_CORS_ORIGIN = "https://admin.teddycloud.example.com";
         const anna = asAccount(app, (await createAccount(app, "anna")).cookie);
         const evil = await anna.request(
@@ -292,7 +292,7 @@ describe("CSRF / Origin", () => {
         expect(good.status).toBe(201);
     });
 
-    test("CORS spiegelt nur erlaubte Origins, mit credentials", async () => {
+    test("CORS reflects only allowed origins, with credentials", async () => {
         Bun.env.BFF_CORS_ORIGIN = "https://admin.teddycloud.example.com";
         const ok = await app.request(
             new Request("http://bff/api/info", { headers: { Origin: "https://admin.teddycloud.example.com" } })
@@ -305,37 +305,37 @@ describe("CSRF / Origin", () => {
 });
 
 describe("Bootstrap", () => {
-    test("legt ersten Admin aus der Umgebung an, danach nie wieder", async () => {
+    test("creates the first admin from the environment, never again afterwards", async () => {
         const first = await bootstrapAdminFromEnv({
             BFF_BOOTSTRAP_ADMIN_USER: "root",
-            BFF_BOOTSTRAP_ADMIN_PASSWORD: "sehr-geheim-1",
+            BFF_BOOTSTRAP_ADMIN_PASSWORD: "very-secret-1",
         });
         expect(first.created?.role).toBe("admin");
 
         const second = await bootstrapAdminFromEnv({
-            BFF_BOOTSTRAP_ADMIN_USER: "jemand",
-            BFF_BOOTSTRAP_ADMIN_PASSWORD: "sehr-geheim-2",
+            BFF_BOOTSTRAP_ADMIN_USER: "someone",
+            BFF_BOOTSTRAP_ADMIN_PASSWORD: "very-secret-2",
         });
         expect(second.created).toBeNull();
         expect(usersRepo.list()).toHaveLength(1);
     });
 
-    test("Passwort aus Datei (Docker-Secret)", async () => {
+    test("password from file (Docker secret)", async () => {
         const file = join(dir, "pw");
-        await writeFile(file, "aus-der-datei-1\n");
+        await writeFile(file, "from-the-file-1\n");
         const result = await bootstrapAdminFromEnv({
             BFF_BOOTSTRAP_ADMIN_USER: "root",
             BFF_BOOTSTRAP_ADMIN_PASSWORD_FILE: file,
         });
         expect(result.created).not.toBeNull();
-        expect((await app.request(loginReq("root", "aus-der-datei-1"))).status).toBe(200);
+        expect((await app.request(loginReq("root", "from-the-file-1"))).status).toBe(200);
     });
 
-    test("ohne Passwort oder ohne Variablen passiert nichts; schwaches Passwort wirft", async () => {
+    test("without password or without variables nothing happens; a weak password throws", async () => {
         expect((await bootstrapAdminFromEnv({ BFF_BOOTSTRAP_ADMIN_USER: "root" })).created).toBeNull();
         expect((await bootstrapAdminFromEnv({})).created).toBeNull();
         expect(
-            bootstrapAdminFromEnv({ BFF_BOOTSTRAP_ADMIN_USER: "root", BFF_BOOTSTRAP_ADMIN_PASSWORD: "kurz" })
+            bootstrapAdminFromEnv({ BFF_BOOTSTRAP_ADMIN_USER: "root", BFF_BOOTSTRAP_ADMIN_PASSWORD: "short" })
         ).rejects.toThrow();
     });
 });

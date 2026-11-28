@@ -1,10 +1,10 @@
 /**
- * Erkennt "Tonie auf Box" durch Abfragen des Cores (ADR 0002, Entscheidung 3).
+ * Detects "tonie placed on box" by polling the core (ADR 0002, decision 3).
  *
- * Der Core haelt je Box-Overlay `internal.last_ruid` und
- * `internal.last_ruid_time` (src/src/handler.c:1062). Beides setzt er sowohl
- * bei RTNL-Ereignissen als auch bei Claim-/Content-Anfragen der Box - also fuer
- * jede Box, auch ohne Custom-Firmware. Ein neuer Zeitstempel ist ein Ereignis.
+ * The core keeps `internal.last_ruid` and `internal.last_ruid_time` per box
+ * overlay (src/src/handler.c:1062). It sets both on RTNL events as well as on
+ * claim/content requests from the box - so for every box, even without custom
+ * firmware. A new timestamp is an event.
  */
 
 import { config } from "../config.ts";
@@ -12,7 +12,7 @@ import { boxesRepo } from "../db/boxes-repo.ts";
 import { coreClient } from "./core-client.ts";
 import { handlePlacement, type PlacementOutcome } from "./auto-assign.ts";
 
-/** Wert des Cores fuer "noch kein Tonie gesehen" (settings.c:215). */
+/** Core value for "no tonie seen yet" (settings.c:215). */
 const NO_RUID = "ffffffffffffffff";
 const RUID_PATTERN = /^[0-9a-f]{16}$/;
 
@@ -34,8 +34,8 @@ const pollBoxes = async (): Promise<PollResult[]> => {
             ruid = (await coreClient.getBoxSetting("internal.last_ruid", box.ID)).toLowerCase();
             time = Number.parseInt(await coreClient.getBoxSetting("internal.last_ruid_time", box.ID), 10);
         } catch (err) {
-            // Eine Box mit kaputtem Overlay darf die anderen nicht blockieren.
-            console.warn(`[bff] Box ${box.ID}: last_ruid nicht lesbar: ${(err as Error).message}`);
+            // A box with a broken overlay must not block the others.
+            console.warn(`[bff] Box ${box.ID}: last_ruid not readable: ${(err as Error).message}`);
             continue;
         }
         if (!RUID_PATTERN.test(ruid) || ruid === NO_RUID || !Number.isFinite(time)) continue;
@@ -43,9 +43,9 @@ const pollBoxes = async (): Promise<PollResult[]> => {
         const previous = boxesRepo.getState(box.ID);
         if (previous !== null && previous.lastRuid === ruid && previous.lastRuidTime === time) continue;
 
-        // Reason: Zustand erst nach der Regel speichern - stirbt der Prozess
-        // dazwischen, wird das Ereignis beim naechsten Lauf erneut verarbeitet
-        // (die Regel ist idempotent: zweimal zuordnen aendert nichts mehr).
+        // Reason: save the state only after applying the rule - if the process
+        // dies in between, the event is processed again on the next run
+        // (the rule is idempotent: assigning twice changes nothing).
         const outcome = handlePlacement(box.ID, ruid);
         boxesRepo.saveState({ boxId: box.ID, lastRuid: ruid, lastRuidTime: time });
         results.push({ boxId: box.ID, ruid, outcome });
@@ -54,10 +54,10 @@ const pollBoxes = async (): Promise<PollResult[]> => {
 };
 
 /**
- * Ein Abfragedurchlauf. Laeufe ueberlappen nie - ein zweiter Aufruf waehrend
- * eines laufenden bekommt dessen Ergebnis.
+ * One polling pass. Passes never overlap - a second call during a running
+ * pass gets that pass's result.
  *
- * @throws CoreError wenn die Box-Liste nicht abrufbar ist.
+ * @throws CoreError if the box list cannot be fetched.
  */
 export const pollOnce = (): Promise<PollResult[]> => {
     running ??= pollBoxes().finally(() => {
@@ -66,7 +66,7 @@ export const pollOnce = (): Promise<PollResult[]> => {
     return running;
 };
 
-/** Startet das periodische Abfragen. @returns Stopp-Funktion. */
+/** Starts periodic polling. @returns Stop function. */
 export const startBoxWatcher = (): (() => void) => {
     const interval = config.boxPollMs;
     if (interval <= 0) return () => undefined;
@@ -79,7 +79,7 @@ export const startBoxWatcher = (): (() => void) => {
                     }
                 }
             })
-            .catch((err: Error) => console.warn(`[bff] Box-Abfrage fehlgeschlagen: ${err.message}`));
+            .catch((err: Error) => console.warn(`[bff] Box polling failed: ${err.message}`));
     }, interval);
     return () => clearInterval(timer);
 };

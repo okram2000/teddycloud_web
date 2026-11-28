@@ -1,7 +1,7 @@
 /**
- * Rechte-Matrix der BFF-Routen: jede Route mit Admin, Besitzer der Figur,
- * fremdem Benutzer und ohne Login (ADR 0002). Dazu die Filter, mit denen ein
- * Benutzer Listen kleiner sieht.
+ * Permission matrix of the BFF routes: every route as admin, owner of the figure,
+ * foreign user and without login (ADR 0002). Plus the filters that give a user
+ * a narrower view of lists.
  */
 
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
@@ -37,12 +37,12 @@ let world: World;
 const setup = async (): Promise<World> => {
     freshDb();
     const app = createApp();
-    const admin = await createAccount(app, "chef", "admin");
+    const admin = await createAccount(app, "boss", "admin");
     const anna = await createAccount(app, "anna");
     const ben = await createAccount(app, "ben");
     ownersRepo.setForTonie(RUID, anna.user.ownerId);
     ownersRepo.setForTonie(OTHER, ben.user.ownerId);
-    const category = categoriesRepo.create("Hoerspiel", null);
+    const category = categoriesRepo.create("Audio play", null);
     categoriesRepo.setForTonie(RUID, [category.id]);
     categoriesRepo.setForTonie(OTHER, [category.id]);
     return {
@@ -109,7 +109,7 @@ const CASES: Case[] = [
     { method: "GET", path: () => `/api/v2/tonies/${RUID}/shares`, expect: tonieScoped(200) },
     { method: "PUT", path: () => `/api/v2/tonies/${RUID}/shares`, body: () => ({ ownerIds: [] }), expect: adminOnly(200) },
     { method: "GET", path: () => `/api/v2/tonies/${RUID}/name`, expect: tonieScoped(200) },
-    { method: "PUT", path: () => `/api/v2/tonies/${RUID}/name`, body: () => ({ name: "Mein Benjamin" }), expect: tonieScoped(200) },
+    { method: "PUT", path: () => `/api/v2/tonies/${RUID}/name`, body: () => ({ name: "My Benjamin" }), expect: tonieScoped(200) },
     { method: "GET", path: () => "/api/v2/tonie-names", expect: all(200) },
     {
         method: "PUT",
@@ -120,7 +120,7 @@ const CASES: Case[] = [
     { method: "DELETE", path: () => `/api/v2/tonies/${RUID}/owner`, expect: adminOnly(204) },
     { method: "GET", path: () => "/api/v2/owners", expect: all(200) },
     { method: "GET", path: () => "/api/v2/owners/assignments", expect: all(200) },
-    { method: "POST", path: () => "/api/v2/owners", body: () => ({ name: "Oma" }), expect: adminOnly(201) },
+    { method: "POST", path: () => "/api/v2/owners", body: () => ({ name: "Grandma" }), expect: adminOnly(201) },
     {
         method: "PATCH",
         path: (w) => `/api/v2/owners/${w.annaOwnerId}`,
@@ -133,11 +133,11 @@ const CASES: Case[] = [
         expect: { admin: 200, owner: 200, foreign: 403, anon: 401 },
     },
     { method: "GET", path: () => "/api/v2/categories", expect: all(200) },
-    { method: "POST", path: () => "/api/v2/categories", body: () => ({ name: "Neu" }), expect: all(201) },
+    { method: "POST", path: () => "/api/v2/categories", body: () => ({ name: "New" }), expect: all(201) },
     {
         method: "PATCH",
         path: (w) => `/api/v2/categories/${w.categoryId}`,
-        body: () => ({ name: "Umbenannt" }),
+        body: () => ({ name: "Renamed" }),
         expect: adminOnly(200),
     },
     { method: "DELETE", path: (w) => `/api/v2/categories/${w.categoryId}`, expect: adminOnly(204) },
@@ -146,22 +146,22 @@ const CASES: Case[] = [
     {
         method: "POST",
         path: () => "/api/v2/custom-tonies",
-        body: () => ({ model: "RECHTE-1", title: "x" }),
+        body: () => ({ model: "RIGHTS-1", title: "x" }),
         expect: adminOnly(201),
     },
     {
         method: "POST",
         path: () => "/api/v2/custom-tonies:batch",
-        body: () => ({ entries: [{ model: "RECHTE-BATCH" }], upsert: true }),
+        body: () => ({ entries: [{ model: "RIGHTS-BATCH" }], upsert: true }),
         expect: adminOnly(201),
     },
     { method: "GET", path: () => "/api/v2/custom-images", expect: all(200) },
-    { method: "DELETE", path: () => "/api/v2/custom-images/gibtsnicht.png", expect: adminOnly(404) },
+    { method: "DELETE", path: () => "/api/v2/custom-images/does-not-exist.png", expect: adminOnly(404) },
     { method: "GET", path: () => "/api/v2/users", expect: adminOnly(200) },
     {
         method: "POST",
         path: () => "/api/v2/users",
-        body: () => ({ username: "neu", password: "lang-genug-1" }),
+        body: () => ({ username: "newuser", password: "long-enough-1" }),
         expect: adminOnly(201),
     },
 ];
@@ -177,10 +177,10 @@ const send = (client: RequestTarget, testCase: Case): Promise<Response> => {
     );
 };
 
-describe("Rechte-Matrix BFF", () => {
+describe("BFF permission matrix", () => {
     for (const testCase of CASES) {
         for (const role of ["admin", "owner", "foreign", "anon"] as Role[]) {
-            test(`${testCase.method} ${testCase.path({ annaOwnerId: 2, categoryId: 1 } as World)} als ${role} -> ${testCase.expect[role]}`, async () => {
+            test(`${testCase.method} ${testCase.path({ annaOwnerId: 2, categoryId: 1 } as World)} as ${role} -> ${testCase.expect[role]}`, async () => {
                 const response = await send(world.clients[role], testCase);
                 expect(response.status).toBe(testCase.expect[role]);
             });
@@ -188,8 +188,8 @@ describe("Rechte-Matrix BFF", () => {
     }
 });
 
-describe("Filter fuer Benutzer", () => {
-    test("Benutzer sieht nur den eigenen Besitzer und die eigenen Zuordnungen", async () => {
+describe("filters for users", () => {
+    test("user sees only their own owner and their own assignments", async () => {
         const owners = await (await world.clients.owner.request("/api/v2/owners")).json() as any;
         expect(owners.owners.map((o: { name: string }) => o.name)).toEqual(["anna"]);
 
@@ -200,20 +200,20 @@ describe("Filter fuer Benutzer", () => {
         expect(adminView.assignments).toHaveLength(2);
     });
 
-    test("Kategorie-Filter liefert nur eigene Figuren", async () => {
+    test("category filter returns only own figures", async () => {
         const own = await (await world.clients.owner.request(`/api/v2/categories/${world.categoryId}/tonies`)).json() as any;
         expect(own.tonieUids).toEqual([RUID]);
         const admin = await (await world.clients.admin.request(`/api/v2/categories/${world.categoryId}/tonies`)).json() as any;
         expect(admin.tonieUids).toEqual([RUID, OTHER]);
     });
 
-    test("nicht zugeordnete Figur ist fuer Benutzer tabu", async () => {
+    test("an unassigned figure is off limits for users", async () => {
         const free = "e0040352c0ffee03";
         const response = await world.clients.owner.request(`/api/v2/tonies/${free}/notes`);
         expect(response.status).toBe(403);
     });
 
-    test("Tonie-Namen: Besitzer setzt und entfernt, Liste zeigt Benutzern nur eigene", async () => {
+    test("tonie names: owner sets and removes, list shows users only their own", async () => {
         const { owner, foreign, admin } = world.clients;
         const put = (client: RequestTarget, ruid: string, name: string) =>
             client.request(
@@ -223,23 +223,23 @@ describe("Filter fuer Benutzer", () => {
                     body: JSON.stringify({ name }),
                 })
             );
-        expect(((await (await put(owner, RUID, "  Annas Benjamin ")).json()) as any).name).toBe("Annas Benjamin");
-        expect((await put(admin, OTHER, "Bens Figur")).status).toBe(200);
-        expect((await put(foreign, RUID, "geklaut")).status).toBe(403);
+        expect(((await (await put(owner, RUID, "  Anna's Benjamin ")).json()) as any).name).toBe("Anna's Benjamin");
+        expect((await put(admin, OTHER, "Ben's figure")).status).toBe(200);
+        expect((await put(foreign, RUID, "stolen")).status).toBe(403);
         expect((await put(owner, RUID, "x".repeat(81))).status).toBe(422);
 
         const names = async (client: RequestTarget) =>
             ((await (await client.request("/api/v2/tonie-names")).json()) as any).names.map((n: any) => n.name);
-        expect(await names(owner)).toEqual(["Annas Benjamin"]);
-        expect(await names(foreign)).toEqual(["Bens Figur"]);
-        expect((await names(admin)).sort()).toEqual(["Annas Benjamin", "Bens Figur"]);
+        expect(await names(owner)).toEqual(["Anna's Benjamin"]);
+        expect(await names(foreign)).toEqual(["Ben's figure"]);
+        expect((await names(admin)).sort()).toEqual(["Anna's Benjamin", "Ben's figure"]);
 
-        // Leer = Name entfernen, es gilt wieder der Modellname.
+        // Empty = remove the name, the model name applies again.
         expect(((await (await put(owner, RUID, "")).json()) as any).name).toBeNull();
         expect(await names(owner)).toEqual([]);
     });
 
-    test("geteilter Tonie: Mitbesitzer darf wie der Besitzer, sieht ihn in Listen; nur Admin teilt", async () => {
+    test("shared tonie: co-owner has the owner's rights and sees it in lists; only admin shares", async () => {
         const { owner, foreign, admin } = world.clients;
         const send = (client: RequestTarget, method: string, path: string, body?: unknown) =>
             client.request(
@@ -251,25 +251,25 @@ describe("Filter fuer Benutzer", () => {
             );
         const benId = usersRepo.findByUsername("ben")?.ownerId as number;
         expect((await send(foreign, "GET", `/api/v2/tonies/${RUID}/notes`)).status).toBe(403);
-        // Anna (Besitzerin) darf nicht teilen - nur der Admin.
+        // Anna (the owner) may not share, only the admin may.
         expect((await send(owner, "PUT", `/api/v2/tonies/${RUID}/shares`, { ownerIds: [benId] })).status).toBe(403);
         const shared = await send(admin, "PUT", `/api/v2/tonies/${RUID}/shares`, { ownerIds: [benId] });
         expect(((await shared.json()) as any).shares.map((o: any) => o.name)).toEqual(["ben"]);
 
         expect((await send(foreign, "GET", `/api/v2/tonies/${RUID}/notes`)).status).toBe(200);
-        expect((await send(foreign, "PUT", `/api/v2/tonies/${RUID}/name`, { name: "Bens Sicht" })).status).toBe(200);
+        expect((await send(foreign, "PUT", `/api/v2/tonies/${RUID}/name`, { name: "Ben's view" })).status).toBe(200);
         const mine = ((await (await foreign.request("/api/v2/owners/assignments")).json()) as any).assignments;
         expect(mine.map((a: any) => [a.tonieUid, a.ownerName, a.sharedWith])).toEqual([
             [RUID, "anna", ["ben"]],
             [OTHER, "ben", []],
         ]);
 
-        // Freigabe zurueck: wieder gesperrt.
+        // Share revoked: locked again.
         await send(admin, "PUT", `/api/v2/tonies/${RUID}/shares`, { ownerIds: [] });
         expect((await send(foreign, "GET", `/api/v2/tonies/${RUID}/notes`)).status).toBe(403);
     });
 
-    test("Teilen ohne Besitzer 409, unbekannter Besitzer 404", async () => {
+    test("sharing without owner 409, unknown owner 404", async () => {
         const { admin } = world.clients;
         const put = (body: unknown) =>
             admin.request(new Request(`http://bff/api/v2/tonies/e0040352c0ffee03/shares`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
@@ -277,7 +277,7 @@ describe("Filter fuer Benutzer", () => {
         expect((await put({ ownerIds: [9999] })).status).toBe(404);
     });
 
-    test("Admin-Umhaengen wird als 'reassigned' protokolliert", async () => {
+    test("admin reassignment is logged as 'reassigned'", async () => {
         const benOwner = usersRepo.findByUsername("ben")?.ownerId;
         await world.clients.admin.request(
             new Request(`http://bff/api/v2/tonies/${RUID}/owner`, {
@@ -291,7 +291,7 @@ describe("Filter fuer Benutzer", () => {
         expect(row).toEqual({ kind: "reassigned", tonie_owner_name: "ben", box_owner_name: "anna" });
     });
 
-    test("Besitzer mit Konto laesst sich nicht loeschen (409)", async () => {
+    test("an owner with an account cannot be deleted (409)", async () => {
         const response = await world.clients.admin.request(
             new Request(`http://bff/api/v2/owners/${world.annaOwnerId}`, { method: "DELETE" })
         );
@@ -299,34 +299,34 @@ describe("Filter fuer Benutzer", () => {
     });
 });
 
-describe("bffDecision (rein)", () => {
+describe("bffDecision (pure)", () => {
     const user = { id: 5, role: "user", ownerId: 7 } as Parameters<typeof bffDecision>[2];
     const lookup = (ruid: string) => (ruid === RUID ? [7] : []);
 
-    test("Grossschreibung und URL-Kodierung der RUID umgehen den Check nicht", () => {
+    test("uppercase and URL encoding of the RUID do not bypass the check", () => {
         expect(bffDecision("GET", `/tonies/${RUID.toUpperCase()}/notes`, user, lookup).allow).toBe(true);
         expect(bffDecision("GET", `/tonies/%65${RUID.slice(1)}/notes`, user, lookup).allow).toBe(true);
         expect(bffDecision("GET", `/tonies/${OTHER}/notes`, user, lookup).allow).toBe(false);
     });
 
-    test("Library-Datei loeschen: nur Eigentuemer; Pfad wird vor dem Nachschlagen normalisiert", () => {
-        const files = (path: string) => (path === "/eigen/a.taf" ? 7 : path === "/fremd.taf" ? 8 : null);
+    test("deleting a library file: owner only; the path is normalized before lookup", () => {
+        const files = (path: string) => (path === "/own/a.taf" ? 7 : path === "/foreign.taf" ? 8 : null);
         const decide = (path: string, who = user) =>
             bffDecision("DELETE", "/library/file", who, lookup, new URLSearchParams({ path }), files).allow;
-        expect(decide("/eigen/a.taf")).toBe(true);
-        expect(decide("eigen//a.taf")).toBe(true);
-        expect(decide("/fremd.taf")).toBe(false);
-        expect(decide("/bestand.taf")).toBe(false);
-        expect(decide("/eigen/../fremd.taf")).toBe(false);
+        expect(decide("/own/a.taf")).toBe(true);
+        expect(decide("own//a.taf")).toBe(true);
+        expect(decide("/foreign.taf")).toBe(false);
+        expect(decide("/existing.taf")).toBe(false);
+        expect(decide("/own/../foreign.taf")).toBe(false);
         expect(decide("")).toBe(false);
-        expect(decide("/fremd.taf", { ...user!, role: "admin" })).toBe(true);
-        // Lesen (Nutzung, Liste) darf jeder Angemeldete, zuweisen und Audit nur Admin
+        expect(decide("/foreign.taf", { ...user!, role: "admin" })).toBe(true);
+        // Reading (usage, list) is allowed for anyone logged in, assigning and audit for admin only
         expect(bffDecision("GET", "/library/file/usage", user, lookup).allow).toBe(true);
         expect(bffDecision("PUT", "/library/file/owner", user, lookup).allow).toBe(false);
         expect(bffDecision("GET", "/audit", user, lookup).allow).toBe(false);
     });
 
-    test("OPTIONS (CORS-Preflight) ist immer frei, Login ohne Session auch", () => {
+    test("OPTIONS (CORS preflight) is always allowed, and so is login without a session", () => {
         expect(bffDecision("OPTIONS", "/users", null).allow).toBe(true);
         expect(bffDecision("POST", "/auth/login", null).allow).toBe(true);
         expect(bffDecision("GET", "/auth/login", null).allow).toBe(false);

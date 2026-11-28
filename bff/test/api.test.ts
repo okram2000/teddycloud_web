@@ -1,6 +1,6 @@
 /**
- * API-Tests gegen die Hono-App (ohne echten Listener, mit Ersatz-Core).
- * Deckt Statuscodes, Validierung und die Kopplung an den Core ab.
+ * API tests against the Hono app (no real listener, with a stand-in core).
+ * Covers status codes, validation and the coupling to the core.
  */
 
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
@@ -14,11 +14,11 @@ import { freshDb } from "./helpers/db.ts";
 import { startFakeCore, type FakeCore } from "./helpers/fake-core.ts";
 
 const RUID = "e0040350c0ffee01";
-const UNBEKANNT = "e0040350deadbeef";
+const UNKNOWN = "e0040350deadbeef";
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
 
-// Reason: seit ADR 0002 braucht jede /api/v2-Route ein Login. Diese Datei
-// prueft die fachlichen Ablaeufe als Admin; Rechte stehen in auth-api.test.ts.
+// Reason: since ADR 0002 every /api/v2 route requires a login. This file
+// checks the functional flows as admin; permissions live in auth-api.test.ts.
 let app: RequestTarget;
 let core: FakeCore;
 let dir: string;
@@ -69,8 +69,8 @@ afterEach(async () => {
     await rm(dir, { recursive: true, force: true });
 });
 
-describe("Meta", () => {
-    test("/health meldet ok mit Schemaversion und Core-Status", async () => {
+describe("meta", () => {
+    test("/health reports ok with schema version and core status", async () => {
         const response = await app.request("/health");
         expect(response.status).toBe(200);
 
@@ -81,17 +81,17 @@ describe("Meta", () => {
         expect(body.db.ok).toBe(true);
     });
 
-    test("/health bleibt ok, wenn der Core weg ist", async () => {
+    test("/health stays ok when the core is gone", async () => {
         core.stop();
         const body = await json(await app.request("/health"));
 
-        // Reason: Notizen und Kategorien funktionieren ohne Core weiter -
-        // nur Writes an tonies.custom.json scheitern dann bewusst.
+        // Reason: notes and categories keep working without the core;
+        // only writes to tonies.custom.json deliberately fail then.
         expect(body.status).toBe("ok");
         expect(body.core.reachable).toBe(false);
     });
 
-    test("/api/info nennt die Faehigkeiten fuer die Feature-Discovery", async () => {
+    test("/api/info lists the capabilities for feature discovery", async () => {
         const body = await json(await app.request("/api/info"));
         expect(body.basePath).toBe("/api/v2");
         expect(body.features).toEqual({
@@ -109,41 +109,41 @@ describe("Meta", () => {
         });
     });
 
-    test("unbekannte Pfade liefern 404 im BFF-Fehlerformat", async () => {
-        const response = await app.request("/gibtsnicht");
+    test("unknown paths return 404 in the BFF error format", async () => {
+        const response = await app.request("/does-not-exist");
         expect(response.status).toBe(404);
         expect((await json(response)).error).toBe("not_found");
     });
 });
 
-describe("Notizen", () => {
-    test("Vollzyklus anlegen, lesen, aendern, loeschen", async () => {
-        const created = await json(await app.request(post(`/api/v2/tonies/${RUID}/notes`, { body: "Erste Notiz" })));
+describe("notes", () => {
+    test("full cycle create, read, update, delete", async () => {
+        const created = await json(await app.request(post(`/api/v2/tonies/${RUID}/notes`, { body: "First note" })));
         expect(created.id).toBeGreaterThan(0);
 
         const list = await json(await app.request(`/api/v2/tonies/${RUID}/notes`));
         expect(list.notes).toHaveLength(1);
 
         const updated = await json(
-            await app.request(patch(`/api/v2/tonies/${RUID}/notes/${created.id}`, { body: "Korrigiert" }))
+            await app.request(patch(`/api/v2/tonies/${RUID}/notes/${created.id}`, { body: "Corrected" }))
         );
-        expect(updated.body).toBe("Korrigiert");
+        expect(updated.body).toBe("Corrected");
 
         expect((await app.request(del(`/api/v2/tonies/${RUID}/notes/${created.id}`))).status).toBe(204);
         expect((await json(await app.request(`/api/v2/tonies/${RUID}/notes`))).notes).toEqual([]);
     });
 
-    test("weist eine Figur ab, die der Core nicht kennt", async () => {
-        const response = await app.request(post(`/api/v2/tonies/${UNBEKANNT}/notes`, { body: "x" }));
+    test("rejects a figure the core does not know", async () => {
+        const response = await app.request(post(`/api/v2/tonies/${UNKNOWN}/notes`, { body: "x" }));
         expect(response.status).toBe(404);
     });
 
-    test("weist eine ungueltige RUID mit 400 ab", async () => {
-        const response = await app.request(post("/api/v2/tonies/keine-ruid/notes", { body: "x" }));
+    test("rejects an invalid RUID with 400", async () => {
+        const response = await app.request(post("/api/v2/tonies/not-a-ruid/notes", { body: "x" }));
         expect(response.status).toBe(400);
     });
 
-    test("weist eine leere Notiz mit 422 ab", async () => {
+    test("rejects an empty note with 422", async () => {
         const response = await app.request(post(`/api/v2/tonies/${RUID}/notes`, { body: "   " }));
         expect(response.status).toBe(422);
 
@@ -152,183 +152,183 @@ describe("Notizen", () => {
         expect(body.details[0].path).toBe("body");
     });
 
-    test("weist kaputtes JSON mit 400 ab", async () => {
+    test("rejects broken JSON with 400", async () => {
         const response = await app.request(
             new Request(`http://bff/api/v2/tonies/${RUID}/notes`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: "{kaputt",
+                body: "{broken",
             })
         );
         expect(response.status).toBe(400);
     });
 
-    test("aendert keine Notiz einer anderen Figur", async () => {
-        const created = await json(await app.request(post(`/api/v2/tonies/${RUID}/notes`, { body: "meins" })));
-        const response = await app.request(patch(`/api/v2/tonies/${UNBEKANNT}/notes/${created.id}`, { body: "fremd" }));
+    test("does not change a note of another figure", async () => {
+        const created = await json(await app.request(post(`/api/v2/tonies/${RUID}/notes`, { body: "mine" })));
+        const response = await app.request(patch(`/api/v2/tonies/${UNKNOWN}/notes/${created.id}`, { body: "foreign" }));
         expect(response.status).toBe(404);
     });
 
-    test("meldet 502, wenn der Core beim Anlegen nicht erreichbar ist", async () => {
+    test("reports 502 when the core is unreachable during create", async () => {
         core.stop();
         const response = await app.request(post(`/api/v2/tonies/${RUID}/notes`, { body: "x" }));
         expect(response.status).toBe(502);
     });
 });
 
-describe("Kategorien", () => {
-    test("Vollzyklus anlegen, umbenennen, loeschen", async () => {
-        const created = await json(await app.request(post("/api/v2/categories", { name: "Einschlafen", color: "#3366ff" })));
-        expect(created.name).toBe("Einschlafen");
+describe("categories", () => {
+    test("full cycle create, rename, delete", async () => {
+        const created = await json(await app.request(post("/api/v2/categories", { name: "Bedtime", color: "#3366ff" })));
+        expect(created.name).toBe("Bedtime");
 
-        const renamed = await json(await app.request(patch(`/api/v2/categories/${created.id}`, { name: "Gute Nacht" })));
-        expect(renamed.name).toBe("Gute Nacht");
+        const renamed = await json(await app.request(patch(`/api/v2/categories/${created.id}`, { name: "Good night" })));
+        expect(renamed.name).toBe("Good night");
         expect(renamed.color).toBe("#3366ff");
 
         expect((await app.request(del(`/api/v2/categories/${created.id}`))).status).toBe(204);
         expect((await json(await app.request("/api/v2/categories"))).categories).toEqual([]);
     });
 
-    test("weist einen doppelten Namen mit 409 ab", async () => {
-        await app.request(post("/api/v2/categories", { name: "Musik" }));
-        const response = await app.request(post("/api/v2/categories", { name: "musik" }));
+    test("rejects a duplicate name with 409", async () => {
+        await app.request(post("/api/v2/categories", { name: "Music" }));
+        const response = await app.request(post("/api/v2/categories", { name: "music" }));
 
         expect(response.status).toBe(409);
         expect((await json(response)).error).toBe("conflict");
     });
 
-    test("weist eine ungueltige Farbe mit 422 ab", async () => {
-        const response = await app.request(post("/api/v2/categories", { name: "Bunt", color: "rot" }));
+    test("rejects an invalid color with 422", async () => {
+        const response = await app.request(post("/api/v2/categories", { name: "Colorful", color: "red" }));
         expect(response.status).toBe(422);
     });
 
-    test("weist ein leeres PATCH mit 422 ab", async () => {
-        const created = await json(await app.request(post("/api/v2/categories", { name: "Da" })));
+    test("rejects an empty PATCH with 422", async () => {
+        const created = await json(await app.request(post("/api/v2/categories", { name: "Here" })));
         expect((await app.request(patch(`/api/v2/categories/${created.id}`, {}))).status).toBe(422);
     });
 
-    test("liefert 404 fuer eine unbekannte Kategorie", async () => {
+    test("returns 404 for an unknown category", async () => {
         expect((await app.request(del("/api/v2/categories/999"))).status).toBe(404);
         expect((await app.request("/api/v2/categories/999/tonies")).status).toBe(404);
     });
 
-    test("weist eine unsinnige Kategorie-ID mit 400 ab", async () => {
+    test("rejects a nonsensical category id with 400", async () => {
         expect((await app.request(del("/api/v2/categories/abc"))).status).toBe(400);
     });
 });
 
-describe("Zuordnung Figur zu Kategorie", () => {
-    const anlegen = async (name: string): Promise<number> =>
+describe("assigning figures to categories", () => {
+    const create = async (name: string): Promise<number> =>
         (await json(await app.request(post("/api/v2/categories", { name })))).id;
 
-    test("ordnet zu, listet und loest wieder", async () => {
-        const id = await anlegen("Musik");
+    test("assigns, lists and removes again", async () => {
+        const id = await create("Music");
 
         const assigned = await json(await app.request(post(`/api/v2/tonies/${RUID}/categories/${id}`, {})));
         expect(assigned.categories).toHaveLength(1);
 
         const list = await json(await app.request(`/api/v2/tonies/${RUID}/categories`));
-        expect(list.categories[0].name).toBe("Musik");
+        expect(list.categories[0].name).toBe("Music");
 
         expect((await app.request(del(`/api/v2/tonies/${RUID}/categories/${id}`))).status).toBe(204);
         expect((await json(await app.request(`/api/v2/tonies/${RUID}/categories`))).categories).toEqual([]);
     });
 
-    test("PUT setzt den kompletten Zustand", async () => {
-        const a = await anlegen("A");
-        const b = await anlegen("B");
+    test("PUT sets the complete state", async () => {
+        const a = await create("A");
+        const b = await create("B");
 
-        const gesetzt = await json(await app.request(put(`/api/v2/tonies/${RUID}/categories`, { categoryIds: [a, b] })));
-        expect(gesetzt.categories.map((k: { name: string }) => k.name)).toEqual(["A", "B"]);
+        const replaced = await json(await app.request(put(`/api/v2/tonies/${RUID}/categories`, { categoryIds: [a, b] })));
+        expect(replaced.categories.map((k: { name: string }) => k.name)).toEqual(["A", "B"]);
 
-        const reduziert = await json(await app.request(put(`/api/v2/tonies/${RUID}/categories`, { categoryIds: [b] })));
-        expect(reduziert.categories.map((k: { name: string }) => k.name)).toEqual(["B"]);
+        const reduced = await json(await app.request(put(`/api/v2/tonies/${RUID}/categories`, { categoryIds: [b] })));
+        expect(reduced.categories.map((k: { name: string }) => k.name)).toEqual(["B"]);
     });
 
-    test("PUT meldet unbekannte Kategorie-IDs als 400", async () => {
+    test("PUT reports unknown category ids as 400", async () => {
         const response = await app.request(put(`/api/v2/tonies/${RUID}/categories`, { categoryIds: [4711] }));
         expect(response.status).toBe(400);
         expect((await json(response)).message).toContain("4711");
     });
 
-    test("Filter liefert die Figuren einer Kategorie", async () => {
-        const id = await anlegen("Filter");
+    test("filter returns the figures of a category", async () => {
+        const id = await create("Filter");
         await app.request(post(`/api/v2/tonies/${RUID}/categories/${id}`, {}));
 
         const body = await json(await app.request(`/api/v2/categories/${id}/tonies`));
         expect(body.tonieUids).toEqual([RUID]);
     });
 
-    test("Zuordnung an eine unbekannte Figur wird abgewiesen", async () => {
-        const id = await anlegen("Musik");
-        expect((await app.request(post(`/api/v2/tonies/${UNBEKANNT}/categories/${id}`, {}))).status).toBe(404);
+    test("assignment to an unknown figure is rejected", async () => {
+        const id = await create("Music");
+        expect((await app.request(post(`/api/v2/tonies/${UNKNOWN}/categories/${id}`, {}))).status).toBe(404);
     });
 });
 
-describe("Eigene Tonies", () => {
-    const beispiel = { model: "EIGEN-1", title: "Selbst gemacht", series: "Haus", language: "de-de" };
+describe("custom tonies", () => {
+    const example = { model: "CUSTOM-1", title: "Homemade", series: "House", language: "de-de" };
 
-    test("Vollzyklus anlegen, lesen, aendern, loeschen", async () => {
-        const created = await json(await app.request(post("/api/v2/custom-tonies", beispiel)));
-        expect(created.model).toBe("EIGEN-1");
+    test("full cycle create, read, update, delete", async () => {
+        const created = await json(await app.request(post("/api/v2/custom-tonies", example)));
+        expect(created.model).toBe("CUSTOM-1");
         expect(created.pic).toBe("");
 
         const list = await json(await app.request("/api/v2/custom-tonies"));
         expect(list.entries).toHaveLength(1);
 
-        const updated = await json(await app.request(patch("/api/v2/custom-tonies/EIGEN-1", { title: "Neuer Titel" })));
-        expect(updated.title).toBe("Neuer Titel");
-        expect(updated.series).toBe("Haus");
+        const updated = await json(await app.request(patch("/api/v2/custom-tonies/CUSTOM-1", { title: "New title" })));
+        expect(updated.title).toBe("New title");
+        expect(updated.series).toBe("House");
 
-        expect((await app.request(del("/api/v2/custom-tonies/EIGEN-1"))).status).toBe(204);
+        expect((await app.request(del("/api/v2/custom-tonies/CUSTOM-1"))).status).toBe(204);
         expect((await json(await app.request("/api/v2/custom-tonies"))).entries).toEqual([]);
     });
 
-    test("weist ein doppeltes Modell mit 409 ab", async () => {
-        await app.request(post("/api/v2/custom-tonies", beispiel));
-        expect((await app.request(post("/api/v2/custom-tonies", beispiel))).status).toBe(409);
+    test("rejects a duplicate model with 409", async () => {
+        await app.request(post("/api/v2/custom-tonies", example));
+        expect((await app.request(post("/api/v2/custom-tonies", example))).status).toBe(409);
     });
 
-    test("weist einen ungueltigen Hash mit 422 ab", async () => {
-        const response = await app.request(post("/api/v2/custom-tonies", { model: "X", hash: ["zu-kurz"] }));
+    test("rejects an invalid hash with 422", async () => {
+        const response = await app.request(post("/api/v2/custom-tonies", { model: "X", hash: ["too-short"] }));
         expect(response.status).toBe(422);
         expect((await json(response)).details[0].path).toBe("hash.0");
     });
 
-    test("weist einen Modellschluessel mit Pfadanteil ab", async () => {
-        expect((await app.request(post("/api/v2/custom-tonies", { model: "../../boese" }))).status).toBe(422);
-        expect((await app.request("/api/v2/custom-tonies/..%2F..%2Fboese")).status).toBe(400);
+    test("rejects a model key containing a path", async () => {
+        expect((await app.request(post("/api/v2/custom-tonies", { model: "../../evil" }))).status).toBe(422);
+        expect((await app.request("/api/v2/custom-tonies/..%2F..%2Fevil")).status).toBe(400);
     });
 
-    test("liefert 404 fuer ein unbekanntes Modell", async () => {
-        expect((await app.request("/api/v2/custom-tonies/GIBTSNICHT")).status).toBe(404);
-        expect((await app.request(del("/api/v2/custom-tonies/GIBTSNICHT"))).status).toBe(404);
+    test("returns 404 for an unknown model", async () => {
+        expect((await app.request("/api/v2/custom-tonies/DOES-NOT-EXIST")).status).toBe(404);
+        expect((await app.request(del("/api/v2/custom-tonies/DOES-NOT-EXIST"))).status).toBe(404);
     });
 
-    test("meldet 502 und rollt zurueck, wenn der Reload scheitert", async () => {
+    test("reports 502 and rolls back when the reload fails", async () => {
         core.failReload = true;
 
-        const response = await app.request(post("/api/v2/custom-tonies", beispiel));
+        const response = await app.request(post("/api/v2/custom-tonies", example));
         expect(response.status).toBe(502);
         expect((await json(response)).error).toBe("core_unavailable");
 
-        // Nichts darf uebrig geblieben sein.
+        // Nothing may be left over.
         expect((await json(await app.request("/api/v2/custom-tonies"))).entries).toEqual([]);
     });
 
-    test("core-view belegt die Sichtbarkeit im Core", async () => {
-        await app.request(post("/api/v2/custom-tonies", beispiel));
-        const body = await json(await app.request("/api/v2/custom-tonies/EIGEN-1/core-view"));
+    test("core-view confirms visibility in the core", async () => {
+        await app.request(post("/api/v2/custom-tonies", example));
+        const body = await json(await app.request("/api/v2/custom-tonies/CUSTOM-1/core-view"));
         expect(body.visibleInCore).toBe(true);
     });
 });
 
-describe("Sammel-Endpunkt custom-tonies:batch (#9)", () => {
+describe("batch endpoint custom-tonies:batch (#9)", () => {
     const BATCH = "/api/v2/custom-tonies:batch";
-    const many = (n: number, prefix = "PAKET") =>
-        Array.from({ length: n }, (_, i) => ({ model: `${prefix}-${i + 1}`, series: `Serie ${i + 1}` }));
+    const many = (n: number, prefix = "BATCH") =>
+        Array.from({ length: n }, (_, i) => ({ model: `${prefix}-${i + 1}`, series: `Series ${i + 1}` }));
 
-    test("n Eintraege, ein Schreibvorgang, ein Reload", async () => {
+    test("n entries, one write, one reload", async () => {
         const before = core.reloadCount;
         const response = await app.request(post(BATCH, { entries: many(50) }));
         expect(response.status).toBe(201);
@@ -337,41 +337,41 @@ describe("Sammel-Endpunkt custom-tonies:batch (#9)", () => {
         expect((await json(await app.request("/api/v2/custom-tonies"))).entries).toHaveLength(50);
     });
 
-    test("vorhandenes Modell: 409 und nichts geschrieben; mit upsert ersetzt (bekannte Felder komplett, wie ein neuer Eintrag)", async () => {
-        await app.request(post("/api/v2/custom-tonies", { model: "PAKET-2", series: "alt", title: "bleibt" }));
+    test("existing model: 409 and nothing written; with upsert replaced (known fields entirely, like a new entry)", async () => {
+        await app.request(post("/api/v2/custom-tonies", { model: "BATCH-2", series: "old", title: "stays" }));
         expect((await app.request(post(BATCH, { entries: many(3) }))).status).toBe(409);
         expect((await json(await app.request("/api/v2/custom-tonies"))).entries).toHaveLength(1);
 
         const response = await app.request(post(BATCH, { entries: many(3), upsert: true }));
         expect(await json(response)).toEqual({ created: 2, updated: 1 });
-        const entry = await json(await app.request("/api/v2/custom-tonies/PAKET-2"));
-        expect(entry).toMatchObject({ series: "Serie 2", title: "" });
+        const entry = await json(await app.request("/api/v2/custom-tonies/BATCH-2"));
+        expect(entry).toMatchObject({ series: "Series 2", title: "" });
     });
 
-    test("doppeltes Modell im Paket, leeres und zu grosses Paket: 422", async () => {
-        const doppelt = await app.request(post(BATCH, { entries: [...many(2), { model: "PAKET-1" }] }));
-        expect(doppelt.status).toBe(422);
-        expect((await json(doppelt)).details[0].path).toBe("entries.2.model");
+    test("duplicate model in the batch, empty and oversized batch: 422", async () => {
+        const duplicate = await app.request(post(BATCH, { entries: [...many(2), { model: "BATCH-1" }] }));
+        expect(duplicate.status).toBe(422);
+        expect((await json(duplicate)).details[0].path).toBe("entries.2.model");
         expect((await app.request(post(BATCH, { entries: [] }))).status).toBe(422);
         expect((await app.request(post(BATCH, { entries: many(501) }))).status).toBe(422);
-        expect((await app.request(post(BATCH, { entries: [{ model: "X", hash: ["kurz"] }] }))).status).toBe(422);
+        expect((await app.request(post(BATCH, { entries: [{ model: "X", hash: ["short"] }] }))).status).toBe(422);
     });
 
-    test("Reload scheitert: 502, Datei unveraendert", async () => {
+    test("reload fails: 502, file unchanged", async () => {
         core.failReload = true;
         expect((await app.request(post(BATCH, { entries: many(5) }))).status).toBe(502);
         expect((await json(await app.request("/api/v2/custom-tonies"))).entries).toEqual([]);
     });
 });
 
-describe("Bilder", () => {
+describe("images", () => {
     const upload = (name: string, bytes: Uint8Array): Request => {
         const form = new FormData();
         form.append("file", new File([bytes.slice().buffer as ArrayBuffer], name));
         return new Request("http://bff/api/v2/custom-images", { method: "POST", body: form });
     };
 
-    test("laedt ein PNG hoch und liefert den Core-Pfad", async () => {
+    test("uploads a PNG and returns the core path", async () => {
         const response = await app.request(upload("example.png", PNG));
         expect(response.status).toBe(201);
 
@@ -382,44 +382,44 @@ describe("Bilder", () => {
         expect(list.images).toHaveLength(1);
     });
 
-    test("weist eine getarnte Datei mit 400 ab", async () => {
+    test("rejects a disguised file with 400", async () => {
         const html = new TextEncoder().encode("<html>");
-        expect((await app.request(upload("boese.png", html))).status).toBe(400);
+        expect((await app.request(upload("evil.png", html))).status).toBe(400);
     });
 
-    test("weist eine unerlaubte Endung mit 400 ab", async () => {
-        expect((await app.request(upload("skript.sh", PNG))).status).toBe(400);
+    test("rejects a disallowed extension with 400", async () => {
+        expect((await app.request(upload("script.sh", PNG))).status).toBe(400);
     });
 
-    test("weist einen Request ohne Datei mit 400 ab", async () => {
+    test("rejects a request without a file with 400", async () => {
         const form = new FormData();
-        form.append("name", "ohne datei");
+        form.append("name", "no file");
         const response = await app.request(
             new Request("http://bff/api/v2/custom-images", { method: "POST", body: form })
         );
         expect(response.status).toBe(400);
     });
 
-    test("verwendetes Bild: Liste nennt das Modell, Loeschen 409 bis es frei ist", async () => {
-        await app.request(upload("figur.png", PNG));
-        await app.request(post("/api/v2/custom-tonies", { model: "BILD-1", series: "x", pic: "/custom_img/figur.png" }));
+    test("image in use: list names the model, delete 409 until it is free", async () => {
+        await app.request(upload("figure.png", PNG));
+        await app.request(post("/api/v2/custom-tonies", { model: "IMAGE-1", series: "x", pic: "/custom_img/figure.png" }));
         const list = await json(await app.request("/api/v2/custom-images"));
-        expect(list.images.find((image: any) => image.name === "figur.png").usedBy).toEqual(["BILD-1"]);
-        expect((await app.request(del("/api/v2/custom-images/figur.png"))).status).toBe(409);
+        expect(list.images.find((image: any) => image.name === "figure.png").usedBy).toEqual(["IMAGE-1"]);
+        expect((await app.request(del("/api/v2/custom-images/figure.png"))).status).toBe(409);
 
-        await app.request(del("/api/v2/custom-tonies/BILD-1"));
-        expect((await app.request(del("/api/v2/custom-images/figur.png"))).status).toBe(204);
+        await app.request(del("/api/v2/custom-tonies/IMAGE-1"));
+        expect((await app.request(del("/api/v2/custom-images/figure.png"))).status).toBe(204);
     });
 
-    test("loescht ein Bild und meldet danach 404", async () => {
-        await app.request(upload("weg.png", PNG));
-        expect((await app.request(del("/api/v2/custom-images/weg.png"))).status).toBe(204);
-        expect((await app.request(del("/api/v2/custom-images/weg.png"))).status).toBe(404);
+    test("deletes an image and reports 404 afterwards", async () => {
+        await app.request(upload("gone.png", PNG));
+        expect((await app.request(del("/api/v2/custom-images/gone.png"))).status).toBe(204);
+        expect((await app.request(del("/api/v2/custom-images/gone.png"))).status).toBe(404);
     });
 });
 
-describe("Besitzer", () => {
-    test("Vollzyklus anlegen, umbenennen, loeschen", async () => {
+describe("owners", () => {
+    test("full cycle create, rename, delete", async () => {
         const created = await json(await app.request(post("/api/v2/owners", { name: "Alicia", color: "#f5222d" })));
         expect(created.name).toBe("Alicia");
 
@@ -428,51 +428,51 @@ describe("Besitzer", () => {
         expect(renamed.color).toBe("#f5222d");
 
         expect((await app.request(del(`/api/v2/owners/${created.id}`))).status).toBe(204);
-        // Uebrig bleibt nur der Besitzer des Admin-Kontos, mit dem der Test laeuft.
+        // Only the owner of the admin account running the test is left.
         const rest = (await json(await app.request("/api/v2/owners"))).owners;
         expect(rest.map((owner: { name: string }) => owner.name)).toEqual(["admin"]);
     });
 
-    test("weist einen doppelten Namen mit 409 ab", async () => {
-        await app.request(post("/api/v2/owners", { name: "Papa" }));
-        const response = await app.request(post("/api/v2/owners", { name: "papa" }));
+    test("rejects a duplicate name with 409", async () => {
+        await app.request(post("/api/v2/owners", { name: "Dad" }));
+        const response = await app.request(post("/api/v2/owners", { name: "dad" }));
 
         expect(response.status).toBe(409);
         expect((await json(response)).error).toBe("conflict");
     });
 
-    test("weist eine ungueltige Farbe mit 422 ab", async () => {
-        expect((await app.request(post("/api/v2/owners", { name: "Bunt", color: "rot" }))).status).toBe(422);
+    test("rejects an invalid color with 422", async () => {
+        expect((await app.request(post("/api/v2/owners", { name: "Colorful", color: "red" }))).status).toBe(422);
     });
 
-    test("weist ein leeres PATCH mit 422 ab", async () => {
-        const created = await json(await app.request(post("/api/v2/owners", { name: "Da" })));
+    test("rejects an empty PATCH with 422", async () => {
+        const created = await json(await app.request(post("/api/v2/owners", { name: "Here" })));
         expect((await app.request(patch(`/api/v2/owners/${created.id}`, {}))).status).toBe(422);
     });
 
-    test("liefert 404 fuer einen unbekannten Besitzer", async () => {
+    test("returns 404 for an unknown owner", async () => {
         expect((await app.request(del("/api/v2/owners/999"))).status).toBe(404);
         expect((await app.request("/api/v2/owners/999/tonies")).status).toBe(404);
     });
 
-    test("weist eine unsinnige Besitzer-ID mit 400 ab", async () => {
+    test("rejects a nonsensical owner id with 400", async () => {
         expect((await app.request(del("/api/v2/owners/abc"))).status).toBe(400);
     });
 
-    test("/api/info meldet das Feature", async () => {
+    test("/api/info reports the feature", async () => {
         expect((await json(await app.request("/api/info"))).features.owners).toBe(true);
     });
 });
 
-describe("Zuordnung Figur zu Besitzer", () => {
-    const anlegen = async (name: string): Promise<number> =>
+describe("assigning figures to owners", () => {
+    const create = async (name: string): Promise<number> =>
         (await json(await app.request(post("/api/v2/owners", { name })))).id;
 
-    test("weist zu, liest und loest wieder", async () => {
-        const id = await anlegen("Alice");
+    test("assigns, reads and clears again", async () => {
+        const id = await create("Alice");
 
-        const zugewiesen = await json(await app.request(put(`/api/v2/tonies/${RUID}/owner`, { ownerId: id })));
-        expect(zugewiesen.owner.name).toBe("Alice");
+        const assigned = await json(await app.request(put(`/api/v2/tonies/${RUID}/owner`, { ownerId: id })));
+        expect(assigned.owner.name).toBe("Alice");
 
         expect((await json(await app.request(`/api/v2/tonies/${RUID}/owner`))).owner.id).toBe(id);
 
@@ -481,47 +481,47 @@ describe("Zuordnung Figur zu Besitzer", () => {
         expect((await app.request(del(`/api/v2/tonies/${RUID}/owner`))).status).toBe(404);
     });
 
-    test("ein zweiter Besitzer ersetzt den ersten", async () => {
-        const alice = await anlegen("Alice");
-        const papa = await anlegen("Papa");
+    test("a second owner replaces the first", async () => {
+        const alice = await create("Alice");
+        const dad = await create("Dad");
 
         await app.request(put(`/api/v2/tonies/${RUID}/owner`, { ownerId: alice }));
-        await app.request(put(`/api/v2/tonies/${RUID}/owner`, { ownerId: papa }));
+        await app.request(put(`/api/v2/tonies/${RUID}/owner`, { ownerId: dad }));
 
-        expect((await json(await app.request(`/api/v2/tonies/${RUID}/owner`))).owner.name).toBe("Papa");
+        expect((await json(await app.request(`/api/v2/tonies/${RUID}/owner`))).owner.name).toBe("Dad");
         expect((await json(await app.request(`/api/v2/owners/${alice}/tonies`))).tonieUids).toEqual([]);
     });
 
-    test("ownerId null loest die Zuordnung", async () => {
-        const id = await anlegen("Oma");
+    test("ownerId null clears the assignment", async () => {
+        const id = await create("Grandma");
         await app.request(put(`/api/v2/tonies/${RUID}/owner`, { ownerId: id }));
 
-        const geloest = await json(await app.request(put(`/api/v2/tonies/${RUID}/owner`, { ownerId: null })));
-        expect(geloest.owner).toBeNull();
+        const cleared = await json(await app.request(put(`/api/v2/tonies/${RUID}/owner`, { ownerId: null })));
+        expect(cleared.owner).toBeNull();
     });
 
-    test("meldet einen unbekannten Besitzer als 404", async () => {
+    test("reports an unknown owner as 404", async () => {
         expect((await app.request(put(`/api/v2/tonies/${RUID}/owner`, { ownerId: 4711 }))).status).toBe(404);
     });
 
-    test("weist ein fehlendes ownerId-Feld mit 422 ab", async () => {
+    test("rejects a missing ownerId field with 422", async () => {
         expect((await app.request(put(`/api/v2/tonies/${RUID}/owner`, {}))).status).toBe(422);
     });
 
-    test("Zuordnung an eine unbekannte Figur wird abgewiesen", async () => {
-        const id = await anlegen("Alice");
-        expect((await app.request(put(`/api/v2/tonies/${UNBEKANNT}/owner`, { ownerId: id }))).status).toBe(404);
+    test("assignment to an unknown figure is rejected", async () => {
+        const id = await create("Alice");
+        expect((await app.request(put(`/api/v2/tonies/${UNKNOWN}/owner`, { ownerId: id }))).status).toBe(404);
     });
 
-    test("Filter liefert die Figuren eines Besitzers", async () => {
-        const id = await anlegen("Alice");
+    test("filter returns the figures of an owner", async () => {
+        const id = await create("Alice");
         await app.request(put(`/api/v2/tonies/${RUID}/owner`, { ownerId: id }));
 
         expect((await json(await app.request(`/api/v2/owners/${id}/tonies`))).tonieUids).toEqual([RUID]);
     });
 
-    test("assignments liefert alle Zuordnungen auf einmal", async () => {
-        const id = await anlegen("Alice");
+    test("assignments returns all assignments at once", async () => {
+        const id = await create("Alice");
         await app.request(put(`/api/v2/tonies/${RUID}/owner`, { ownerId: id }));
 
         const body = await json(await app.request("/api/v2/owners/assignments"));

@@ -1,6 +1,6 @@
 /**
- * Frische In-Memory-Datenbank je Test - so laufen Repo-Tests ohne Stack und
- * ohne Reihenfolgeabhaengigkeit.
+ * Fresh in-memory database per test, so repo tests run without a stack and
+ * without ordering dependencies.
  */
 
 import { Database } from "bun:sqlite";
@@ -10,8 +10,8 @@ export const freshDb = (): Database => {
     const db = new Database(":memory:");
     db.run("PRAGMA foreign_keys = ON");
     migrate(db);
-    // Reason: die Repos greifen per Default auf getDb() zu; die Routen-Tests
-    // brauchen deshalb dieselbe Instanz als Modul-Default.
+    // Reason: the repos use getDb() by default, so the route tests need the
+    // same instance as the module default.
     setDbForTests(db);
     return db;
 };

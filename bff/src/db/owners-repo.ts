@@ -1,15 +1,15 @@
 /**
- * Repository fuer Besitzer und ihre Zuordnung zu Figuren.
+ * Repository for owners and their assignment to figures.
  *
- * Urspruenglich "Multi-User light" (Schema v2): freie Namen ohne Login. Seit
- * Schema v3 (ADR 0002) kann ein Besitzer mit einem Benutzerkonto verknuepft
- * sein (users.owner_id) - die Zuordnung selbst bleibt unveraendert hier.
+ * Originally "multi-user light" (schema v2): free-form names without login.
+ * Since schema v3 (ADR 0002) an owner can be linked to a user account
+ * (users.owner_id) - the assignment itself stays here unchanged.
  *
- * Aktuell gilt **ein Besitzer je Figur** (n:1). Die Tabelle darunter ist aber
- * schon n:m (siehe Migration 2): der Unterschied ist allein der UNIQUE-Index auf
- * tonie_uid. Deshalb wird hier ueberall ueber die Zuordnungstabelle gearbeitet
- * und nicht ueber eine Spalte an `tonies` - eine spaetere Freigabe fuer geteilte
- * Figuren ist dann eine Migration ohne Datenumbau.
+ * Currently **one owner per figure** applies (n:1). The underlying table,
+ * however, is already n:m (see migration 2): the only difference is the UNIQUE
+ * index on tonie_uid. That is why everything here goes through the assignment
+ * table and not through a column on `tonies` - enabling shared figures later
+ * is then a migration without restructuring data.
  */
 
 import type { Database } from "bun:sqlite";
@@ -20,20 +20,20 @@ export interface Owner {
     name: string;
     color: string | null;
     createdAt: string;
-    /** Anzahl zugeordneter Figuren. Nur bei list() gefuellt. */
+    /** Number of assigned figures. Only filled by list(). */
     tonieCount?: number;
-    /** Verknuepftes Konto (ADR 0002); null = Besitzer ohne Login. Nur bei list() gefuellt. */
+    /** Linked account (ADR 0002); null = owner without login. Only filled by list(). */
     userId?: number | null;
     username?: string | null;
 }
 
-/** Eine Figur mit ihrem Besitzer - fuer die Uebersicht, die alles auf einmal braucht. */
+/** A figure with its owner - for the overview, which needs everything at once. */
 export interface OwnerAssignment {
     tonieUid: string;
     ownerId: number;
     ownerName: string;
     color: string | null;
-    /** Namen der Mitbesitzer (geteilte Tonies), leer wenn nicht geteilt. */
+    /** Names of the co-owners (shared tonies), empty if not shared. */
     sharedWith: string[];
 }
 
@@ -56,18 +56,18 @@ const toOwner = (row: OwnerRow): Owner => ({
     ...(row.user_id === undefined ? {} : { userId: row.user_id, username: row.username ?? null }),
 });
 
-/** SQLite meldet Verstoesse gegen den UNIQUE-Index als SQLITE_CONSTRAINT_UNIQUE. */
+/** SQLite reports violations of the UNIQUE index as SQLITE_CONSTRAINT_UNIQUE. */
 export class DuplicateOwnerError extends Error {
     constructor(name: string) {
-        super(`Es gibt bereits einen Besitzer namens '${name}'.`);
+        super(`An owner named '${name}' already exists.`);
         this.name = "DuplicateOwnerError";
     }
 }
 
-/** Der Besitzer haengt an einem Konto und darf erst nach dessen Loeschung weg. */
+/** The owner is linked to an account and may only be removed after that account is deleted. */
 export class OwnerHasAccountError extends Error {
     constructor(id: number) {
-        super(`Besitzer ${id} ist mit einem Benutzerkonto verknuepft - erst das Konto loeschen.`);
+        super(`Owner ${id} is linked to a user account - delete the account first.`);
         this.name = "OwnerHasAccountError";
     }
 }
@@ -76,7 +76,7 @@ const isUniqueViolation = (err: unknown): boolean =>
     err instanceof Error && /UNIQUE constraint failed/i.test(err.message);
 
 export const ownersRepo = {
-    /** Alle Besitzer alphabetisch, jeweils mit Anzahl zugeordneter Figuren. */
+    /** All owners alphabetically, each with the number of assigned figures. */
     list(db: Database = getDb()): Owner[] {
         const rows = db
             .query(
@@ -97,9 +97,9 @@ export const ownersRepo = {
     },
 
     /**
-     * Legt einen Besitzer an.
+     * Creates an owner.
      *
-     * @throws DuplicateOwnerError wenn der Name (case-insensitiv) schon existiert.
+     * @throws DuplicateOwnerError if the name (case-insensitive) already exists.
      */
     create(name: string, color: string | null, db: Database = getDb()): Owner {
         try {
@@ -114,10 +114,10 @@ export const ownersRepo = {
     },
 
     /**
-     * Benennt einen Besitzer um bzw. faerbt ihn neu.
+     * Renames and/or recolors an owner.
      *
-     * @returns Der geaenderte Besitzer, oder null wenn es ihn nicht gibt.
-     * @throws DuplicateOwnerError bei Namenskollision.
+     * @returns The changed owner, or null if it does not exist.
+     * @throws DuplicateOwnerError on a name collision.
      */
     update(id: number, patch: { name?: string; color?: string | null }, db: Database = getDb()): Owner | null {
         const existing = this.get(id, db);
@@ -138,10 +138,10 @@ export const ownersRepo = {
     },
 
     /**
-     * Loescht einen Besitzer. Zuordnungen verschwinden per ON DELETE CASCADE mit -
-     * die Figuren bleiben, sie haben danach nur keinen Besitzer mehr.
+     * Deletes an owner. Assignments are removed via ON DELETE CASCADE - the
+     * figures remain, they just have no owner afterwards.
      *
-     * @returns true, wenn tatsaechlich eine Zeile entfernt wurde.
+     * @returns true if a row was actually removed.
      */
     remove(id: number, db: Database = getDb()): boolean {
         if (db.query("SELECT 1 FROM users WHERE owner_id = ?").get(id) !== null) {
@@ -152,9 +152,9 @@ export const ownersRepo = {
     },
 
     /**
-     * Besitzer einer Figur.
+     * Owner of a figure.
      *
-     * @returns Der Besitzer, oder null wenn die Figur keinem zugeordnet ist.
+     * @returns The owner, or null if the figure is not assigned to anyone.
      */
     getForTonie(tonieUid: string, db: Database = getDb()): Owner | null {
         const row = db
@@ -169,13 +169,13 @@ export const ownersRepo = {
         return row === null ? null : toOwner(row);
     },
 
-    /** Alle, denen die Figur gehoert: Hauptbesitzer und Mitbesitzer (geteilte Tonies). */
+    /** Everyone who owns the figure: primary owner and co-owners (shared tonies). */
     ownerIdsForTonie(tonieUid: string, db: Database = getDb()): number[] {
         const rows = db.query("SELECT owner_id FROM tonie_owners WHERE tonie_uid = ?").all(tonieUid) as { owner_id: number }[];
         return rows.map((row) => row.owner_id);
     },
 
-    /** Mitbesitzer einer Figur (ohne den Hauptbesitzer). */
+    /** Co-owners of a figure (excluding the primary owner). */
     listSharesForTonie(tonieUid: string, db: Database = getDb()): Owner[] {
         const rows = db
             .query(
@@ -187,17 +187,17 @@ export const ownersRepo = {
     },
 
     /**
-     * Setzt die Mitbesitzer einer Figur (ersetzt die bisherigen).
+     * Sets the co-owners of a figure (replaces the previous ones).
      *
-     * @throws Error wenn die Figur keinen Hauptbesitzer hat - geteilt wird nur,
-     *         was jemandem gehoert. Der Hauptbesitzer selbst wird ignoriert.
+     * @throws Error if the figure has no primary owner - only what belongs to
+     *         someone can be shared. The primary owner itself is ignored.
      */
     setSharesForTonie(tonieUid: string, ownerIds: number[], db: Database = getDb()): Owner[] {
         db.transaction(() => {
             const primary = db
                 .query("SELECT owner_id FROM tonie_owners WHERE tonie_uid = ? AND role = 'primary'")
                 .get(tonieUid) as { owner_id: number } | null;
-            if (primary === null && ownerIds.length > 0) throw new Error("Figur ohne Besitzer laesst sich nicht teilen.");
+            if (primary === null && ownerIds.length > 0) throw new Error("A figure without an owner cannot be shared.");
             db.query("DELETE FROM tonie_owners WHERE tonie_uid = ? AND role = 'shared'").run(tonieUid);
             const now = new Date().toISOString();
             for (const id of new Set(ownerIds)) {
@@ -212,7 +212,7 @@ export const ownersRepo = {
         return this.listSharesForTonie(tonieUid, db);
     },
 
-    /** Figuren eines Besitzers (nur die RUIDs - die Details holt das Frontend vom Core). */
+    /** Figures of an owner (RUIDs only - the frontend fetches the details from the core). */
     listToniesForOwner(ownerId: number, db: Database = getDb()): string[] {
         const rows = db
             .query("SELECT tonie_uid FROM tonie_owners WHERE owner_id = ? ORDER BY tonie_uid")
@@ -221,15 +221,15 @@ export const ownersRepo = {
     },
 
     /**
-     * Alle Zuordnungen auf einmal.
+     * All assignments at once.
      *
-     * Reason: die Uebersicht zeigt an jeder Karte den Besitzer. Ein Aufruf je
-     * Figur waere bei 50 Figuren 50 Requests - deshalb einer fuer alle.
+     * Reason: the overview shows the owner on every card. One call per figure
+     * would mean 50 requests for 50 figures - hence one for all.
      */
     listAssignments(db: Database = getDb(), ownerId?: number): OwnerAssignment[] {
-        // Reason: je Figur eine Zeile mit dem Hauptbesitzer - die Karte zeigt ihn;
-        // Mitbesitzer kommen als Liste dazu. Ein Benutzer sieht Figuren, die ihm
-        // gehoeren oder mit ihm geteilt sind.
+        // Reason: one row per figure with the primary owner - the card shows it;
+        // co-owners are added as a list. A user sees figures they own or that
+        // are shared with them.
         const rows = db
             .query(
                 `SELECT t.tonie_uid, o.id AS owner_id, o.name AS owner_name, o.color,
@@ -258,16 +258,16 @@ export const ownersRepo = {
     },
 
     /**
-     * Setzt den Besitzer einer Figur.
+     * Sets the owner of a figure.
      *
-     * @param ownerId Neuer Besitzer, oder null um die Zuordnung zu loesen.
-     * @returns Der Besitzer nach der Aenderung (null = keiner).
+     * @param ownerId New owner, or null to remove the assignment.
+     * @returns The owner after the change (null = none).
      */
     setForTonie(tonieUid: string, ownerId: number | null, db: Database = getDb()): Owner | null {
         db.transaction(() => {
-            // Reason: "setzen" ersetzt den Hauptbesitzer; Mitbesitzer bleiben. War
-            // der neue schon Mitbesitzer, wird er dafuer befoerdert. "Niemand"
-            // loest die Figur ganz - geteilt wird nur, was jemandem gehoert.
+            // Reason: "set" replaces the primary owner; co-owners stay. If the new
+            // one already was a co-owner, they are promoted. "Nobody" detaches the
+            // figure completely - only what belongs to someone can be shared.
             if (ownerId === null) {
                 db.query("DELETE FROM tonie_owners WHERE tonie_uid = ?").run(tonieUid);
             } else {
@@ -284,9 +284,9 @@ export const ownersRepo = {
     },
 
     /**
-     * Loest die Zuordnung einer Figur.
+     * Removes the assignment of a figure.
      *
-     * @returns true, wenn es eine Zuordnung gab.
+     * @returns true if there was an assignment.
      */
     clearForTonie(tonieUid: string, db: Database = getDb()): boolean {
         const row = db

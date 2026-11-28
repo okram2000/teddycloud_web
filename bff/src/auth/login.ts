@@ -1,7 +1,7 @@
 /**
- * Login-Ablauf: Passwort pruefen, Sperren beachten, Session ausstellen.
+ * Login flow: check the password, respect lockouts, issue a session.
  *
- * Getrennt von der Route, damit die Sperrlogik ohne HTTP testbar ist.
+ * Kept separate from the route so the lockout logic is testable without HTTP.
  */
 
 import { config } from "../config.ts";
@@ -20,11 +20,11 @@ export const ipLimiter = new FailureLimiter(
 );
 
 /**
- * Prueft Zugangsdaten und legt bei Erfolg eine Session an.
+ * Checks credentials and creates a session on success.
  *
- * Reihenfolge mit Absicht: erst das IP-Limit (billig), dann die Kontosperre,
- * dann das teure Passwort-Hashing. Unbekannte Namen und deaktivierte Konten
- * antworten wie ein falsches Passwort - mit gleich langer Rechenzeit.
+ * The order is intentional: first the IP limit (cheap), then the account lockout,
+ * then the expensive password hashing. Unknown names and disabled accounts
+ * respond like a wrong password - with the same computation time.
  */
 export const login = async (
     username: string,
@@ -43,8 +43,8 @@ export const login = async (
     const nowIso = new Date().toISOString();
     if (user.lockedUntil !== null) {
         if (user.lockedUntil > nowIso) return { ok: false, reason: "locked", lockedUntil: user.lockedUntil };
-        // Reason: Sperre abgelaufen - Zaehler zuruecksetzen, sonst sperrte
-        // schon der naechste einzelne Tippfehler wieder fuer 15 Minuten.
+        // Reason: lockout expired - reset the counter, otherwise the very next
+        // single typo would lock the account for another 15 minutes.
         usersRepo.update(user.id, { unlock: true });
     }
 

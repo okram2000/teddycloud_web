@@ -1,9 +1,9 @@
 /**
- * Session-Cookie und Benutzerkontext (ADR 0002, Entscheidung 1).
+ * Session cookie and user context (ADR 0002, decision 1).
  *
- * `loadSession` laeuft fuer jede Anfrage und legt den eingeloggten Benutzer in
- * den Hono-Kontext - erzwingt aber nichts. Erzwungen wird in `requireLogin`
- * bzw. ueber die Rechte-Tabelle (bff-policy.ts).
+ * `loadSession` runs for every request and puts the logged-in user into the
+ * Hono context - but enforces nothing. Enforcement happens in `requireLogin`
+ * or via the permission table (bff-policy.ts).
  */
 
 import type { Context, MiddlewareHandler } from "hono";
@@ -21,13 +21,13 @@ export interface AppEnv {
     };
 }
 
-/** Der eingeloggte Benutzer oder null. */
+/** The logged-in user, or null. */
 export const optionalUser = (c: Context): User | null => (c as Context<AppEnv>).get("user") ?? null;
 
 /**
- * Der eingeloggte Benutzer.
+ * The logged-in user.
  *
- * @throws 401, wenn niemand eingeloggt ist.
+ * @throws 401 if nobody is logged in.
  */
 export const currentUser = (c: Context): User => {
     const user = optionalUser(c);
@@ -35,15 +35,15 @@ export const currentUser = (c: Context): User => {
     return user;
 };
 
-export const unauthorized = () => httpError(401, "unauthorized", "Bitte zuerst anmelden.");
-export const forbidden = (message = "Dafuer fehlen die Rechte.") => httpError(403, "forbidden", message);
+export const unauthorized = () => httpError(401, "unauthorized", "Please log in first.");
+export const forbidden = (message = "You lack the permissions for this.") => httpError(403, "forbidden", message);
 
 export const isAdmin = (user: User | null): boolean => user !== null && user.role === "admin";
 
 /**
- * Liest das Cookie und loest es zu Session und Benutzer auf.
+ * Reads the cookie and resolves it to a session and user.
  *
- * Deaktivierte Konten gelten als nicht eingeloggt, ihre Session wird entfernt.
+ * Disabled accounts count as not logged in; their session is removed.
  */
 export const resolveSession = (token: string | undefined): { user: User; session: Session } | null => {
     if (token === undefined || token === "") return null;
@@ -87,11 +87,11 @@ export const clearSessionCookie = (c: Context): void => {
 };
 
 /**
- * Client-IP fuer das Rate-Limit.
+ * Client IP for the rate limit.
  *
- * Reason: hinter Caddy steht der echte Client im ersten X-Forwarded-For-Eintrag
- * (Caddy ersetzt den Header, solange der Absender kein trusted_proxy ist).
- * Ohne Proxy (Tests, Dev) gibt es keinen Header - dann zaehlt "direct".
+ * Reason: behind Caddy the real client is in the first X-Forwarded-For entry
+ * (Caddy replaces the header as long as the sender is not a trusted_proxy).
+ * Without a proxy (tests, dev) there is no header - then "direct" counts.
  */
 export const clientIp = (c: Context): string => {
     const forwarded = c.req.header("x-forwarded-for");

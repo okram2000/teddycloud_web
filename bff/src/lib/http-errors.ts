@@ -1,8 +1,8 @@
 /**
- * Einheitliche Fehlerantworten des BFF.
+ * Uniform error responses of the BFF.
  *
- * Format bewusst schlicht: { error: <slug>, message: <text>, details?: <any> }.
- * Das Frontend wertet `error` aus, `message` ist fuer Menschen.
+ * Deliberately simple format: { error: <slug>, message: <text>, details?: <any> }.
+ * The frontend evaluates `error`; `message` is for humans.
  */
 
 import type { Context } from "hono";
@@ -29,26 +29,26 @@ export const conflict = (message: string): HTTPException => httpError(409, "conf
 
 export const badGateway = (message: string): HTTPException => httpError(502, "core_unavailable", message);
 
-/** Wandelt einen Zod-Fehler in eine 422-Antwort mit Feldpfaden. */
+/** Converts a Zod error into a 422 response with field paths. */
 export const validationError = (err: ZodError): HTTPException =>
     httpError(
         422,
         "validation_failed",
-        "Die Eingabe ist ungueltig.",
+        "The input is invalid.",
         err.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message }))
     );
 
-/** Fallback-Handler fuer alles, was nicht schon eine HTTPException ist. */
+/** Fallback handler for everything that is not already an HTTPException. */
 export const onError = (err: Error, c: Context): Response => {
     if (err instanceof HTTPException) {
         return err.getResponse();
     }
-    // Reason: ein nicht erreichbarer oder meckernder Core ist kein Fehler des
-    // BFF. Zentral gemappt, damit jede Route dieselbe Antwort gibt - auch die,
-    // die den Core nur beilaeufig zur Validierung fragen.
+    // Reason: an unreachable or complaining core is not a BFF error. Mapped
+    // centrally so every route gives the same response - including those that
+    // only query the core incidentally for validation.
     if (err.name === "CoreError") {
         return badGateway(err.message).getResponse();
     }
-    console.error("[bff] unbehandelter Fehler:", err);
-    return c.json({ error: "internal_error", message: "Unerwarteter Fehler im BFF." }, 500);
+    console.error("[bff] unhandled error:", err);
+    return c.json({ error: "internal_error", message: "Unexpected error in the BFF." }, 500);
 };

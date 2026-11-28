@@ -1,6 +1,6 @@
 /**
- * Login-Sessions. In der Datenbank liegt nur der SHA-256 des Tokens - wer die
- * SQLite liest, kann damit keine Sitzung uebernehmen.
+ * Login sessions. The database only stores the token's SHA-256 - whoever reads
+ * the SQLite file cannot use it to hijack a session.
  */
 
 import type { Database } from "bun:sqlite";
@@ -30,10 +30,10 @@ const toSession = (row: SessionRow): Session => ({
     lastSeenAt: row.last_seen_at,
 });
 
-/** SHA-256 als Hex - der Schluessel, unter dem eine Session gespeichert ist. */
+/** SHA-256 as hex - the key under which a session is stored. */
 export const hashToken = (token: string): string => new Bun.CryptoHasher("sha256").update(token).digest("hex");
 
-/** 32 Zufallsbytes, base64url - das, was im Cookie steht. */
+/** 32 random bytes, base64url - what goes into the cookie. */
 export const newToken = (): string => {
     const bytes = crypto.getRandomValues(new Uint8Array(32));
     return Buffer.from(bytes).toString("base64url");
@@ -65,7 +65,7 @@ export const sessionsRepo = {
         return toSession(row);
     },
 
-    /** @returns Die Session, wenn es sie gibt und sie noch nicht abgelaufen ist. */
+    /** @returns The session if it exists and has not expired yet. */
     findValid(token: string, db: Database = getDb()): Session | null {
         const row = db
             .query("SELECT * FROM sessions WHERE token_hash = ? AND expires_at > ?")
@@ -74,11 +74,11 @@ export const sessionsRepo = {
     },
 
     /**
-     * Verlaengert eine Session gleitend.
+     * Extends a session (sliding expiration).
      *
-     * Reason: nur, wenn die letzte Verlaengerung laenger als eine Minute her
-     * ist - sonst wuerde jeder einzelne Request (auch jeder forward_auth-Check)
-     * einen Schreibzugriff auf die SQLite ausloesen.
+     * Reason: only if the last extension was more than a minute ago - otherwise
+     * every single request (including every forward_auth check) would trigger
+     * a write to SQLite.
      */
     touch(session: Session, ttlMs: number, db: Database = getDb()): void {
         const nowMs = Date.now();
@@ -95,9 +95,9 @@ export const sessionsRepo = {
     },
 
     /**
-     * Beendet alle Sessions eines Kontos.
+     * Ends all sessions of an account.
      *
-     * @param exceptTokenHash Diese Session bleibt (eigener Passwortwechsel).
+     * @param exceptTokenHash This session is kept (own password change).
      */
     removeForUser(userId: number, exceptTokenHash: string | null = null, db: Database = getDb()): number {
         const result = db

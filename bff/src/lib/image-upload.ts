@@ -1,9 +1,9 @@
 /**
- * Bilder fuer eigene Tonie-Modelle.
+ * Images for custom tonie models.
  *
- * Ziel ist data/www/custom_img/ - der Core liefert das Verzeichnis statisch
- * unter /custom_img/<datei> aus (server.c:529-556, wwwdir). Ein Reload-Trigger
- * ist hier nicht noetig: statische Dateien liest der Core bei jedem Request neu.
+ * Target is data/www/custom_img/ - the core serves that directory statically
+ * under /custom_img/<file> (server.c:529-556, wwwdir). No reload trigger is
+ * needed here: the core re-reads static files on every request.
  */
 
 import { readdir, unlink, stat, mkdir } from "node:fs/promises";
@@ -14,67 +14,66 @@ import { withLock } from "./locks.ts";
 import { badRequest } from "./http-errors.ts";
 import { imageDimensions } from "./image-dimensions.ts";
 
-/** Erlaubte Endungen samt Magic Bytes, an denen der Inhalt gegengeprueft wird. */
+/** Allowed extensions with the magic bytes the content is checked against. */
 const IMAGE_TYPES: { ext: string; mime: string; magic: number[][] }[] = [
     { ext: ".png", mime: "image/png", magic: [[0x89, 0x50, 0x4e, 0x47]] },
     { ext: ".jpg", mime: "image/jpeg", magic: [[0xff, 0xd8, 0xff]] },
     { ext: ".jpeg", mime: "image/jpeg", magic: [[0xff, 0xd8, 0xff]] },
     { ext: ".gif", mime: "image/gif", magic: [[0x47, 0x49, 0x46, 0x38]] },
-    // WebP: "RIFF" .... "WEBP" - die zweite Signatur steht ab Byte 8.
+    // WebP: "RIFF" .... "WEBP" - the second signature starts at byte 8.
     { ext: ".webp", mime: "image/webp", magic: [[0x52, 0x49, 0x46, 0x46]] },
 ];
 
 /**
- * Macht aus einem beliebigen Upload-Namen einen sicheren Dateinamen.
+ * Turns an arbitrary upload name into a safe file name.
  *
- * Wichtig gegen Path-Traversal: erst basename(), dann Whitelist. `../../x.png`
- * wird zu `x.png`, ein Name ohne erlaubtes Zeichen wird abgelehnt.
+ * Important against path traversal: basename() first, then the allowlist.
+ * `../../x.png` becomes `x.png`; a name without any allowed character is rejected.
  *
- * @throws badRequest bei leerem Namen oder unerlaubter Endung.
+ * @throws badRequest on an empty name or a disallowed extension.
  */
 export const sanitizeImageName = (raw: string): string => {
     const base = basename(raw.trim()).replace(/[^A-Za-z0-9._-]/g, "_");
     const ext = extname(base).toLowerCase();
 
     if (base === "" || base.startsWith(".") || base.replace(ext, "") === "") {
-        throw badRequest(`'${raw}' ergibt keinen brauchbaren Dateinamen.`);
+        throw badRequest(`'${raw}' does not yield a usable file name.`);
     }
     if (!IMAGE_TYPES.some((type) => type.ext === ext)) {
-        throw badRequest(`Endung '${ext}' ist nicht erlaubt (${IMAGE_TYPES.map((t) => t.ext).join(", ")}).`);
+        throw badRequest(`Extension '${ext}' is not allowed (${IMAGE_TYPES.map((t) => t.ext).join(", ")}).`);
     }
     if (base.length > 128) {
-        throw badRequest("Dateiname ist laenger als 128 Zeichen.");
+        throw badRequest("File name is longer than 128 characters.");
     }
     return base;
 };
 
 /**
- * Prueft, ob der Inhalt zur Endung passt.
+ * Checks whether the content matches the extension.
  *
- * @throws badRequest wenn die Magic Bytes nicht passen - sonst liessen sich
- *         beliebige Dateien als .png in ein statisch ausgeliefertes Verzeichnis
- *         schieben.
+ * @throws badRequest if the magic bytes do not match - otherwise arbitrary
+ *         files could be pushed as .png into a statically served directory.
  */
 export const assertLooksLikeImage = (name: string, bytes: Uint8Array): void => {
     const ext = extname(name).toLowerCase();
     const type = IMAGE_TYPES.find((candidate) => candidate.ext === ext);
-    if (type === undefined) throw badRequest(`Endung '${ext}' ist nicht erlaubt.`);
+    if (type === undefined) throw badRequest(`Extension '${ext}' is not allowed.`);
 
     const matches = type.magic.some((signature) => signature.every((byte, index) => bytes[index] === byte));
     if (!matches) {
-        throw badRequest(`Der Inhalt sieht nicht wie ${type.mime} aus.`);
+        throw badRequest(`The content does not look like ${type.mime}.`);
     }
 };
 
 export interface StoredImage {
     name: string;
-    /** Pfad, unter dem der Core das Bild ausliefert - direkt fuer `pic` verwendbar. */
+    /** Path under which the core serves the image - usable directly for `pic`. */
     url: string;
     size: number;
 }
 
 export const imageStore = {
-    /** Alle abgelegten Bilder. */
+    /** All stored images. */
     async list(): Promise<StoredImage[]> {
         let names: string[];
         try {
@@ -96,24 +95,24 @@ export const imageStore = {
     },
 
     /**
-     * Legt ein Bild ab (atomar, damit der Core nie ein halbes Bild ausliefert).
+     * Stores an image (atomically, so the core never serves a half-written image).
      *
-     * @param rawName Vom Client vorgeschlagener Name.
-     * @param bytes Bildinhalt.
+     * @param rawName Name suggested by the client.
+     * @param bytes Image content.
      */
     async save(rawName: string, bytes: Uint8Array): Promise<StoredImage> {
         const name = sanitizeImageName(rawName);
         assertLooksLikeImage(name, bytes);
 
         if (bytes.byteLength > config.maxImageBytes) {
-            throw badRequest(`Bild ist groesser als ${config.maxImageBytes} Byte.`);
+            throw badRequest(`Image is larger than ${config.maxImageBytes} bytes.`);
         }
 
         const target = join(config.paths.customImgDir, name);
         await withLock(target, async () => {
-            // Reason: im Compose-Stack legt der Bind-Mount das Verzeichnis an,
-            // beim Start ohne Stack (oder nach einem Mount-Wechsel) aber nicht.
-            // Der BFF besitzt custom_img/, also darf er es auch anlegen.
+            // Reason: in the Compose stack the bind mount creates the directory,
+            // but not when starting without the stack (or after a mount change).
+            // The BFF owns custom_img/, so it may create it as well.
             await mkdir(config.paths.customImgDir, { recursive: true });
             await atomicWrite(target, bytes);
         });
@@ -121,14 +120,14 @@ export const imageStore = {
     },
 
     /**
-     * Legt ein Katalogbild unter neuem, eindeutigem Namen ab - nie ueberschreibend.
+     * Stores a catalog image under a new, unique name - never overwriting.
      *
-     * Reason: ein ersetztes Bild bleibt so als Datei erhalten; "Zuruecksetzen"
-     * muss nur den Katalogeintrag zurueckdrehen, nie eine Datei wiederherstellen.
-     * Zusaetzlich zu Typ und Bytes werden die Pixelmasse geprueft.
+     * Reason: a replaced image thus remains as a file; "reset" only has to
+     * revert the catalog entry, never restore a file.
+     * In addition to type and bytes, the pixel dimensions are checked.
      *
-     * @param prefix Kennung des Ziels, z. B. "song-<hash>" oder "tonie-<ruid>".
-     * @param originalName Name der hochgeladenen Datei (liefert die Endung).
+     * @param prefix Identifier of the target, e.g. "song-<hash>" or "tonie-<ruid>".
+     * @param originalName Name of the uploaded file (provides the extension).
      */
     async saveUnique(prefix: string, originalName: string, bytes: Uint8Array): Promise<StoredImage> {
         const ext = extname(sanitizeImageName(originalName)).toLowerCase().replace(".jpeg", ".jpg");
@@ -136,18 +135,18 @@ export const imageStore = {
         const name = sanitizeImageName(`${prefix}-${stamp}-${crypto.randomUUID().slice(0, 8)}${ext}`);
         assertLooksLikeImage(name, bytes);
         const size = imageDimensions(bytes, ext);
-        if (size === null) throw badRequest("Die Bildgroesse laesst sich nicht lesen - Datei beschaedigt?");
+        if (size === null) throw badRequest("Cannot read the image dimensions - is the file damaged?");
         const max = config.maxImagePixels;
         if (size.width < 16 || size.height < 16 || size.width > max || size.height > max) {
-            throw badRequest(`Bild ist ${size.width}x${size.height} Pixel - erlaubt sind 16 bis ${max} je Seite.`);
+            throw badRequest(`Image is ${size.width}x${size.height} pixels - allowed is 16 to ${max} per side.`);
         }
         return this.save(name, bytes);
     },
 
     /**
-     * Loescht ein Bild.
+     * Deletes an image.
      *
-     * @returns false, wenn es die Datei nicht gab.
+     * @returns false if the file did not exist.
      */
     async remove(rawName: string): Promise<boolean> {
         const name = sanitizeImageName(rawName);

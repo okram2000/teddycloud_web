@@ -1,14 +1,14 @@
 /**
- * Boxen und Besitz-Hinweise (ADR 0002).
+ * Boxes and ownership notices (ADR 0002).
  *
- *   GET  /api/v2/boxes                       Boxen des Cores + Besitzer + zuletzt gesehener Tonie
- *   PUT  /api/v2/boxes/:id/owner             { ownerId | null } - nur Admin
- *   POST /api/v2/boxes/poll                  Sofort pruefen statt auf das Intervall warten - nur Admin
- *   GET  /api/v2/ownership-events?open=1     Hinweise (Benutzer: nur die eigenen)
- *   POST /api/v2/ownership-events/:id/ack    Hinweis bestaetigen
+ *   GET  /api/v2/boxes                       The core's boxes + owner + last seen Tonie
+ *   PUT  /api/v2/boxes/:id/owner             { ownerId | null } - admin only
+ *   POST /api/v2/boxes/poll                  Check now instead of waiting for the interval - admin only
+ *   GET  /api/v2/ownership-events?open=1     Notices (users: only their own)
+ *   POST /api/v2/ownership-events/:id/ack    Acknowledge a notice
  *   POST /api/v2/ownership-events/:id/transfer
- *        Fremder Tonie: an den Box-Besitzer abgeben - Admin oder der bisherige
- *        Besitzer selbst; der Box-Besitzer allein darf es nicht (siehe unten)
+ *        Foreign Tonie: hand it over to the box owner - admin or the previous
+ *        owner themselves; the box owner alone may not (see below)
  */
 
 import { Hono } from "hono";
@@ -53,12 +53,12 @@ boxesRoutes.put("/boxes/:id/owner", async (c) => {
     const boxId = c.req.param("id");
     const input = await parseBody(c, assignSchema);
     if (input.ownerId !== null && ownersRepo.get(input.ownerId) === null) {
-        throw notFound(`Keinen Besitzer ${input.ownerId}.`);
+        throw notFound(`No owner ${input.ownerId}.`);
     }
-    // Reason: wie bei Figuren - Besitz an einer Box, die der Core nicht kennt,
-    // waere eine Karteileiche.
+    // Reason: as with figures - ownership of a box the core doesn't know
+    // would be a dead record.
     const known = (await coreClient.getBoxes()).some((box) => box.ID === boxId);
-    if (!known) throw notFound(`Der Core kennt keine Box '${boxId}'.`);
+    if (!known) throw notFound(`The core knows no box '${boxId}'.`);
 
     const owner = boxesRepo.setOwner(boxId, input.ownerId);
     return c.json({
@@ -78,33 +78,33 @@ boxesRoutes.get("/ownership-events", (c) => {
 
 boxesRoutes.post("/ownership-events/:id/ack", (c) => {
     const user = currentUser(c);
-    const id = parseIdParam(c.req.param("id"), "Ereignis-ID");
+    const id = parseIdParam(c.req.param("id"), "event ID");
     const event = eventsRepo.get(id);
-    if (event === null) throw notFound(`Kein Ereignis ${id}.`);
+    if (event === null) throw notFound(`No event ${id}.`);
     const involved = event.tonieOwnerId === user.ownerId || event.boxOwnerId === user.ownerId;
-    if (!isAdmin(user) && !involved) throw forbidden("Dieser Hinweis betrifft dich nicht.");
+    if (!isAdmin(user) && !involved) throw forbidden("This notice does not concern you.");
     return c.json(eventsRepo.acknowledge(id));
 });
 
 boxesRoutes.post("/ownership-events/:id/transfer", (c) => {
     const user = currentUser(c);
-    const id = parseIdParam(c.req.param("id"), "Ereignis-ID");
+    const id = parseIdParam(c.req.param("id"), "event ID");
     const result = getDb().transaction(() => {
         const event = eventsRepo.get(id);
-        if (event === null) throw notFound(`Kein Ereignis ${id}.`);
+        if (event === null) throw notFound(`No event ${id}.`);
         if (event.kind !== "foreign_tonie" || event.boxOwnerId === null) {
-            throw conflict("Nur ein fremder Tonie auf einer Box kann abgegeben werden.");
+            throw conflict("Only a foreign Tonie on a box can be handed over.");
         }
         const current = ownersRepo.getForTonie(event.tonieUid);
-        // Reason: zwischen Meldung und Klick kann ein Admin schon umgehaengt
-        // haben - dann waere "abgeben" ein Wechsel, den niemand so gesehen hat.
+        // Reason: between the notice and the click an admin may already have
+        // reassigned it - then "hand over" would be a change nobody actually saw.
         if (current === null || current.id !== event.tonieOwnerId) {
-            throw conflict("Der Tonie hat inzwischen einen anderen Besitzer.");
+            throw conflict("The Tonie has a different owner by now.");
         }
-        // Reason: nur der bisherige Besitzer gibt ab. Duerfte der Box-Besitzer
-        // uebernehmen, koennte man jeden geliehenen Tonie durch Auflegen an sich ziehen.
+        // Reason: only the previous owner hands over. If the box owner could take
+        // over, anyone could claim any borrowed Tonie just by placing it on their box.
         if (!isAdmin(user) && current.id !== user.ownerId) {
-            throw forbidden("Abgeben kann nur der bisherige Besitzer oder ein Admin.");
+            throw forbidden("Only the previous owner or an admin can hand it over.");
         }
         const owner = ownersRepo.setForTonie(event.tonieUid, event.boxOwnerId);
         eventsRepo.record({

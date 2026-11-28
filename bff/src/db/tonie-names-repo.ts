@@ -1,8 +1,8 @@
 /**
- * Repository fuer frei vergebene Anzeigenamen von Figuren.
+ * Repository for freely chosen display names of figures.
  *
- * Reine Datenschicht wie notes-repo.ts. Der Name ersetzt in der Oberflaeche den
- * Modellnamen; ohne Eintrag gilt weiter der Katalog.
+ * Pure data layer like notes-repo.ts. In the UI the name replaces the model
+ * name; without an entry the catalog still applies.
  */
 
 import type { Database } from "bun:sqlite";
@@ -24,9 +24,9 @@ const toName = (row: TonieNameRow): TonieName => ({ tonieUid: row.tonie_uid, nam
 
 export const tonieNamesRepo = {
     /**
-     * Alle Namen, optional nur fuer die Figuren eines Besitzers.
+     * All names, optionally only for the figures of one owner.
      *
-     * @param ownerId Nur Figuren dieses Besitzers; undefined = alle.
+     * @param ownerId Only figures of this owner; undefined = all.
      */
     list(ownerId?: number, db: Database = getDb()): TonieName[] {
         const rows =
@@ -47,7 +47,7 @@ export const tonieNamesRepo = {
         return row === null ? null : toName(row as TonieNameRow);
     },
 
-    /** Setzt den Namen; ein leerer Name loescht ihn (Fallback auf den Modellnamen). */
+    /** Sets the name; an empty name deletes it (falls back to the model name). */
     set(tonieUid: string, name: string, userId: number | null, db: Database = getDb()): TonieName | null {
         if (name === "") {
             db.query("DELETE FROM tonie_names WHERE tonie_uid = ?").run(tonieUid);

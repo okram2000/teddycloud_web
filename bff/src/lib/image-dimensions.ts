@@ -1,8 +1,8 @@
 /**
- * Pixelmasse aus dem Dateikopf lesen - ohne Bildbibliothek.
+ * Reads pixel dimensions from the file header - without an image library.
  *
- * Reicht fuer die Pruefung beim Upload: ein 30000x30000-PNG ist nur wenige KB
- * gross, wuerde den Browser beim Anzeigen aber in die Knie zwingen.
+ * Sufficient for the upload check: a 30000x30000 PNG is only a few KB in size
+ * but would bring the browser to its knees when displayed.
  */
 
 export interface Dimensions {
@@ -22,13 +22,13 @@ const png = (b: Uint8Array): Dimensions | null =>
 const gif = (b: Uint8Array): Dimensions | null =>
     b.length >= 10 ? { width: u16le(b, 6), height: u16le(b, 8) } : null;
 
-/** Sucht den ersten SOF-Marker (Baseline, progressiv, ...) und liest dort Hoehe/Breite. */
+/** Finds the first SOF marker (baseline, progressive, ...) and reads height/width there. */
 const jpeg = (b: Uint8Array): Dimensions | null => {
     let i = 2;
     while (i + 9 < b.length) {
         if (b[i] !== 0xff) return null;
         const marker = b[i + 1] ?? 0;
-        // Fuellbytes und Marker ohne Laenge ueberspringen.
+        // Skip fill bytes and markers without a length.
         if (marker === 0xff) {
             i += 1;
             continue;
@@ -57,9 +57,9 @@ const webp = (b: Uint8Array): Dimensions | null => {
 };
 
 /**
- * @param bytes Bildinhalt.
- * @param ext Endung inkl. Punkt, klein (".png", ".jpg", ...).
- * @returns Masse oder null, wenn der Kopf nicht lesbar ist.
+ * @param bytes Image content.
+ * @param ext Extension including the dot, lowercase (".png", ".jpg", ...).
+ * @returns Dimensions, or null if the header is not readable.
  */
 export const imageDimensions = (bytes: Uint8Array, ext: string): Dimensions | null => {
     switch (ext) {

@@ -1,10 +1,10 @@
 /**
- * Anmeldung und eigenes Konto (ADR 0002).
+ * Login and own account (ADR 0002).
  *
- *   POST /api/v2/auth/login      Benutzername + Passwort -> Session-Cookie
- *   POST /api/v2/auth/logout     Session beenden
- *   GET  /api/v2/auth/me         Wer bin ich? (401 ohne Login)
- *   POST /api/v2/auth/password   Eigenes Passwort aendern
+ *   POST /api/v2/auth/login      Username + password -> session cookie
+ *   POST /api/v2/auth/logout     End the session
+ *   GET  /api/v2/auth/me         Who am I? (401 without login)
+ *   POST /api/v2/auth/password   Change own password
  */
 
 import { Hono } from "hono";
@@ -44,14 +44,14 @@ authRoutes.post("/auth/login", async (c) => {
 
     if (!result.ok) {
         if (result.reason === "rate_limited") {
-            throw httpError(429, "rate_limited", "Zu viele Fehlversuche. Bitte spaeter erneut versuchen.");
+            throw httpError(429, "rate_limited", "Too many failed attempts. Please try again later.");
         }
         if (result.reason === "locked") {
-            throw httpError(423, "account_locked", "Konto voruebergehend gesperrt.", {
+            throw httpError(423, "account_locked", "Account temporarily locked.", {
                 lockedUntil: result.lockedUntil,
             });
         }
-        throw httpError(401, "invalid_credentials", "Benutzername oder Passwort falsch.");
+        throw httpError(401, "invalid_credentials", "Wrong username or password.");
     }
 
     setSessionCookie(c, result.token);
@@ -76,12 +76,12 @@ authRoutes.post("/auth/password", async (c) => {
 
     const secret = usersRepo.getWithSecret(user.id);
     if (secret === null || !(await verifyPassword(input.currentPassword, secret.passwordHash))) {
-        throw httpError(403, "wrong_password", "Das aktuelle Passwort stimmt nicht.");
+        throw httpError(403, "wrong_password", "The current password is incorrect.");
     }
 
     usersRepo.update(user.id, { passwordHash: await hashPassword(input.newPassword) });
-    // Reason: wer sein Passwort aendert, weil es bekannt wurde, will alle
-    // anderen Geraete abmelden - die eigene Sitzung bleibt bestehen.
+    // Reason: someone changing their password because it leaked wants to log out
+    // all other devices - the current session stays active.
     sessionsRepo.removeForUser(user.id, c.get("session")?.tokenHash ?? null);
     return c.body(null, 204);
 });

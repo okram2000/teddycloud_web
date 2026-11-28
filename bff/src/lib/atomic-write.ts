@@ -1,57 +1,57 @@
 /**
- * Atomare Datei-Writes (ADR 0001, Leitplanke 3).
+ * Atomic file writes (ADR 0001, guardrail 3).
  *
- * Ablauf: tmp im Zielverzeichnis schreiben -> fsync(file) -> rename() -> fsync(dir).
- * Der rename() ist auf POSIX atomar; ein Leser (hier: der C-Core) sieht damit
- * entweder die alte oder die neue Datei, nie eine halbe.
+ * Sequence: write tmp in the target directory -> fsync(file) -> rename() -> fsync(dir).
+ * rename() is atomic on POSIX, so a reader (here: the C core) sees either the
+ * old or the new file, never a half-written one.
  *
- * Warum tmp im *Ziel*verzeichnis: rename() ueber Dateisystemgrenzen ist kein
- * rename(), sondern copy+unlink - und damit nicht atomar.
+ * Why tmp lives in the *target* directory: rename() across filesystems is not a
+ * rename() but copy+unlink - and therefore not atomic.
  *
- * Warum das ueberhaupt noetig ist: der Core liest tonies.custom.json ohne jede
- * Sperre (src/src/toniesJson.c:272) und wuerde ein halb geschriebenes Array als
- * Parse-Fehler verwerfen - die Datei waere dann faktisch leer.
+ * Why this is needed at all: the core reads tonies.custom.json without any
+ * lock (src/src/toniesJson.c:272) and would discard a half-written array as a
+ * parse error - the file would then effectively be empty.
  */
 
 import { open, rename, unlink, writeFile, readFile, mkdir, stat } from "node:fs/promises";
 import { dirname, join, basename } from "node:path";
 
-/** Ergebnis eines Backups, mit dem sich ein fehlgeschlagener Write zuruecknehmen laesst. */
+/** Result of a backup, used to roll back a failed write. */
 export interface Backup {
-    /** Zielpfad, auf den zurueckgerollt wird. */
+    /** Target path to roll back to. */
     target: string;
-    /** Pfad der Sicherungskopie, oder null wenn es die Datei vorher nicht gab. */
+    /** Path of the backup copy, or null if the file did not exist before. */
     copy: string | null;
 }
 
 const fsyncDir = async (dir: string): Promise<void> => {
-    // Reason: ohne fsync auf das Verzeichnis kann der rename() bei einem
-    // Stromausfall verloren gehen, obwohl die Datei schon fsynct war.
+    // Reason: without fsync on the directory, the rename() can be lost on a
+    // power failure even though the file itself was already fsynced.
     let handle;
     try {
         handle = await open(dir, "r");
         await handle.sync();
     } catch {
-        // Auf manchen Dateisystemen (u. a. einigen Bind-Mount-Konstellationen)
-        // ist fsync auf ein Verzeichnis nicht erlaubt. Kein Grund, den Write
-        // scheitern zu lassen - die Datei selbst ist bereits fsynct.
+        // Some filesystems (including some bind-mount setups) do not allow
+        // fsync on a directory. No reason to fail the write - the file itself
+        // is already fsynced.
     } finally {
         await handle?.close();
     }
 };
 
 /**
- * Schreibt `content` atomar nach `target`.
+ * Atomically writes `content` to `target`.
  *
- * @param target Absoluter Zielpfad.
- * @param content Dateiinhalt.
- * @throws wenn das Zielverzeichnis nicht beschreibbar ist.
+ * @param target Absolute target path.
+ * @param content File content.
+ * @throws if the target directory is not writable.
  */
 export const atomicWrite = async (target: string, content: string | Uint8Array): Promise<void> => {
     const dir = dirname(target);
-    // Reason: eindeutiger tmp-Name, damit zwei Writes auf verschiedene Dateien im
-    // selben Verzeichnis sich nicht ueberschreiben. Praefix mit Punkt, damit der
-    // Core den tmp nicht als Katalogdatei einsammelt.
+    // Reason: unique tmp name so that two writes to different files in the
+    // same directory do not overwrite each other. Dot prefix so the core does
+    // not pick up the tmp as a catalog file.
     const tmp = join(dir, `.${basename(target)}.${process.pid}.${Bun.nanoseconds()}.tmp`);
 
     let handle;
@@ -76,19 +76,19 @@ export const atomicWrite = async (target: string, content: string | Uint8Array):
     await fsyncDir(dir);
 };
 
-/** Schreibt ein Objekt als huebsch formatiertes JSON atomar nach `target`. */
+/** Atomically writes an object as pretty-printed JSON to `target`. */
 export const atomicWriteJson = async (target: string, value: unknown): Promise<void> => {
     await atomicWrite(target, `${JSON.stringify(value, null, 2)}\n`);
 };
 
 /**
- * Legt eine Sicherungskopie von `target` in `backupDir` an.
+ * Creates a backup copy of `target` in `backupDir`.
  *
- * Wird vor jedem Write auf eine Ownership-Datei aufgerufen, damit ein
- * fehlgeschlagener Reload-Trigger zurueckgerollt werden kann (Leitplanke 4).
+ * Called before every write to an ownership file so that a failed reload
+ * trigger can be rolled back (guardrail 4).
  *
- * @param target Datei, die gleich ueberschrieben wird.
- * @param backupDir Verzeichnis fuer die Kopie (BFF-eigenes Datenverzeichnis).
+ * @param target File that is about to be overwritten.
+ * @param backupDir Directory for the copy (the BFF's own data directory).
  */
 export const backupFile = async (target: string, backupDir: string): Promise<Backup> => {
     await mkdir(backupDir, { recursive: true });
@@ -107,20 +107,20 @@ export const backupFile = async (target: string, backupDir: string): Promise<Bac
 };
 
 /**
- * Stellt den Zustand vor dem Write wieder her.
+ * Restores the state from before the write.
  *
- * @param backup Ergebnis von {@link backupFile}.
+ * @param backup Result of {@link backupFile}.
  */
 export const restoreBackup = async (backup: Backup): Promise<void> => {
     if (backup.copy === null) {
-        // Vorher gab es die Datei nicht - also wieder wegnehmen.
+        // The file did not exist before - so remove it again.
         await unlink(backup.target).catch(() => undefined);
         return;
     }
     await atomicWrite(backup.target, await readFile(backup.copy));
 };
 
-/** Raeumt eine nicht mehr benoetigte Sicherungskopie weg. */
+/** Removes a backup copy that is no longer needed. */
 export const discardBackup = async (backup: Backup): Promise<void> => {
     if (backup.copy !== null) {
         await unlink(backup.copy).catch(() => undefined);

@@ -1,10 +1,10 @@
 /**
- * Zuordnungsregel "Tonie auf Box" (ADR 0002, Entscheidung 3).
+ * Assignment rule "tonie placed on box" (ADR 0002, decision 3).
  *
- * - Tonie ohne Besitzer, Box mit Besitzer -> Tonie gehoert ab jetzt dem Box-Besitzer.
- * - Tonie gehoert schon jemand anderem   -> nichts umhaengen, nur Hinweis protokollieren.
- * - Tonie gehoert dem Box-Besitzer       -> nichts zu tun.
- * - Box ohne Besitzer                    -> nichts zu tun.
+ * - Tonie without owner, box with owner   -> tonie now belongs to the box owner.
+ * - Tonie already belongs to someone else -> do not reassign, only log a notice.
+ * - Tonie belongs to the box owner        -> nothing to do.
+ * - Box without owner                     -> nothing to do.
  */
 
 import { getDb } from "../db/database.ts";
@@ -19,15 +19,15 @@ export type PlacementOutcome =
     | { action: "box_unowned" };
 
 /**
- * Wendet die Regel fuer einen aufgelegten Tonie an.
+ * Applies the rule for a placed tonie.
  *
- * @param boxId Overlay-ID der Box.
- * @param ruid Kanonische RUID (16 Hex, klein).
+ * @param boxId Overlay ID of the box.
+ * @param ruid Canonical RUID (16 hex chars, lowercase).
  */
 export const handlePlacement = (boxId: string, ruid: string): PlacementOutcome => {
     const db = getDb();
-    // Reason: Lesen und Zuordnen in einer Transaktion - sonst koennte ein
-    // gleichzeitiges Admin-Umhaengen zwischen Pruefung und Schreiben landen.
+    // Reason: read and assign in one transaction - otherwise a concurrent
+    // admin reassignment could land between the check and the write.
     return db.transaction((): PlacementOutcome => {
         const boxOwner = boxesRepo.getOwner(boxId, db);
         if (boxOwner === null) return { action: "box_unowned" };
@@ -43,7 +43,7 @@ export const handlePlacement = (boxId: string, ruid: string): PlacementOutcome =
             );
             return { action: "assigned", event };
         }
-        // Mitbesitzer (geteilter Tonie) zaehlt wie der eigene - kein Hinweis.
+        // A co-owner (shared tonie) counts as the owner - no notice.
         if (ownersRepo.ownerIdsForTonie(ruid, db).includes(boxOwner.ownerId)) return { action: "already_own" };
 
         const event = eventsRepo.record(

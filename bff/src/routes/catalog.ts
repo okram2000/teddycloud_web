@@ -1,13 +1,13 @@
 /**
- * Song-Metadaten und Bilder (Katalog-Overrides, lib/catalog.ts) - nur Admins,
- * weil der Katalog fuer alle Benutzer gilt (ADR 0002, bff-policy.ts).
- * Ausnahme: der Besitzer aendert das Bild seiner eigenen Figur - dann nur fuer
- * diesen Tag (eigener Modellschluessel), nie fuer alle Figuren des Modells.
+ * Song metadata and images (catalog overrides, lib/catalog.ts) - admins only,
+ * because the catalog applies to all users (ADR 0002, bff-policy.ts).
+ * Exception: the owner changes the image of their own figure - then only for
+ * this tag (its own model key), never for all figures of the model.
  *
- *   GET    /api/v2/catalog/overrides                 Was ist geaendert (mit Sicherung)
- *   GET    /api/v2/catalog/songs/:audioId/:hash      Eigener Eintrag + Sicherung
+ *   GET    /api/v2/catalog/overrides                 What has changed (with backup)
+ *   GET    /api/v2/catalog/songs/:audioId/:hash      Custom entry + backup
  *   PUT    /api/v2/catalog/songs/:audioId/:hash      { title?, series?, episodes?, tracks?, language?, category?, pic? }
- *   DELETE /api/v2/catalog/songs/:audioId/:hash      Zuruecksetzen auf den Stand vor der ersten Aenderung
+ *   DELETE /api/v2/catalog/songs/:audioId/:hash      Reset to the state before the first change
  *   GET    /api/v2/catalog/tonies/:ruid
  *   PUT    /api/v2/catalog/tonies/:ruid              { series?, episodes?, pic? }
  *   DELETE /api/v2/catalog/tonies/:ruid
@@ -32,12 +32,12 @@ import { ownersRepo } from "../db/owners-repo.ts";
 export const catalogRoutes = new Hono<AppEnv>();
 
 const songKey = (audioId: string | undefined, hash: string | undefined): SongKey => {
-    if (!/^\d{1,10}$/.test(audioId ?? "")) throw badRequest(`'${audioId}' ist keine audio_id.`);
-    if (!/^[0-9a-fA-F]{40}$/.test(hash ?? "")) throw badRequest("hash muss ein SHA1 mit 40 Hex-Zeichen sein.");
+    if (!/^\d{1,10}$/.test(audioId ?? "")) throw badRequest(`'${audioId}' is not an audio_id.`);
+    if (!/^[0-9a-fA-F]{40}$/.test(hash ?? "")) throw badRequest("hash must be a SHA1 with 40 hex characters.");
     return { audioId: String(Number(audioId)), hash: (hash as string).toLowerCase() };
 };
 
-/** Eine kaputte tonies.custom.json wird nicht ueberschrieben (wie in custom-tonies.ts). */
+/** A corrupt tonies.custom.json is not overwritten (as in custom-tonies.ts). */
 const guard = async <T>(work: () => Promise<T>): Promise<T> => {
     try {
         return await work();
@@ -75,16 +75,16 @@ catalogRoutes.put("/catalog/tonies/:ruid", async (c) => {
     const ruid = normalizeRuid(c.req.param("ruid"));
     const fields = await parseBody(c, tonieFieldsSchema);
     const user = currentUser(c);
-    // Besitz hat bff-policy.ts schon geprueft; Benutzer aendern nur ihr Exemplar.
+    // bff-policy.ts has already checked ownership; users only change their own copy.
     return c.json(await guard(() => catalog.saveTonie(ruid, fields, user.id, !isAdmin(user))));
 });
 
 catalogRoutes.delete("/catalog/tonies/:ruid", async (c) => {
     const ruid = normalizeRuid(c.req.param("ruid"));
-    // Reason: ein Benutzer setzt nur zurueck, was er selbst fuer diesen Tag
-    // angelegt hat - nicht eine modellweite Aenderung des Admins.
+    // Reason: a user only resets what they created for this tag themselves -
+    // not a model-wide change made by the admin.
     if (!isAdmin(currentUser(c)) && (await catalog.getTonie(ruid)).model !== tagModel(ruid)) {
-        throw forbidden("Nur das eigene Bild dieser Figur laesst sich zuruecksetzen.");
+        throw forbidden("Only your own image of this figure can be reset.");
     }
     await guard(() => catalog.resetTonie(ruid));
     return c.body(null, 204);
@@ -95,20 +95,20 @@ catalogRoutes.post("/catalog/images", async (c) => {
     try {
         form = await c.req.formData();
     } catch {
-        throw badRequest("Erwartet wird multipart/form-data mit dem Feld 'file'.");
+        throw badRequest("Expected multipart/form-data with the field 'file'.");
     }
     const file = form.get("file");
-    if (!(file instanceof File)) throw badRequest("Feld 'file' fehlt oder ist keine Datei.");
+    if (!(file instanceof File)) throw badRequest("Field 'file' is missing or is not a file.");
     const target = String(form.get("for") ?? "").toLowerCase();
     if (!/^(song|tonie)-[a-z0-9]{1,40}$/.test(target)) {
-        throw badRequest("Feld 'for' muss 'song-<hash>' oder 'tonie-<ruid>' sein.");
+        throw badRequest("Field 'for' must be 'song-<hash>' or 'tonie-<ruid>'.");
     }
     const user = currentUser(c);
     if (!isAdmin(user)) {
-        // Benutzer laden nur Bilder fuer eigene Figuren hoch (Ziel tonie-<ruid>).
+        // Users only upload images for their own figures (target tonie-<ruid>).
         const ruid = /^tonie-([0-9a-f]{16})$/.exec(target)?.[1];
         if (ruid === undefined || !ownersRepo.ownerIdsForTonie(ruid).includes(user.ownerId)) {
-            throw forbidden("Bilder nur fuer eigene Figuren.");
+            throw forbidden("Images only for your own figures.");
         }
     }
     const bytes = new Uint8Array(await file.arrayBuffer());
@@ -116,17 +116,17 @@ catalogRoutes.post("/catalog/images", async (c) => {
 });
 
 const contribSchema = z.object({
-    // Artikelnummer wie in tonies-json (z. B. 10000123 oder 01-0001).
-    article: z.string().trim().regex(/^[A-Za-z0-9._-]{1,64}$/, "Artikelnummer: Buchstaben, Ziffern, . _ -"),
-    audioId: z.string().regex(/^\d{1,10}$/, "audioId ist eine Zahl."),
-    hash: z.string().regex(/^[0-9a-fA-F]{40}$/, "hash muss ein SHA1 mit 40 Hex-Zeichen sein."),
+    // Article number as in tonies-json (e.g. 10000123 or 01-0001).
+    article: z.string().trim().regex(/^[A-Za-z0-9._-]{1,64}$/, "Article number: letters, digits, . _ -"),
+    audioId: z.string().regex(/^\d{1,10}$/, "audioId must be a number."),
+    hash: z.string().regex(/^[0-9a-fA-F]{40}$/, "hash must be a SHA1 with 40 hex characters."),
     size: z.number().int().positive(),
     tracks: z.number().int().min(1).max(99),
 });
 
 /**
- * YAML fuer einen Beitrag an tonies-json (Roadmap #7). Vorbelegung: offizieller
- * Artikel, sonst eigener Eintrag gleichen Modells, sonst leer.
+ * YAML for a contribution to tonies-json. Prefilled from: the official
+ * article, otherwise a custom entry of the same model, otherwise empty.
  */
 catalogRoutes.post("/catalog/contrib-yaml", async (c) => {
     const input = await parseBody(c, contribSchema);

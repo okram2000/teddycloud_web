@@ -1,7 +1,7 @@
 /**
- * Einstiegspunkt des BFF-Sidecars.
+ * Entry point of the BFF sidecar.
  *
- * Siehe docs/adr/0001-bff-sidecar.md fuer Rolle und Leitplanken.
+ * See docs/adr/0001-bff-sidecar.md for its role and guardrails.
  */
 
 import { createApp } from "./app.ts";
@@ -15,7 +15,7 @@ initDb();
 
 const bootstrap = await bootstrapAdminFromEnv();
 console.log(`[bff] ${bootstrap.message}`);
-// Abgelaufene Sessions einmal je Stunde wegraeumen.
+// Clean up expired sessions once per hour.
 sessionsRepo.purgeExpired();
 setInterval(() => sessionsRepo.purgeExpired(), 3_600_000).unref();
 
@@ -25,18 +25,18 @@ const stopBoxWatcher = startBoxWatcher();
 const server = Bun.serve({
     port: config.port,
     fetch: app.fetch,
-    // Reason: Library-Uploads (ADR 0003) fliessen durch den BFF zum Core. Die
-    // eigenen /api/v2-Routen begrenzt app.ts enger (Bild-Uploads + 1 MB).
+    // Reason: library uploads (ADR 0003) flow through the BFF to the core. app.ts
+    // limits our own /api/v2 routes more tightly (image uploads + 1 MB).
     maxRequestBodySize: Math.max(config.maxImageBytes + 1024 * 1024, config.maxUploadBytes),
 });
 
 console.log(
-    `[bff] teddycloud-bff ${config.version} auf :${server.port} ` +
+    `[bff] teddycloud-bff ${config.version} on :${server.port} ` +
         `(Core: ${config.coreUrl}, Schema: v${schemaVersion()})`
 );
 
 const shutdown = (signal: string): void => {
-    console.log(`[bff] ${signal} empfangen, fahre herunter`);
+    console.log(`[bff] ${signal} received, shutting down`);
     stopBoxWatcher();
     void server.stop(false).then(() => {
         closeDb();

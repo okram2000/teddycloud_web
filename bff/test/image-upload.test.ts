@@ -1,6 +1,6 @@
 /**
- * custom_img/ wird vom Core statisch ausgeliefert. Alles, was hier landet, ist
- * damit oeffentlich erreichbar - entsprechend eng die Pruefungen.
+ * custom_img/ is served statically by the core. Everything that lands here is
+ * therefore publicly reachable, hence the strict checks.
  */
 
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
@@ -24,57 +24,57 @@ afterEach(async () => {
 });
 
 describe("sanitizeImageName", () => {
-    test("laesst gewoehnliche Namen durch", () => {
+    test("lets ordinary names through", () => {
         expect(sanitizeImageName("example.png")).toBe("example.png");
-        expect(sanitizeImageName("mein-tonie_01.JPG")).toBe("mein-tonie_01.JPG");
+        expect(sanitizeImageName("my-tonie_01.JPG")).toBe("my-tonie_01.JPG");
     });
 
-    test("entschaerft Path-Traversal", () => {
-        // Reason: basename() zuerst - '../../etc/x.png' darf nicht ausserhalb
-        // von custom_img landen.
+    test("defuses path traversal", () => {
+        // Reason: basename() first, so '../../etc/x.png' must not land outside
+        // of custom_img.
         expect(sanitizeImageName("../../etc/passwd.png")).toBe("passwd.png");
-        expect(sanitizeImageName("/absolut/pfad/bild.png")).toBe("bild.png");
+        expect(sanitizeImageName("/absolute/path/image.png")).toBe("image.png");
     });
 
-    test("ersetzt exotische Zeichen", () => {
-        expect(sanitizeImageName("bild mit leerzeichen.png")).toBe("bild_mit_leerzeichen.png");
-        expect(sanitizeImageName("bild;rm -rf.png")).toBe("bild_rm_-rf.png");
+    test("replaces exotic characters", () => {
+        expect(sanitizeImageName("image with spaces.png")).toBe("image_with_spaces.png");
+        expect(sanitizeImageName("image;rm -rf.png")).toBe("image_rm_-rf.png");
     });
 
-    test("weist unerlaubte Endungen ab", () => {
-        for (const name of ["skript.sh", "seite.html", "ohne-endung", "datei.svg"]) {
+    test("rejects disallowed extensions", () => {
+        for (const name of ["script.sh", "page.html", "no-extension", "file.svg"]) {
             expect(() => sanitizeImageName(name)).toThrow();
         }
     });
 
-    test("weist versteckte Dateien und leere Namen ab", () => {
+    test("rejects hidden files and empty names", () => {
         expect(() => sanitizeImageName(".png")).toThrow();
         expect(() => sanitizeImageName("   ")).toThrow();
     });
 
-    test("weist ueberlange Namen ab", () => {
+    test("rejects overly long names", () => {
         expect(() => sanitizeImageName(`${"a".repeat(200)}.png`)).toThrow();
     });
 });
 
 describe("assertLooksLikeImage", () => {
-    test("laesst passende Magic Bytes durch", () => {
+    test("lets matching magic bytes through", () => {
         expect(() => assertLooksLikeImage("x.png", PNG)).not.toThrow();
         expect(() => assertLooksLikeImage("x.jpg", JPEG)).not.toThrow();
     });
 
-    test("faengt eine als .png getarnte Datei ab", () => {
+    test("catches a file disguised as .png", () => {
         const html = new TextEncoder().encode("<html><script>alert(1)</script>");
-        expect(() => assertLooksLikeImage("boese.png", html)).toThrow();
+        expect(() => assertLooksLikeImage("evil.png", html)).toThrow();
     });
 
-    test("faengt ein JPEG mit .png-Endung ab", () => {
-        expect(() => assertLooksLikeImage("falsch.png", JPEG)).toThrow();
+    test("catches a JPEG with a .png extension", () => {
+        expect(() => assertLooksLikeImage("wrong.png", JPEG)).toThrow();
     });
 });
 
 describe("imageStore", () => {
-    test("legt ein Bild ab und liefert den Core-Pfad zurueck", async () => {
+    test("stores an image and returns the core path", async () => {
         const stored = await imageStore.save("example.png", PNG);
 
         expect(stored.name).toBe("example.png");
@@ -83,43 +83,43 @@ describe("imageStore", () => {
         expect(new Uint8Array(await readFile(join(dir, "example.png")))).toEqual(PNG);
     });
 
-    test("listet nur Bilddateien", async () => {
+    test("lists only image files", async () => {
         await imageStore.save("a.png", PNG);
-        await Bun.write(join(dir, "notizen.txt"), "kein bild");
+        await Bun.write(join(dir, "notes.txt"), "not an image");
 
         expect((await imageStore.list()).map((i) => i.name)).toEqual(["a.png"]);
     });
 
-    test("ein fehlendes Verzeichnis ist eine leere Liste", async () => {
-        Bun.env.BFF_CUSTOM_IMG_DIR = join(dir, "gibtsnicht");
+    test("a missing directory is an empty list", async () => {
+        Bun.env.BFF_CUSTOM_IMG_DIR = join(dir, "does-not-exist");
         expect(await imageStore.list()).toEqual([]);
     });
 
-    test("ueberschreibt ein gleichnamiges Bild atomar", async () => {
-        await imageStore.save("bild.png", PNG);
-        const groesser = new Uint8Array([...PNG, ...new Uint8Array(500)]);
-        await imageStore.save("bild.png", groesser);
+    test("overwrites an image of the same name atomically", async () => {
+        await imageStore.save("image.png", PNG);
+        const larger = new Uint8Array([...PNG, ...new Uint8Array(500)]);
+        await imageStore.save("image.png", larger);
 
-        expect((await readdir(dir)).sort()).toEqual(["bild.png"]);
-        expect((await readFile(join(dir, "bild.png"))).byteLength).toBe(groesser.byteLength);
+        expect((await readdir(dir)).sort()).toEqual(["image.png"]);
+        expect((await readFile(join(dir, "image.png"))).byteLength).toBe(larger.byteLength);
     });
 
-    test("weist ein zu grosses Bild ab", async () => {
+    test("rejects an image that is too large", async () => {
         Bun.env.BFF_MAX_IMAGE_BYTES = "10";
-        await expect(imageStore.save("gross.png", new Uint8Array([...PNG, ...new Uint8Array(100)]))).rejects.toThrow();
+        await expect(imageStore.save("large.png", new Uint8Array([...PNG, ...new Uint8Array(100)]))).rejects.toThrow();
         delete Bun.env.BFF_MAX_IMAGE_BYTES;
     });
 
-    test("loescht ein Bild und meldet das zweite Mal false", async () => {
-        await imageStore.save("weg.png", PNG);
+    test("deletes an image and reports false the second time", async () => {
+        await imageStore.save("gone.png", PNG);
 
-        expect(await imageStore.remove("weg.png")).toBe(true);
-        expect(await imageStore.remove("weg.png")).toBe(false);
+        expect(await imageStore.remove("gone.png")).toBe(true);
+        expect(await imageStore.remove("gone.png")).toBe(false);
     });
 
-    test("kann per Traversal nichts ausserhalb loeschen", async () => {
-        await imageStore.save("da.png", PNG);
-        // '../da.png' wird zu 'da.png' - bleibt also im Verzeichnis.
-        expect(await imageStore.remove("../da.png")).toBe(true);
+    test("cannot delete anything outside via traversal", async () => {
+        await imageStore.save("here.png", PNG);
+        // '../here.png' becomes 'here.png', so it stays inside the directory.
+        expect(await imageStore.remove("../here.png")).toBe(true);
     });
 });

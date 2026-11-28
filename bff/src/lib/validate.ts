@@ -1,6 +1,6 @@
 /**
- * Zod-Anbindung an Hono. Bewusst per Hand statt @hono/zod-validator, damit die
- * Fehlerform (siehe http-errors.ts) unter unserer Kontrolle bleibt.
+ * Zod integration for Hono. Deliberately hand-written instead of
+ * @hono/zod-validator so the error shape (see http-errors.ts) stays under our control.
  */
 
 import type { Context } from "hono";
@@ -8,17 +8,17 @@ import { z } from "zod";
 import { badRequest, validationError } from "./http-errors.ts";
 
 /**
- * Liest den JSON-Body und validiert ihn gegen `schema`.
+ * Reads the JSON body and validates it against `schema`.
  *
- * @throws badRequest wenn der Body kein JSON ist.
- * @throws validationError (422) wenn er nicht zum Schema passt.
+ * @throws badRequest if the body is not JSON.
+ * @throws validationError (422) if it does not match the schema.
  */
 export const parseBody = async <T extends z.ZodTypeAny>(c: Context, schema: T): Promise<z.infer<T>> => {
     let raw: unknown;
     try {
         raw = await c.req.json();
     } catch {
-        throw badRequest("Request-Body ist kein gueltiges JSON.");
+        throw badRequest("Request body is not valid JSON.");
     }
 
     const result = schema.safeParse(raw);
@@ -29,14 +29,14 @@ export const parseBody = async <T extends z.ZodTypeAny>(c: Context, schema: T): 
 };
 
 /**
- * Liest einen numerischen Pfadparameter.
+ * Reads a numeric path parameter.
  *
- * @throws badRequest wenn er keine positive Ganzzahl ist.
+ * @throws badRequest if it is not a positive integer.
  */
 export const parseIdParam = (raw: string | undefined, name = "id"): number => {
     const value = Number(raw);
     if (!Number.isInteger(value) || value <= 0) {
-        throw badRequest(`'${raw}' ist keine gueltige ${name}.`);
+        throw badRequest(`'${raw}' is not a valid ${name}.`);
     }
     return value;
 };

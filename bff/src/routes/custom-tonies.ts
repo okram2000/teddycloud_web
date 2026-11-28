@@ -1,9 +1,9 @@
 /**
- * CRUD fuer eigene Tonie-Modelle: /api/v2/custom-tonies
+ * CRUD for custom Tonie models: /api/v2/custom-tonies
  *
- *   POST /api/v2/custom-tonies:batch  { entries: [...], upsert? } - n Eintraege, ein Reload (#9)
+ *   POST /api/v2/custom-tonies:batch  { entries: [...], upsert? } - n entries, one reload (#9)
  *
- * Loest das Copy-Paste im bisherigen Frontend ab
+ * Replaces the copy-paste workflow in the previous frontend
  * (teddycloud_web/src/components/tonies/ToniesCustomJsonEditor.tsx:197).
  */
 
@@ -24,15 +24,15 @@ export const customToniesRoutes = new Hono();
 
 const requireModelParam = (raw: string | undefined): string => {
     const result = modelSchema.safeParse(raw ?? "");
-    if (!result.success) throw badRequest(`'${raw}' ist kein gueltiger Modellschluessel.`);
+    if (!result.success) throw badRequest(`'${raw}' is not a valid model key.`);
     return result.data;
 };
 
 /**
- * Uebersetzt Store-Fehler in HTTP.
+ * Translates store errors into HTTP.
  *
- * CoreError faengt zentral onError ab (lib/http-errors.ts) - hier nur das, was
- * ohne Kenntnis des Stores nicht zuzuordnen waere.
+ * CoreError is caught centrally by onError (lib/http-errors.ts) - here only what
+ * could not be mapped without knowledge of the store.
  */
 const rethrow = (err: unknown): never => {
     if (err instanceof DuplicateModelError) throw conflict(err.message);
@@ -53,7 +53,7 @@ customToniesRoutes.get("/custom-tonies/:model", async (c) => {
     const model = requireModelParam(c.req.param("model"));
     try {
         const entry = await customToniesStore.get(model);
-        if (entry === null) throw notFound(`Kein eigener Tonie mit model '${model}'.`);
+        if (entry === null) throw notFound(`No custom Tonie with model '${model}'.`);
         return c.json(entry);
     } catch (err) {
         return rethrow(err);
@@ -69,7 +69,7 @@ customToniesRoutes.post("/custom-tonies", async (c) => {
     }
 });
 
-/** Obergrenze je Aufruf - ein Massenimport kommt in Paketen. */
+/** Upper limit per call - a bulk import arrives in batches. */
 const BATCH_MAX = 500;
 
 const batchSchema = z
@@ -81,16 +81,16 @@ const batchSchema = z
         const seen = new Set<string>();
         input.entries.forEach((entry, index) => {
             if (seen.has(entry.model)) {
-                ctx.addIssue({ code: "custom", path: ["entries", index, "model"], message: `model '${entry.model}' doppelt im Paket` });
+                ctx.addIssue({ code: "custom", path: ["entries", index, "model"], message: `model '${entry.model}' duplicated in batch` });
             }
             seen.add(entry.model);
         });
     });
 
 /**
- * Sammel-Endpunkt (Roadmap #9): ein Reload kostet ~0,19 s, weil der Core den
- * ganzen offiziellen Katalog neu parst - n Einzel-POSTs waeren n Reloads.
- * Literal-Pfad mit ":" (kein Parameter), Rechte siehe bff-policy.ts.
+ * Batch endpoint: a reload costs ~0.19 s because the core re-parses
+ * the entire official catalog - n single POSTs would be n reloads.
+ * Literal path with ":" (not a parameter), permissions see bff-policy.ts.
  */
 customToniesRoutes.post("/custom-tonies:batch", async (c) => {
     const input = await parseBody(c, batchSchema);
@@ -122,11 +122,11 @@ customToniesRoutes.delete("/custom-tonies/:model", async (c) => {
 });
 
 /**
- * Gegenprobe: sieht der Core den Eintrag nach dem Reload wirklich?
+ * Cross-check: does the core really see the entry after the reload?
  *
- * Fragt /api/toniesJsonSearch, also den gemergten RAM-Cache des Cores - nicht
- * die Datei. Damit laesst sich von aussen belegen, dass die Ownership-Kette
- * (schreiben -> reload -> sichtbar) geschlossen ist.
+ * Queries /api/toniesJsonSearch, i.e. the core's merged RAM cache - not the
+ * file. This proves from the outside that the ownership chain
+ * (write -> reload -> visible) is closed.
  */
 customToniesRoutes.get("/custom-tonies/:model/core-view", async (c) => {
     const model = requireModelParam(c.req.param("model"));

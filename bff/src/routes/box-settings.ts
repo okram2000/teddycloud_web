@@ -1,13 +1,13 @@
 /**
- * Einstellungen der eigenen Box fuer Benutzer (Roadmap "Box-Einstellungen durch Benutzer").
+ * Settings of one's own box for users.
  *
  *   GET /api/v2/boxes/:id/settings   { boxId, settings }
  *   PUT /api/v2/boxes/:id/settings   { maxVolSpeaker?, maxVolHeadphone?, slapEnabled?, slapBackLeft?, led? }
  *
- * Bewusst nur die Bedienung der Box (Lautstaerke, Slap, LED). Cloud, Content-
- * Verzeichnis, API-Zugriff und alles Globale bleiben beim Admin auf der
- * Einstellungsseite des Cores - die rohen /api/settings/set-Routen bleiben fuer
- * Benutzer gesperrt (core-policy.ts). Rechte: Admin oder Besitzer der Box.
+ * Deliberately only the box controls (volume, slap, LED). Cloud, content
+ * directory, API access and everything global stay with the admin on the
+ * core's settings page - the raw /api/settings/set routes remain blocked
+ * for users (core-policy.ts). Permissions: admin or owner of the box.
  */
 
 import { Hono, type Context } from "hono";
@@ -18,7 +18,7 @@ import { parseBody } from "../lib/validate.ts";
 import { badRequest, notFound } from "../lib/http-errors.ts";
 import { currentUser, forbidden, isAdmin, type AppEnv } from "../auth/session.ts";
 
-/** Feld in der API -> Schluessel im Core (src/src/settings.c, toniebox.*). */
+/** Field in the API -> key in the core (src/src/settings.c, toniebox.*). */
 const FIELDS = {
     maxVolSpeaker: { key: "toniebox.max_vol_spk", kind: "level" },
     maxVolHeadphone: { key: "toniebox.max_vol_hdp", kind: "level" },
@@ -31,12 +31,12 @@ type Field = keyof typeof FIELDS;
 
 const settingsSchema = z
     .object({
-        // 0=25 %, 1=50 %, 2=75 %, 3=100 % (wie im Core).
+        // 0=25 %, 1=50 %, 2=75 %, 3=100 % (as in the core).
         maxVolSpeaker: z.number().int().min(0).max(3),
         maxVolHeadphone: z.number().int().min(0).max(3),
         slapEnabled: z.boolean(),
         slapBackLeft: z.boolean(),
-        // 0=an, 1=aus, 2=gedimmt.
+        // 0=on, 1=off, 2=dimmed.
         led: z.number().int().min(0).max(2),
     })
     .partial()
@@ -47,14 +47,14 @@ const parse = (kind: "level" | "bool" | "led", raw: string): number | boolean =>
 
 export const boxSettingsRoutes = new Hono<AppEnv>();
 
-/** Prueft Format, Existenz und Recht; liefert die Box-ID, wie der Core sie fuehrt. */
+/** Checks format, existence and permission; returns the box ID as the core stores it. */
 const resolveBox = async (c: Context<AppEnv>, raw: string): Promise<string> => {
-    if (!/^[A-Za-z0-9]{1,32}$/.test(raw)) throw badRequest(`'${raw}' ist keine Box-ID.`);
+    if (!/^[A-Za-z0-9]{1,32}$/.test(raw)) throw badRequest(`'${raw}' is not a box ID.`);
     const box = (await coreClient.getBoxes()).find((entry) => entry.ID.toUpperCase() === raw.toUpperCase());
-    if (box === undefined) throw notFound(`Keine Box ${raw}.`);
+    if (box === undefined) throw notFound(`No box ${raw}.`);
     const user = currentUser(c);
     if (!isAdmin(user) && boxesRepo.getOwner(box.ID)?.ownerId !== user.ownerId) {
-        throw forbidden("Diese Box gehoert dir nicht.");
+        throw forbidden("This box does not belong to you.");
     }
     return box.ID;
 };

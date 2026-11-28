@@ -1,9 +1,9 @@
 /**
- * Versionierte Schema-Migrationen.
+ * Versioned schema migrations.
  *
- * Jede Migration ist eine Stufe von `user_version` n-1 auf n. Migrationen werden
- * niemals nachtraeglich veraendert - Korrekturen kommen als neue Stufe dazu,
- * sonst laufen bestehende Datenbanken auseinander.
+ * Each migration is a step from `user_version` n-1 to n. Migrations are never
+ * changed after the fact - corrections are added as a new step, otherwise
+ * existing databases would diverge.
  */
 
 export interface Migration {
@@ -32,8 +32,8 @@ export const migrations: Migration[] = [
                 color       TEXT,
                 created_at  TEXT    NOT NULL
             );
-            -- Reason: Kategorienamen sind fuer Menschen; 'Hoerspiel' und 'hoerspiel'
-            -- waeren zwei Chips mit derselben Bedeutung.
+            -- Reason: category names are for humans; 'Audiobook' and 'audiobook'
+            -- would be two chips with the same meaning.
             CREATE UNIQUE INDEX idx_categories_name ON categories (name COLLATE NOCASE);
 
             CREATE TABLE tonie_categories (
@@ -55,17 +55,16 @@ export const migrations: Migration[] = [
                 color       TEXT,
                 created_at  TEXT    NOT NULL
             );
-            -- Reason: wie bei Kategorien sind Besitzernamen fuer Menschen -
-            -- 'Oma' und 'oma' sollen dieselbe Person sein.
+            -- Reason: as with categories, owner names are for humans -
+            -- 'Grandma' and 'grandma' should be the same person.
             CREATE UNIQUE INDEX idx_owners_name ON owners (name COLLATE NOCASE);
 
-            -- Die Zuordnung ist als n:m-Tabelle angelegt, obwohl aktuell nur ein
-            -- Besitzer je Figur erlaubt ist. Die Beschraenkung steckt allein im
-            -- UNIQUE-Index idx_tonie_owners_single; faellt der spaeter (per neuer
-            -- Migrationsstufe), sind geteilte Figuren moeglich, ohne dass eine
-            -- einzige Zeile umgeschrieben werden muss. Die Spalte role haelt schon jetzt
-            -- fest, wem die Figur eigentlich gehoert, wenn spaeter mehrere
-            -- Personen dranhaengen.
+            -- The assignment is modeled as an n:m table even though currently only
+            -- one owner per figure is allowed. The restriction lives solely in the
+            -- UNIQUE index idx_tonie_owners_single; if it is dropped later (via a
+            -- new migration step), shared figures become possible without
+            -- rewriting a single row. The role column already records who
+            -- actually owns the figure once several people are attached to it.
             CREATE TABLE tonie_owners (
                 tonie_uid   TEXT    NOT NULL,
                 owner_id    INTEGER NOT NULL REFERENCES owners (id) ON DELETE CASCADE,
@@ -80,16 +79,16 @@ export const migrations: Migration[] = [
     {
         version: 3,
         name: "benutzer-boxen-ereignisse",
-        // Rein additiv: owners und tonie_owners bleiben, wie sie sind. Ein
-        // Benutzer ist ein Besitzer mit Login (users.owner_id), siehe ADR 0002.
+        // Purely additive: owners and tonie_owners stay as they are. A user is
+        // an owner with a login (users.owner_id), see ADR 0002.
         up: `
             CREATE TABLE users (
                 id                  INTEGER PRIMARY KEY AUTOINCREMENT,
                 username            TEXT    NOT NULL,
                 password_hash       TEXT    NOT NULL,
                 role                TEXT    NOT NULL CHECK (role IN ('admin', 'user')),
-                -- Reason: RESTRICT statt CASCADE - ein Besitzer mit Konto darf
-                -- nicht beilaeufig verschwinden; erst das Konto loeschen.
+                -- Reason: RESTRICT instead of CASCADE - an owner with an account
+                -- must not vanish incidentally; delete the account first.
                 owner_id            INTEGER NOT NULL REFERENCES owners (id) ON DELETE RESTRICT,
                 disabled            INTEGER NOT NULL DEFAULT 0,
                 library_write       INTEGER NOT NULL DEFAULT 0,
@@ -103,7 +102,7 @@ export const migrations: Migration[] = [
             CREATE UNIQUE INDEX idx_users_username ON users (username COLLATE NOCASE);
             CREATE UNIQUE INDEX idx_users_owner ON users (owner_id);
 
-            -- Nur der SHA-256 des Tokens liegt hier; das Token selbst kennt nur der Browser.
+            -- Only the token's SHA-256 is stored here; only the browser knows the token itself.
             CREATE TABLE sessions (
                 token_hash   TEXT    PRIMARY KEY,
                 user_id      INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
@@ -115,7 +114,7 @@ export const migrations: Migration[] = [
             );
             CREATE INDEX idx_sessions_user ON sessions (user_id);
 
-            -- box_id ist die Overlay-ID des Cores (/api/getBoxes, Feld ID).
+            -- box_id is the core's overlay ID (/api/getBoxes, field ID).
             CREATE TABLE box_owners (
                 box_id     TEXT    PRIMARY KEY,
                 owner_id   INTEGER NOT NULL REFERENCES owners (id) ON DELETE CASCADE,
@@ -123,8 +122,8 @@ export const migrations: Migration[] = [
             );
             CREATE INDEX idx_box_owners_owner ON box_owners (owner_id);
 
-            -- Zuletzt gesehener Stand je Box, damit ein BFF-Neustart kein
-            -- Ereignis doppelt verarbeitet.
+            -- Last seen state per box, so that a BFF restart does not process
+            -- an event twice.
             CREATE TABLE box_state (
                 box_id         TEXT    PRIMARY KEY,
                 last_ruid      TEXT,
@@ -140,8 +139,8 @@ export const migrations: Migration[] = [
                 tonie_owner_id INTEGER REFERENCES owners (id) ON DELETE SET NULL,
                 box_owner_id   INTEGER REFERENCES owners (id) ON DELETE SET NULL,
                 actor_user_id  INTEGER REFERENCES users (id) ON DELETE SET NULL,
-                -- Namen zum Zeitpunkt des Ereignisses, damit der Hinweis auch
-                -- nach dem Loeschen eines Besitzers lesbar bleibt.
+                -- Names at the time of the event, so the notice stays readable
+                -- even after an owner has been deleted.
                 tonie_owner_name TEXT,
                 box_owner_name   TEXT,
                 occurrences    INTEGER NOT NULL DEFAULT 1,
@@ -157,21 +156,21 @@ export const migrations: Migration[] = [
         version: 4,
         name: "katalog-overrides",
         up: `
-            -- Aenderungen an Song-Metadaten und Bildern laufen als Eintrag in
-            -- tonies.custom.json. Hier steht, was davor da war, damit
-            -- "Zuruecksetzen" exakt den Ursprungszustand wiederherstellt.
-            --   kind 'song':  subject = '<audio_id>:<sha1>'  (TAF in der Library)
-            --   kind 'tonie': subject = Tag-RUID             (Figur)
+            -- Changes to song metadata and images are stored as an entry in
+            -- tonies.custom.json. This records what was there before, so that
+            -- "reset" restores exactly the original state.
+            --   kind 'song':  subject = '<audio_id>:<sha1>'  (TAF in the library)
+            --   kind 'tonie': subject = tag RUID             (figure)
             CREATE TABLE catalog_overrides (
                 id                   INTEGER PRIMARY KEY AUTOINCREMENT,
                 kind                 TEXT    NOT NULL CHECK (kind IN ('song', 'tonie')),
                 subject              TEXT    NOT NULL,
-                -- Modellschluessel des verwalteten Eintrags in tonies.custom.json.
+                -- Model key of the managed entry in tonies.custom.json.
                 model                TEXT    NOT NULL,
-                -- Eintrag vor der ersten Aenderung (JSON); NULL = es gab keinen.
+                -- Entry before the first change (JSON); NULL = there was none.
                 original_entry       TEXT,
-                -- Nur 'tonie': tonie_model des Tags vor der ersten Aenderung,
-                -- NULL = unveraendert gelassen.
+                -- 'tonie' only: the tag's tonie_model before the first change,
+                -- NULL = left unchanged.
                 original_tonie_model TEXT,
                 updated_by           INTEGER REFERENCES users (id) ON DELETE SET NULL,
                 created_at           TEXT    NOT NULL,
@@ -184,8 +183,8 @@ export const migrations: Migration[] = [
         version: 5,
         name: "tonie-namen",
         up: `
-            -- Frei vergebener Anzeigename je Tag, unabhaengig vom Modell.
-            -- Kein Eintrag = es gilt der Modellname aus dem Katalog.
+            -- Freely chosen display name per tag, independent of the model.
+            -- No entry = the model name from the catalog applies.
             CREATE TABLE tonie_names (
                 tonie_uid   TEXT    PRIMARY KEY,
                 name        TEXT    NOT NULL,
@@ -197,9 +196,9 @@ export const migrations: Migration[] = [
     {
         version: 6,
         name: "geteilte-tonies",
-        // Reason: in v2 vorbereitet (Spalte role, PK ueber tonie_uid + owner_id).
-        // Jetzt faellt nur die Einschraenkung "ein Besitzer je Figur" - es bleibt
-        // genau ein Hauptbesitzer ('primary'), dazu beliebig viele 'shared'.
+        // Reason: prepared in v2 (role column, PK over tonie_uid + owner_id).
+        // Now only the "one owner per figure" restriction is dropped - there is
+        // still exactly one primary owner ('primary'), plus any number of 'shared'.
         up: `
             DROP INDEX idx_tonie_owners_single;
             CREATE UNIQUE INDEX idx_tonie_owners_primary ON tonie_owners (tonie_uid) WHERE role = 'primary';
@@ -209,10 +208,10 @@ export const migrations: Migration[] = [
         version: 7,
         name: "library-eigentuemer-audit",
         up: `
-            -- Wer eine Datei der Library hochgeladen hat (ADR 0003). Nur Uploads von
-            -- Benutzern ab v7 stehen hier; Bestandsdateien und Admin-Uploads haben
-            -- keinen Eintrag und gehoeren damit niemandem (nur Admin loescht).
-            --   path: relativ zur Library, mit fuehrendem "/", ohne doppelte Slashes.
+            -- Who uploaded a library file (ADR 0003). Only user uploads from v7 on
+            -- are stored here; pre-existing files and admin uploads have no entry
+            -- and therefore belong to nobody (only the admin deletes them).
+            --   path: relative to the library, with a leading "/", no duplicate slashes.
             CREATE TABLE library_files (
                 path        TEXT    PRIMARY KEY,
                 owner_id    INTEGER NOT NULL REFERENCES owners (id) ON DELETE CASCADE,
@@ -222,8 +221,8 @@ export const migrations: Migration[] = [
             );
             CREATE INDEX idx_library_files_owner ON library_files (owner_id);
 
-            -- Protokoll folgenreicher Aenderungen (Loeschen, Uploads, Zuweisungen).
-            -- username bleibt stehen, auch wenn das Konto spaeter geloescht wird.
+            -- Log of consequential changes (deletes, uploads, assignments).
+            -- username is kept even if the account is deleted later.
             CREATE TABLE audit_log (
                 id          INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id     INTEGER REFERENCES users (id) ON DELETE SET NULL,

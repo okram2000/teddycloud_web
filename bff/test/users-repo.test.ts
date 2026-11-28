@@ -1,5 +1,5 @@
 /**
- * Repos fuer Konten, Sessions, Boxen und Ereignisse (Schema v3).
+ * Repos for accounts, sessions, boxes and events (schema v3).
  */
 
 import { describe, expect, test, beforeEach } from "bun:test";
@@ -19,7 +19,7 @@ beforeEach(() => {
 });
 
 describe("usersRepo", () => {
-    test("legt Konto samt Besitzer an", () => {
+    test("creates an account together with its owner", () => {
         const user = usersRepo.create({ username: "Anna", passwordHash: "h", role: "user" }, db);
         expect(user.ownerName).toBe("Anna");
         expect(user.role).toBe("user");
@@ -27,34 +27,34 @@ describe("usersRepo", () => {
         expect(ownersRepo.list(db)[0]?.username).toBe("Anna");
     });
 
-    test("Benutzername ist case-insensitiv eindeutig", () => {
+    test("username is unique case-insensitively", () => {
         usersRepo.create({ username: "anna", passwordHash: "h", role: "user" }, db);
         expect(() => usersRepo.create({ username: "ANNA", passwordHash: "h", role: "user" }, db)).toThrow(
             DuplicateUserError
         );
     });
 
-    test("ein Besitzer kann nur ein Konto haben", () => {
-        const owner = ownersRepo.create("Oma", null, db);
-        usersRepo.create({ username: "oma", passwordHash: "h", role: "user", ownerId: owner.id }, db);
+    test("an owner can have only one account", () => {
+        const owner = ownersRepo.create("Grandma", null, db);
+        usersRepo.create({ username: "grandma", passwordHash: "h", role: "user", ownerId: owner.id }, db);
         expect(() =>
-            usersRepo.create({ username: "oma2", passwordHash: "h", role: "user", ownerId: owner.id }, db)
+            usersRepo.create({ username: "grandma2", passwordHash: "h", role: "user", ownerId: owner.id }, db)
         ).toThrow(OwnerTakenError);
     });
 
-    test("Loeschen des Kontos laesst Besitzer und Tonies stehen", () => {
+    test("deleting the account keeps owner and tonies", () => {
         const user = usersRepo.create({ username: "ben", passwordHash: "h", role: "user" }, db);
         ownersRepo.setForTonie("e0040350c0ffee01", user.ownerId, db);
         expect(usersRepo.remove(user.id, db)).toBe(true);
         expect(ownersRepo.getForTonie("e0040350c0ffee01", db)?.name).toBe("ben");
     });
 
-    test("Besitzer mit Konto laesst sich nicht loeschen", () => {
+    test("an owner with an account cannot be deleted", () => {
         const user = usersRepo.create({ username: "ben", passwordHash: "h", role: "user" }, db);
         expect(() => ownersRepo.remove(user.ownerId, db)).toThrow(OwnerHasAccountError);
     });
 
-    test("Fehlversuche sperren ab der Schwelle", () => {
+    test("failed attempts lock from the threshold on", () => {
         const user = usersRepo.create({ username: "ben", passwordHash: "h", role: "user" }, db);
         const until = new Date(Date.now() + 60_000).toISOString();
         for (let i = 0; i < 4; i++) usersRepo.recordFailedLogin(user.id, 5, until, db);
@@ -66,14 +66,14 @@ describe("usersRepo", () => {
         expect(usersRepo.getWithSecret(user.id, db)?.failedLogins).toBe(0);
     });
 
-    test("zaehlt nur aktive Admins", () => {
+    test("counts only active admins", () => {
         const a = usersRepo.create({ username: "a", passwordHash: "h", role: "admin" }, db);
         usersRepo.create({ username: "b", passwordHash: "h", role: "admin" }, db);
         usersRepo.update(a.id, { disabled: true }, db);
         expect(usersRepo.countActiveAdmins(db)).toBe(1);
     });
 
-    test("Umbenennen nimmt den gleichnamigen Besitzer mit", () => {
+    test("renaming takes the owner of the same name along", () => {
         const anna = usersRepo.create({ username: "anna", passwordHash: "h", role: "user" }, db);
         const renamed = usersRepo.update(anna.id, { username: "Anna-Lena" }, db);
         expect(renamed?.username).toBe("Anna-Lena");
@@ -82,49 +82,49 @@ describe("usersRepo", () => {
         expect(usersRepo.findByUsername("anna", db)).toBeNull();
     });
 
-    test("Umbenennen laesst einen abweichenden Besitzernamen stehen", () => {
-        const oma = ownersRepo.create("Oma", null, db);
-        const user = usersRepo.create({ username: "helga", passwordHash: "h", role: "user", ownerId: oma.id }, db);
-        expect(usersRepo.update(user.id, { username: "helga2" }, db)?.ownerName).toBe("Oma");
+    test("renaming keeps a differing owner name", () => {
+        const grandma = ownersRepo.create("Grandma", null, db);
+        const user = usersRepo.create({ username: "helga", passwordHash: "h", role: "user", ownerId: grandma.id }, db);
+        expect(usersRepo.update(user.id, { username: "helga2" }, db)?.ownerName).toBe("Grandma");
     });
 
-    test("Umbenennen: belegter Kontoname wirft, belegter Besitzername bleibt", () => {
+    test("renaming: a taken account name throws, a taken owner name is kept", () => {
         usersRepo.create({ username: "ben", passwordHash: "h", role: "user" }, db);
         const anna = usersRepo.create({ username: "anna", passwordHash: "h", role: "user" }, db);
         expect(() => usersRepo.update(anna.id, { username: "BEN" }, db)).toThrow(DuplicateUserError);
         expect(usersRepo.get(anna.id, db)?.username).toBe("anna");
 
-        ownersRepo.create("Oma", null, db);
-        const renamed = usersRepo.update(anna.id, { username: "oma" }, db);
-        expect(renamed?.username).toBe("oma");
+        ownersRepo.create("Grandma", null, db);
+        const renamed = usersRepo.update(anna.id, { username: "grandma" }, db);
+        expect(renamed?.username).toBe("grandma");
         expect(renamed?.ownerName).toBe("anna");
     });
 
-    test("update auf unbekanntes Konto liefert null", () => {
+    test("update on an unknown account returns null", () => {
         expect(usersRepo.update(999, { role: "admin" }, db)).toBeNull();
     });
 });
 
-describe("Passwoerter", () => {
-    test("argon2id-Hash wird verifiziert, falsches Passwort nicht", async () => {
-        const hash = await hashPassword("korrektes-pferd");
+describe("passwords", () => {
+    test("argon2id hash is verified, a wrong password is not", async () => {
+        const hash = await hashPassword("correct-horse");
         expect(hash.startsWith("$argon2id$")).toBe(true);
-        expect(await verifyPassword("korrektes-pferd", hash)).toBe(true);
-        expect(await verifyPassword("falsch-falsch", hash)).toBe(false);
+        expect(await verifyPassword("correct-horse", hash)).toBe(true);
+        expect(await verifyPassword("wrong-wrong", hash)).toBe(false);
     });
 
-    test("kaputter Hash wirft nicht", async () => {
-        expect(await verifyPassword("x", "kein-hash")).toBe(false);
+    test("a broken hash does not throw", async () => {
+        expect(await verifyPassword("x", "not-a-hash")).toBe(false);
     });
 
-    test("Richtlinie: Mindestlaenge", () => {
-        expect(passwordPolicyError("kurz")).not.toBeNull();
-        expect(passwordPolicyError("lang-genug-1")).toBeNull();
+    test("policy: minimum length", () => {
+        expect(passwordPolicyError("short")).not.toBeNull();
+        expect(passwordPolicyError("long-enough-1")).toBeNull();
     });
 });
 
 describe("sessionsRepo", () => {
-    test("speichert nur den Hash und findet gueltige Sessions", () => {
+    test("stores only the hash and finds valid sessions", () => {
         const user = usersRepo.create({ username: "c", passwordHash: "h", role: "user" }, db);
         const token = newToken();
         sessionsRepo.create(token, user.id, 60_000, {}, db);
@@ -135,7 +135,7 @@ describe("sessionsRepo", () => {
         expect(sessionsRepo.findValid(token, db)?.userId).toBe(user.id);
     });
 
-    test("abgelaufene Session gilt nicht", () => {
+    test("an expired session is not valid", () => {
         const user = usersRepo.create({ username: "c", passwordHash: "h", role: "user" }, db);
         const token = newToken();
         sessionsRepo.create(token, user.id, -1, {}, db);
@@ -143,7 +143,7 @@ describe("sessionsRepo", () => {
         expect(sessionsRepo.purgeExpired(db)).toBe(1);
     });
 
-    test("removeForUser schont die ausgenommene Session", () => {
+    test("removeForUser spares the excluded session", () => {
         const user = usersRepo.create({ username: "c", passwordHash: "h", role: "user" }, db);
         const keep = newToken();
         sessionsRepo.create(keep, user.id, 60_000, {}, db);
@@ -152,7 +152,7 @@ describe("sessionsRepo", () => {
         expect(sessionsRepo.findValid(keep, db)).not.toBeNull();
     });
 
-    test("Konto loeschen loescht Sessions mit", () => {
+    test("deleting the account deletes its sessions too", () => {
         const user = usersRepo.create({ username: "c", passwordHash: "h", role: "user" }, db);
         const token = newToken();
         sessionsRepo.create(token, user.id, 60_000, {}, db);
@@ -162,7 +162,7 @@ describe("sessionsRepo", () => {
 });
 
 describe("boxesRepo", () => {
-    test("Besitzer setzen, ersetzen, loesen", () => {
+    test("set, replace, clear owner", () => {
         const a = ownersRepo.create("A", null, db);
         const b = ownersRepo.create("B", null, db);
         expect(boxesRepo.setOwner("AABBCC", a.id, db)?.ownerName).toBe("A");
@@ -171,14 +171,14 @@ describe("boxesRepo", () => {
         expect(boxesRepo.listOwners(db)).toEqual([]);
     });
 
-    test("Besitzer loeschen loest Box-Zuordnung", () => {
+    test("deleting the owner clears the box assignment", () => {
         const a = ownersRepo.create("A", null, db);
         boxesRepo.setOwner("AABBCC", a.id, db);
         ownersRepo.remove(a.id, db);
         expect(boxesRepo.getOwner("AABBCC", db)).toBeNull();
     });
 
-    test("Box-Zustand wird gespeichert und ueberschrieben", () => {
+    test("box state is saved and overwritten", () => {
         boxesRepo.saveState({ boxId: "X", lastRuid: "a", lastRuidTime: 1 }, db);
         boxesRepo.saveState({ boxId: "X", lastRuid: "b", lastRuidTime: 2 }, db);
         expect(boxesRepo.getState("X", db)).toEqual({ boxId: "X", lastRuid: "b", lastRuidTime: 2 });
@@ -186,7 +186,7 @@ describe("boxesRepo", () => {
 });
 
 describe("eventsRepo", () => {
-    test("fremder Tonie auf derselben Box zaehlt hoch statt neue Zeilen", () => {
+    test("foreign tonie on the same box increments instead of adding rows", () => {
         const a = ownersRepo.create("A", null, db);
         const input = {
             kind: "foreign_tonie" as const,
@@ -204,7 +204,7 @@ describe("eventsRepo", () => {
         expect(eventsRepo.list({ openOnly: true }, db)).toHaveLength(1);
     });
 
-    test("Filter nach Besitzer greift fuer Tonie- und Box-Seite", () => {
+    test("owner filter applies to both the tonie and the box side", () => {
         const a = ownersRepo.create("A", null, db);
         const b = ownersRepo.create("B", null, db);
         const c = ownersRepo.create("C", null, db);

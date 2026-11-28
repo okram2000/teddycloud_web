@@ -1,8 +1,8 @@
 /**
- * Boxen: Besitz (box_owners) und zuletzt gesehener Tonie-Stand (box_state).
+ * Boxes: ownership (box_owners) and the last seen tonie state (box_state).
  *
- * Die Box-ID ist die Overlay-ID des Cores (`/api/getBoxes`, Feld `ID`). Der
- * BFF legt keine Boxen an - er haengt nur Besitz an das, was der Core kennt.
+ * The box ID is the core's overlay ID (`/api/getBoxes`, field `ID`). The BFF
+ * does not create boxes - it only attaches ownership to what the core knows.
  */
 
 import type { Database } from "bun:sqlite";
@@ -41,7 +41,7 @@ export const boxesRepo = {
         return this.listOwners(db).find((entry) => entry.boxId === boxId) ?? null;
     },
 
-    /** @param ownerId null loest die Zuordnung. */
+    /** @param ownerId null removes the assignment. */
     setOwner(boxId: string, ownerId: number | null, db: Database = getDb()): BoxOwner | null {
         if (ownerId === null) {
             db.query("DELETE FROM box_owners WHERE box_id = ?").run(boxId);

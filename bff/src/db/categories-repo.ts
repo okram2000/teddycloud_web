@@ -1,5 +1,5 @@
 /**
- * Repository fuer Kategorien und ihre n:m-Zuordnung zu Figuren.
+ * Repository for categories and their n:m assignment to figures.
  */
 
 import type { Database } from "bun:sqlite";
@@ -10,7 +10,7 @@ export interface Category {
     name: string;
     color: string | null;
     createdAt: string;
-    /** Anzahl zugeordneter Figuren. Nur bei list() gefuellt. */
+    /** Number of assigned figures. Only filled by list(). */
     tonieCount?: number;
 }
 
@@ -30,10 +30,10 @@ const toCategory = (row: CategoryRow): Category => ({
     ...(row.tonie_count === undefined ? {} : { tonieCount: row.tonie_count }),
 });
 
-/** SQLite meldet Verstoesse gegen den UNIQUE-Index als SQLITE_CONSTRAINT_UNIQUE. */
+/** SQLite reports violations of the UNIQUE index as SQLITE_CONSTRAINT_UNIQUE. */
 export class DuplicateCategoryError extends Error {
     constructor(name: string) {
-        super(`Es gibt bereits eine Kategorie namens '${name}'.`);
+        super(`A category named '${name}' already exists.`);
         this.name = "DuplicateCategoryError";
     }
 }
@@ -42,7 +42,7 @@ const isUniqueViolation = (err: unknown): boolean =>
     err instanceof Error && /UNIQUE constraint failed/i.test(err.message);
 
 export const categoriesRepo = {
-    /** Alle Kategorien alphabetisch, jeweils mit Anzahl zugeordneter Figuren. */
+    /** All categories alphabetically, each with the number of assigned figures. */
     list(db: Database = getDb()): Category[] {
         const rows = db
             .query(
@@ -62,9 +62,9 @@ export const categoriesRepo = {
     },
 
     /**
-     * Legt eine Kategorie an.
+     * Creates a category.
      *
-     * @throws DuplicateCategoryError wenn der Name (case-insensitiv) schon existiert.
+     * @throws DuplicateCategoryError if the name (case-insensitive) already exists.
      */
     create(name: string, color: string | null, db: Database = getDb()): Category {
         try {
@@ -79,10 +79,10 @@ export const categoriesRepo = {
     },
 
     /**
-     * Benennt eine Kategorie um bzw. faerbt sie neu.
+     * Renames and/or recolors a category.
      *
-     * @returns Die geaenderte Kategorie, oder null wenn es sie nicht gibt.
-     * @throws DuplicateCategoryError bei Namenskollision.
+     * @returns The changed category, or null if it does not exist.
+     * @throws DuplicateCategoryError on a name collision.
      */
     update(id: number, patch: { name?: string; color?: string | null }, db: Database = getDb()): Category | null {
         const existing = this.get(id, db);
@@ -103,16 +103,16 @@ export const categoriesRepo = {
     },
 
     /**
-     * Loescht eine Kategorie. Zuordnungen verschwinden per ON DELETE CASCADE mit.
+     * Deletes a category. Assignments are removed via ON DELETE CASCADE.
      *
-     * @returns true, wenn tatsaechlich eine Zeile entfernt wurde.
+     * @returns true if a row was actually removed.
      */
     remove(id: number, db: Database = getDb()): boolean {
         const row = db.query("DELETE FROM categories WHERE id = ? RETURNING id").get(id) as { id: number } | null;
         return row !== null;
     },
 
-    /** Kategorien einer Figur. */
+    /** Categories of a figure. */
     listForTonie(tonieUid: string, db: Database = getDb()): Category[] {
         const rows = db
             .query(
@@ -125,7 +125,7 @@ export const categoriesRepo = {
         return rows.map(toCategory);
     },
 
-    /** Figuren einer Kategorie (nur die RUIDs - die Details holt das Frontend vom Core). */
+    /** Figures of a category (RUIDs only - the frontend fetches the details from the core). */
     listToniesForCategory(categoryId: number, db: Database = getDb()): string[] {
         const rows = db
             .query("SELECT tonie_uid FROM tonie_categories WHERE category_id = ? ORDER BY tonie_uid")
@@ -134,9 +134,9 @@ export const categoriesRepo = {
     },
 
     /**
-     * Ordnet eine Figur einer Kategorie zu. Doppelte Zuordnung ist kein Fehler.
+     * Assigns a figure to a category. A duplicate assignment is not an error.
      *
-     * @returns true, wenn die Zuordnung neu war.
+     * @returns true if the assignment was new.
      */
     assign(tonieUid: string, categoryId: number, db: Database = getDb()): boolean {
         const row = db
@@ -151,9 +151,9 @@ export const categoriesRepo = {
     },
 
     /**
-     * Loest eine Zuordnung.
+     * Removes an assignment.
      *
-     * @returns true, wenn es die Zuordnung gab.
+     * @returns true if the assignment existed.
      */
     unassign(tonieUid: string, categoryId: number, db: Database = getDb()): boolean {
         const row = db
@@ -166,10 +166,10 @@ export const categoriesRepo = {
     },
 
     /**
-     * Setzt die Kategorien einer Figur auf genau diese Liste.
+     * Sets a figure's categories to exactly this list.
      *
-     * @param categoryIds Zielzustand.
-     * @returns Die Kategorien nach der Aenderung.
+     * @param categoryIds Target state.
+     * @returns The categories after the change.
      */
     setForTonie(tonieUid: string, categoryIds: number[], db: Database = getDb()): Category[] {
         db.transaction(() => {

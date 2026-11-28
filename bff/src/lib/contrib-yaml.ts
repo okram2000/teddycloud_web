@@ -1,16 +1,16 @@
 /**
- * Katalog-Beitrag fuer tonies-json vorbereiten (Roadmap #7).
+ * Prepares a catalog contribution for tonies-json.
  *
- * Upstream erwartet je Artikelnummer eine Datei yaml/<artikel>.yaml
- * (Beispiel: tonies-json/yaml/01-0001.yaml). Fuer eine neue Inhaltsversion einer
- * bekannten Figur zaehlt nur der `ids:`-Eintrag (PROJEKT.md 3.x): audio-id, hash,
- * size (Nutzlast = Dateigroesse - 4096, so liefert der Core tafHeader.size),
- * tracks, confidence 0. Die uebrigen Felder fuellen wir aus dem Katalog vor,
- * damit die Datei fuer sich lesbar ist - beim PR uebernimmt man ggf. nur `ids`.
+ * Upstream expects one file yaml/<article>.yaml per article number
+ * (example: tonies-json/yaml/01-0001.yaml). For a new content version of a
+ * known figure only the `ids:` entry matters: audio-id, hash,
+ * size (payload = file size - 4096, which is what the core reports as
+ * tafHeader.size), tracks, confidence 0. We prefill the remaining fields from
+ * the catalog so the file is readable on its own - a PR may take only `ids`.
  *
- * Kein YAML-Paket: die Struktur ist fest und flach genug fuer einen kleinen
- * Emitter. Strings, die nicht eindeutig "plain" sind, werden JSON-quotiert -
- * das ist gueltiges YAML.
+ * No YAML package: the structure is fixed and flat enough for a small
+ * emitter. Strings that are not unambiguously "plain" are JSON-quoted -
+ * which is valid YAML.
  */
 
 export interface ContribInput {
@@ -21,7 +21,7 @@ export interface ContribInput {
     tracks: number;
 }
 
-/** Vorbelegung aus dem Katalog (offiziell oder eigener Eintrag). */
+/** Prefill from the catalog (official or own entry). */
 export interface ContribInfo {
     series?: string;
     episode?: string;
@@ -30,14 +30,14 @@ export interface ContribInfo {
     category?: string;
     image?: string;
     trackDesc?: string[];
-    /** true = offizieller Artikel (origin stock), sonst custom. */
+    /** true = official article (origin stock), otherwise custom. */
     official: boolean;
 }
 
 type Scalar = string | number | boolean | null;
 
 const PLAIN = /^[A-Za-z0-9ÄÖÜäöüß][A-Za-z0-9ÄÖÜäöüß ,.()!'/_+-]*$/;
-// Reason: sonst liest YAML "true", "null", "1.5" usw. als anderen Typ.
+// Reason: otherwise YAML reads "true", "null", "1.5" etc. as a different type.
 const RESERVED = /^(true|false|yes|no|on|off|null|~|[-+]?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?)$/i;
 
 const scalar = (value: Scalar): string => {
@@ -51,9 +51,9 @@ const list = (items: string[], indent: string): string =>
     items.length === 0 ? " []" : "\n" + items.map((item) => `${indent}- ${scalar(item)}`).join("\n");
 
 /**
- * Baut die YAML-Datei.
+ * Builds the YAML file.
  *
- * @returns Dateiname (<artikel>.yaml) und Inhalt.
+ * @returns File name (<article>.yaml) and content.
  */
 export const buildContribYaml = (input: ContribInput, info: ContribInfo): { fileName: string; yaml: string } => {
     const lines = [
