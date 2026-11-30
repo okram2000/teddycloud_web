@@ -3,12 +3,16 @@ This repository is a fork of teddycloud_web
 frontend of the TeddyCloud project
 (https://github.com/toniebox-reverse-engineering/teddycloud).
 
-All upstream code remains under the terms set by its authors. The upstream
-teddycloud_web repository doesn't ship a license file at the time of this fork.
-The TeddyCloud core project is licensed under the GNU General Public License,
-version 2. The changes in this fork (the frontend changes under src/ and
-public/translations/, and the BFF sidecar under bff/) are offered under the same
-terms as the upstream project.
+Licensing:
+  - bff/  The BFF sidecar is licensed under the GNU General Public License,
+          version 2 or (at your option) any later version
+          (SPDX-License-Identifier: GPL-2.0-or-later), the same license the
+          TeddyCloud core uses. Full text: bff/LICENSE.
+  - Everything else (the web frontend, including this fork's changes under
+          src/ and public/translations/) stays under the terms set by the
+          upstream teddycloud_web authors. At the time of this fork, the upstream
+          teddycloud_web repository doesn't ship a license file of its own. This
+          fork's frontend changes are offered under the same terms as upstream.
 
 Additions in this fork:
   - bff/  A backend-for-frontend sidecar (Bun + Hono + SQLite) that adds login,

@@ -3,7 +3,8 @@
     "version": "0.2.0",
     "private": true,
     "type": "module",
-    "description": "Additiver BFF-Sidecar fuer TeddyCloud (siehe docs/adr/0001-bff-sidecar.md)",
+    "description": "Additive BFF sidecar for TeddyCloud (see docs/adr/0001-bff-sidecar.md)",
+    "license": "GPL-2.0-or-later",
     "scripts": {
         "dev": "bun --watch src/index.ts",
         "start": "bun src/index.ts",

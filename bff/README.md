@@ -105,3 +105,10 @@ bun run typecheck
 
 `test/e2e-live.test.ts` runs only against a live stack and is skipped unless its
 environment variables are set.
+
+## License
+
+GPL-2.0-or-later, the same as the TeddyCloud core. See [LICENSE](LICENSE) for the
+full text of the GNU General Public License, version 2:
+
+    SPDX-License-Identifier: GPL-2.0-or-later
