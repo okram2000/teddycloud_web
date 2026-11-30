@@ -1,5 +1,21 @@
 # Changelog
 
+## Fork: multi-user BFF add-on (unreleased)
+
+This section covers the additions of this fork (branch `bff`) on top of upstream 0.6.8. It is
+not an upstream release. See [bff/docs/FEATURES.md](https://github.com/okram2000/teddycloud_web/blob/bff/bff/docs/FEATURES.md).
+
+- bff: new optional BFF sidecar (Bun + Hono + SQLite, GPL-2.0-or-later) next to an unmodified core, with Dockerfile, compose and Caddy examples
+- bff: login, sessions, users and roles (admin/user), core API gated by `forward_auth` with a per-role allowlist
+- bff: Tonie owners, shared Tonies (co-owners), box owners, auto-assignment of new Tonies to the box owner, assignment notices with handover
+- bff: notes, categories and custom names per Tonie
+- bff: custom Tonie models (`tonies.custom.json`) with an image gallery, batch endpoint
+- bff: song metadata, covers and Tonie images as resettable catalog overrides; YAML export for tonies-json
+- bff: library uploads with uploader tracking; users delete their own uploads, with a warning when Tonies use the file
+- gui: login page, user management, "My tonies", owner and category filters, edit dialog sections, custom models page, assignment notices page, box owner panel and owner box settings
+- gui: all new texts in English and German; without `VITE_APP_TEDDYCLOUD_BFF_URL` the UI behaves like upstream
+- docs: architecture, features, security and testing guides in `bff/docs/`
+
 ## 0.6.8
 
 - added tls support in mqtt

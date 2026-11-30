@@ -7,6 +7,9 @@
 > They are backed by a small **BFF sidecar** in [`bff/`](bff/README.md), which runs beside an
 > unmodified TeddyCloud core. Built without `VITE_APP_TEDDYCLOUD_BFF_URL`, the UI behaves like upstream.
 >
+> **Docs:** [Features](bff/docs/FEATURES.md) · [Architecture](bff/docs/ARCHITECTURE.md) ·
+> [Security](bff/docs/SECURITY.md) · [Testing](bff/docs/TESTING.md) · [BFF setup](bff/README.md)
+>
 > **License:** `bff/` is licensed under GPL-2.0-or-later, like the TeddyCloud core ([bff/LICENSE](bff/LICENSE)).
 > The frontend stays under the upstream teddycloud_web terms. See [NOTICE](NOTICE) for details.
 

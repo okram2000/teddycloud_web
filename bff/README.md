@@ -5,6 +5,13 @@ A small backend-for-frontend (Bun + Hono + SQLite) that runs next to an
 core and adds multi-user features to the web UI in this repository. The core is
 not patched. Everything the BFF can't own itself goes through the core's REST API.
 
+Documentation:
+
+- [Features](docs/FEATURES.md): what admins and users can do, with screenshots
+- [Architecture](docs/ARCHITECTURE.md): components, request flow, data ownership, database, ownership model
+- [Security](docs/SECURITY.md): threat model, sessions, known limitations, deployment checklist
+- [Testing](docs/TESTING.md): unit, API and end-to-end tests
+
 Background and guardrails are in the ADRs:
 
 - [0001: BFF sidecar](docs/adr/0001-bff-sidecar.md): why a sidecar, what it may write
