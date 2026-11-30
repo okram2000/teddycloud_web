@@ -88,7 +88,7 @@ export const CustomImagePicker = ({ value, onChange }: CustomImagePickerProps) =
                     showSearch
                     allowClear
                     style={{ minWidth: 260 }}
-                    placeholder={t("bff.customModels.pickImage")}
+                    placeholder={t("bff.modelGallery.pickImage")}
                     value={value || undefined}
                     onChange={(url?: string) => onChange?.(url ?? "")}
                     options={images.map((image) => ({ value: image.url, label: image.name }))}

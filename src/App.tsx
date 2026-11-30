@@ -62,7 +62,7 @@ import { TeddyStudioPage } from "./pages/tonies/TeddyStudioPage";
 import { ToniesPage } from "./pages/tonies/ToniesPage";
 import { CustomTonieCreatorPage } from "./pages/tonies/CustomTonieCreatorPage";
 import { OwnershipEventsPage } from "./pages/tonies/OwnershipEventsPage";
-import { CustomModelsPage } from "./pages/tonies/CustomModelsPage";
+import { ModelGalleryPage } from "./pages/tonies/ModelGalleryPage";
 
 import "./styles/matrix/matrix.css";
 import { matrixAlgorithm } from "./styles/matrix/matrixAlgorithm";
@@ -208,9 +208,9 @@ function AuthenticatedApp({
     const { t } = useTranslation();
     const { loading, error, statusAvailable, needsLogin, refresh } = useAuth();
     const { authEnabled: bffAuthEnabled, user: bffUser } = useBffAuth();
-    // Reason: behind the BFF sidecar, only admins may read the core's /api/auth/status
-    // (403 for users). The BFF session already authenticates the user, so a missing core
-    // login status must not block the UI then.
+    // Reason: behind the BFF sidecar the BFF session authenticates the user, and the core's
+    // own web login is expected to be off. If the core's /api/auth/status is unavailable
+    // (e.g. an older core or a gate refusal), that must not block the UI.
     const bffSessionActive = bffAuthEnabled && bffUser !== null;
 
     useWebVersionMismatchCheck();
@@ -294,8 +294,13 @@ function AuthenticatedApp({
                                     element={<OwnershipEventsPage />}
                                 />
                                 <Route
+                                    path="/tonies/model-gallery"
+                                    element={<ModelGalleryPage />}
+                                />
+                                {/* Old path of the model gallery (renamed to avoid clashing with upstream's "Custom models"). */}
+                                <Route
                                     path="/tonies/custom-models"
-                                    element={<CustomModelsPage />}
+                                    element={<Navigate to="/tonies/model-gallery" replace />}
                                 />
                                 <Route
                                     path="/tonies/customimages"

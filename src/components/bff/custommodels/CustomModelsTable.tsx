@@ -46,7 +46,7 @@ export const CustomModelsTable = ({ onChanged }: CustomModelsTableProps) => {
     const remove = async (model: string) => {
         try {
             await bffApi.deleteCustomTonie(model);
-            message.success(t("bff.customModels.deleted"));
+            message.success(t("bff.modelGallery.deleted"));
             load();
             onChanged?.();
         } catch (err) {
@@ -74,11 +74,11 @@ export const CustomModelsTable = ({ onChanged }: CustomModelsTableProps) => {
                     onClick={() => setEditing(null)}
                     id="custom-model-new"
                 >
-                    {t("bff.customModels.create")}
+                    {t("bff.modelGallery.create")}
                 </Button>
                 <Input.Search
                     allowClear
-                    placeholder={t("bff.customModels.search")}
+                    placeholder={t("bff.modelGallery.search")}
                     onChange={(e) => setFilter(e.target.value)}
                     style={{ width: 260 }}
                 />
@@ -106,12 +106,12 @@ export const CustomModelsTable = ({ onChanged }: CustomModelsTableProps) => {
                             ) : null,
                     },
                     {
-                        title: t("bff.customModels.fields.model"),
+                        title: t("bff.modelGallery.fields.model"),
                         dataIndex: "model",
                         render: (model: string) => (
                             <Space size={4}>
                                 <code>{model}</code>
-                                {isManaged(model) && <Tag>{t("bff.customModels.managed")}</Tag>}
+                                {isManaged(model) && <Tag>{t("bff.modelGallery.managed")}</Tag>}
                             </Space>
                         ),
                     },
@@ -128,10 +128,10 @@ export const CustomModelsTable = ({ onChanged }: CustomModelsTableProps) => {
                                     icon={<EditOutlined />}
                                     onClick={() => setEditing(entry)}
                                     data-testid={`custom-model-edit-${entry.model}`}
-                                    aria-label={t("bff.customModels.edit")}
+                                    aria-label={t("bff.modelGallery.edit")}
                                 />
                                 <Popconfirm
-                                    title={t("bff.customModels.deleteConfirm", {
+                                    title={t("bff.modelGallery.deleteConfirm", {
                                         model: entry.model,
                                     })}
                                     okText={t("bff.common.yes")}

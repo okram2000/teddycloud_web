@@ -68,7 +68,7 @@ export const CustomModelEditModal = ({
         try {
             if (isNew) await bffApi.createCustomTonie({ model: model.trim(), ...rest });
             else await bffApi.updateCustomTonie(entry.model, rest);
-            message.success(t("bff.customModels.saved"));
+            message.success(t("bff.modelGallery.saved"));
             onSaved();
         } catch (err) {
             message.error(err instanceof BffRequestError ? err.message : t("bff.errors.unknown"));
@@ -86,8 +86,8 @@ export const CustomModelEditModal = ({
             open={open}
             title={
                 isNew
-                    ? t("bff.customModels.createTitle")
-                    : t("bff.customModels.editTitle", { model: entry?.model })
+                    ? t("bff.modelGallery.createTitle")
+                    : t("bff.modelGallery.editTitle", { model: entry?.model })
             }
             onCancel={onClose}
             onOk={() => void save()}
@@ -101,19 +101,23 @@ export const CustomModelEditModal = ({
             <Form<ModelForm> form={form} layout="vertical">
                 <Form.Item
                     name="model"
-                    label={t("bff.customModels.fields.model")}
-                    extra={isNew ? t("bff.customModels.fields.modelHint") : undefined}
+                    label={t("bff.modelGallery.fields.model")}
+                    extra={isNew ? t("bff.modelGallery.fields.modelHint") : undefined}
                     rules={[
-                        { required: true, message: t("bff.customModels.fields.modelRequired") },
+                        { required: true, message: t("bff.modelGallery.fields.modelRequired") },
                         {
                             pattern: /^[A-Za-z0-9._-]{1,64}$/,
-                            message: t("bff.customModels.fields.modelPattern"),
+                            message: t("bff.modelGallery.fields.modelPattern"),
                         },
                     ]}
                 >
                     <Input id="custom-model-model" disabled={!isNew} />
                 </Form.Item>
-                <Form.Item name="series" label={t("bff.catalog.fields.series")}>
+                <Form.Item
+                    name="series"
+                    label={t("bff.catalog.fields.series")}
+                    rules={[{ required: true, whitespace: true, message: t("bff.modelGallery.fields.seriesRequired") }]}
+                >
                     <Input id="custom-model-series" />
                 </Form.Item>
                 <Form.Item name="episodes" label={t("bff.catalog.fields.episodes")}>
@@ -139,15 +143,15 @@ export const CustomModelEditModal = ({
                 </Form.Item>
                 <Form.Item
                     name="audio_id"
-                    label={t("bff.customModels.fields.audioId")}
-                    extra={t("bff.customModels.fields.audioHint")}
+                    label={t("bff.modelGallery.fields.audioId")}
+                    extra={t("bff.modelGallery.fields.audioHint")}
                     rules={[
                         {
                             validator: (_, v: string[]) =>
                                 (v ?? []).every((x) => /^\d{1,20}$/.test(x))
                                     ? Promise.resolve()
                                     : Promise.reject(
-                                          new Error(t("bff.customModels.fields.audioIdPattern")),
+                                          new Error(t("bff.modelGallery.fields.audioIdPattern")),
                                       ),
                         },
                     ]}
@@ -156,14 +160,14 @@ export const CustomModelEditModal = ({
                 </Form.Item>
                 <Form.Item
                     name="hash"
-                    label={t("bff.customModels.fields.hash")}
+                    label={t("bff.modelGallery.fields.hash")}
                     rules={[
                         {
                             validator: (_, v: string[]) =>
                                 (v ?? []).every((x) => /^[0-9a-fA-F]{40}$/.test(x))
                                     ? Promise.resolve()
                                     : Promise.reject(
-                                          new Error(t("bff.customModels.fields.hashPattern")),
+                                          new Error(t("bff.modelGallery.fields.hashPattern")),
                                       ),
                         },
                     ]}

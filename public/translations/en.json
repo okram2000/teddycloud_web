@@ -232,8 +232,8 @@
             "ledOff": "off",
             "open": "Box settings"
         },
-        "customModels": {
-            "navigationTitle": "Custom models",
+        "modelGallery": {
+            "navigationTitle": "Model gallery",
             "intro": "Custom tonie models from tonies.custom.json. They apply to all users. Entries marked “managed” come from song metadata or tonie images and are maintained there.",
             "adminOnly": "Only the admin manages custom models.",
             "create": "New model",
@@ -261,7 +261,8 @@
                 "audioHint": "Audio ID and hash link the model to a TAF file.",
                 "audioIdPattern": "Audio IDs are numbers.",
                 "hash": "SHA1 hashes",
-                "hashPattern": "A hash has exactly 40 hex characters."
+                "hashPattern": "A hash has exactly 40 hex characters.",
+                "seriesRequired": "The core requires an artist/series."
             }
         },
         "shares": {

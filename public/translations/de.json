@@ -232,8 +232,8 @@
             "ledOff": "aus",
             "open": "Einstellungen der Box"
         },
-        "customModels": {
-            "navigationTitle": "Eigene Modelle",
+        "modelGallery": {
+            "navigationTitle": "Modellgalerie",
             "intro": "Eigene Tonie-Modelle aus tonies.custom.json. Sie gelten für alle Benutzer. Einträge mit „verwaltet“ stammen aus Song-Metadaten oder Tonie-Bildern und werden dort gepflegt.",
             "adminOnly": "Eigene Modelle verwaltet nur der Admin.",
             "create": "Neues Modell",
@@ -261,7 +261,8 @@
                 "audioHint": "Audio-ID und Hash verbinden das Modell mit einer TAF-Datei.",
                 "audioIdPattern": "Audio-IDs sind Zahlen.",
                 "hash": "SHA1-Hashes",
-                "hashPattern": "Ein Hash hat genau 40 Hex-Zeichen."
+                "hashPattern": "Ein Hash hat genau 40 Hex-Zeichen.",
+                "seriesRequired": "Der Core verlangt einen Interpreten bzw. eine Serie."
             }
         },
         "shares": {

@@ -13,6 +13,10 @@ const SEEDED_KEY = "__seeded";
 export const USER_STORAGE_SCOPE_EVENT = "teddycloud-user-storage-scope-changed";
 
 let scope = "";
+// Scope requested by the core's web login (AuthProvider).
+let coreScope = "";
+// Scope of the BFF session (src/bff/BffAuthContext.tsx); takes precedence while set.
+let bffScope = "";
 
 const scopePrefix = (username: string) => `${USER_KEY_PREFIX}${encodeURIComponent(username)}:`;
 
@@ -34,8 +38,7 @@ const seedScope = (username: string) => {
     localStorage.setItem(`${prefix}${SEEDED_KEY}`, "1");
 };
 
-/** Select whose settings are used. Pass an empty string when nobody is logged in. */
-export const setUserStorageScope = (username: string) => {
+const applyScope = (username: string) => {
     if (username === scope) return;
     try {
         if (username) seedScope(username);
@@ -44,6 +47,22 @@ export const setUserStorageScope = (username: string) => {
     }
     scope = username;
     window.dispatchEvent(new Event(USER_STORAGE_SCOPE_EVENT));
+};
+
+/** Select whose settings are used. Pass an empty string when nobody is logged in. */
+export const setUserStorageScope = (username: string) => {
+    coreScope = username;
+    applyScope(bffScope || coreScope);
+};
+
+/**
+ * Scope for a BFF session (fork addition). While a BFF user is logged in, the settings are
+ * kept per BFF user (as `bff:<username>`, so they never mix with a core web user of the same
+ * name); an empty string falls back to the core web login scope. Never called without the BFF.
+ */
+export const setBffUserStorageScope = (username: string) => {
+    bffScope = username ? `bff:${username}` : "";
+    applyScope(bffScope || coreScope);
 };
 
 export const userStorage = {

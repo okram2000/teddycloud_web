@@ -204,25 +204,25 @@ export const ToniesSubNav = () => {
                   },
               ]
             : []),
-        // BFF custom models page with the image gallery (admin only).
+        // BFF model gallery: custom models table and image gallery (admin only).
         ...(isAdmin && bffInfo?.features.customTonies === true
             ? [
                   {
-                      key: "custom-models",
+                      key: "model-gallery",
                       label: (
                           <Link
-                              to="/tonies/custom-models"
-                              id="nav-custom-models"
+                              to="/tonies/model-gallery"
+                              id="nav-model-gallery"
                               onClick={() => {
                                   setNavOpen(false);
                                   setSubNavOpen(false);
                               }}
                           >
-                              {t("bff.customModels.navigationTitle")}
+                              {t("bff.modelGallery.navigationTitle")}
                           </Link>
                       ),
                       icon: React.createElement(AppstoreOutlined),
-                      title: t("bff.customModels.navigationTitle"),
+                      title: t("bff.modelGallery.navigationTitle"),
                   },
               ]
             : []),

@@ -13,8 +13,8 @@ import { CustomModelsTable } from "../../components/bff/custommodels/CustomModel
 import { CustomImagesGallery } from "../../components/bff/custommodels/CustomImagesGallery";
 import { useBffAuth } from "../../bff/BffAuthContext";
 
-/** Custom models and images - admin only, the catalog applies to everyone. */
-export const CustomModelsPage = () => {
+/** Model gallery: custom models and images - admin only, the catalog applies to everyone. */
+export const ModelGalleryPage = () => {
     const { t } = useTranslation();
     const { isAdmin } = useBffAuth();
     const [reloadKey, setReloadKey] = useState(0);
@@ -29,27 +29,27 @@ export const CustomModelsPage = () => {
                     items={[
                         { title: <Link to="/">{t("home.navigationTitle")}</Link> },
                         { title: <Link to="/tonies">{t("tonies.navigationTitle")}</Link> },
-                        { title: t("bff.customModels.navigationTitle") },
+                        { title: t("bff.modelGallery.navigationTitle") },
                     ]}
                 />
                 <StyledContent>
-                    <h1>{t("bff.customModels.navigationTitle")}</h1>
+                    <h1>{t("bff.modelGallery.navigationTitle")}</h1>
                     {isAdmin ? (
                         <>
                             <Alert
                                 type="info"
                                 showIcon
-                                title={t("bff.customModels.intro")}
+                                title={t("bff.modelGallery.intro")}
                                 style={{ marginBottom: 16 }}
                             />
                             <CustomModelsTable onChanged={() => setReloadKey((key) => key + 1)} />
                             <Divider orientation="horizontal" titlePlacement="left">
-                                {t("bff.customModels.images")}
+                                {t("bff.modelGallery.images")}
                             </Divider>
                             <CustomImagesGallery reloadKey={reloadKey} />
                         </>
                     ) : (
-                        <Alert type="warning" showIcon title={t("bff.customModels.adminOnly")} />
+                        <Alert type="warning" showIcon title={t("bff.modelGallery.adminOnly")} />
                     )}
                 </StyledContent>
             </StyledLayout>
@@ -57,4 +57,4 @@ export const CustomModelsPage = () => {
     );
 };
 
-export default CustomModelsPage;
+export default ModelGalleryPage;

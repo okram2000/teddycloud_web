@@ -52,7 +52,7 @@ export const CustomImagesGallery = ({ reloadKey = 0 }: CustomImagesGalleryProps)
     const remove = async (name: string) => {
         try {
             await bffApi.deleteImage(name);
-            message.success(t("bff.customModels.imageDeleted"));
+            message.success(t("bff.modelGallery.imageDeleted"));
             load();
         } catch (err) {
             message.error(err instanceof BffRequestError ? err.message : t("bff.errors.unknown"));
@@ -69,10 +69,10 @@ export const CustomImagesGallery = ({ reloadKey = 0 }: CustomImagesGalleryProps)
                     type={showUnused ? "primary" : "default"}
                     onClick={() => setShowUnused((v) => !v)}
                 >
-                    {t("bff.customModels.onlyUnused")}
+                    {t("bff.modelGallery.onlyUnused")}
                 </Button>
                 <Typography.Text type="secondary">
-                    {t("bff.customModels.imageCount", { count: images.length })}
+                    {t("bff.modelGallery.imageCount", { count: images.length })}
                 </Typography.Text>
             </Space>
             {shown.length === 0 ? (
@@ -108,14 +108,14 @@ export const CustomImagesGallery = ({ reloadKey = 0 }: CustomImagesGalleryProps)
                                     {usedBy.length > 0 ? (
                                         <Tooltip title={usedBy.join(", ")}>
                                             <Tag color="blue">
-                                                {t("bff.customModels.inUse", {
+                                                {t("bff.modelGallery.inUse", {
                                                     count: usedBy.length,
                                                 })}
                                             </Tag>
                                         </Tooltip>
                                     ) : (
                                         <Popconfirm
-                                            title={t("bff.customModels.imageDeleteConfirm")}
+                                            title={t("bff.modelGallery.imageDeleteConfirm")}
                                             okText={t("bff.common.yes")}
                                             cancelText={t("bff.common.no")}
                                             onConfirm={() => void remove(image.name)}

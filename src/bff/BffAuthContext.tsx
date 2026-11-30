@@ -19,6 +19,7 @@ import {
 import { bffApi, bffBaseUrl, BFF_UNAUTHORIZED_EVENT } from "./bffApi";
 import { useBff } from "./BffContext";
 import type { BffUser } from "../types/bffTypes";
+import { setBffUserStorageScope } from "../utils/storage/userStorage";
 
 /** Event of the core API client (src/config/defaultApiConfig.ts) on a login 401. */
 const CORE_AUTH_REQUIRED_EVENT = "teddycloud-auth-required";
@@ -50,7 +51,16 @@ export const BffAuthProvider = ({ children }: { children: ReactNode }) => {
     const { info, loading: bffLoading } = useBff();
     const authEnabled = info?.features.auth === true;
 
-    const [user, setUser] = useState<BffUser | null>(null);
+    const [user, setUserState] = useState<BffUser | null>(null);
+
+    // Reason: GUI settings (theme, language, filters) are kept per user (upstream userStorage).
+    // The scope must switch before the UI below re-renders and reads them, so it is set here
+    // synchronously rather than in an effect, which would run after the children's effects.
+    const setUser = useCallback((next: BffUser | null) => {
+        setBffUserStorageScope(next?.username ?? "");
+        setUserState(next);
+    }, []);
+
     const [checking, setChecking] = useState<boolean>(() => bffBaseUrl() !== "");
 
     const refresh = useCallback(async () => {
@@ -59,7 +69,7 @@ export const BffAuthProvider = ({ children }: { children: ReactNode }) => {
         } catch {
             setUser(null);
         }
-    }, []);
+    }, [setUser]);
 
     useEffect(() => {
         if (bffLoading) return;
@@ -76,7 +86,7 @@ export const BffAuthProvider = ({ children }: { children: ReactNode }) => {
         const onUnauthorized = () => setUser(null);
         window.addEventListener(BFF_UNAUTHORIZED_EVENT, onUnauthorized);
         return () => window.removeEventListener(BFF_UNAUTHORIZED_EVENT, onUnauthorized);
-    }, []);
+    }, [setUser]);
 
     // Reason: behind the BFF, a core request without a valid BFF session is answered
     // with 401 by the forward_auth gate. The core API client reports that as
@@ -92,7 +102,7 @@ export const BffAuthProvider = ({ children }: { children: ReactNode }) => {
 
     const login = useCallback(async (username: string, password: string) => {
         setUser((await bffApi.login(username, password)).user);
-    }, []);
+    }, [setUser]);
 
     const logout = useCallback(async () => {
         try {
@@ -100,7 +110,7 @@ export const BffAuthProvider = ({ children }: { children: ReactNode }) => {
         } finally {
             setUser(null);
         }
-    }, []);
+    }, [setUser]);
 
     const value = useMemo<AuthContextValue>(
         () => ({
