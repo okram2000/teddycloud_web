@@ -33,30 +33,36 @@ The fake core is a small Bun HTTP server that answers exactly the core
 endpoints the BFF uses: tag index, boxes, settings per overlay (including
 `internal.last_ruid` / `internal.last_ruid_time`, with a `placeTonie()` helper
 that simulates a Tonie placed on a box), the official catalog search,
-`/content/json/get|set`, library files and the upload endpoints. It can be
-broken on purpose (`failReload`, or stopped entirely), which makes the
-rollback and "core unavailable" (502) paths testable without a real stack.
+`/content/json/get|set`, library files and the upload endpoints. Like the real
+core (develop `abc91d5`) it is the single writer of `tonies.custom.json`
+(`toniesCustomJsonUpsert/Delete`, with the core's whole-file validation and
+normalization) and of `custom_img` (`fileUpload`/`fileDelete`/`fileIndexV2` with
+`special=custom_img`); it writes into the directories the test points
+`BFF_CONFIG_DIR` / `BFF_CUSTOM_IMG_DIR` at, standing in for the shared volume.
+It records what the BFF sends (`customJsonRequests`) and can be broken on purpose
+(`failCustomJsonWrites`, or stopped entirely), which makes the refused (422),
+failed and "core unavailable" (502) paths testable without a real stack.
 
-Current result: **870 tests in 20 files, 860 pass, 10 skipped** (the live
+Current result: **1260 tests in 20 files, 1250 pass, 10 skipped** (the live
 suite), 0 fail.
 
 ### Test files by area
 
 | Area | File | Tests | Covers |
 |---|---|---|---|
-| Core gate | `core-gate.test.ts` | 457 | `forward_auth` decision for every core route × admin, owner, foreign user, user with `library_write`, anonymous; static files, box API over HTTP (also encoded and upper-case variants), `robots.txt`, read allowlist, own RUIDs, `overlay` restriction, query parsing like the core, uploads, triggers/settings/certificates, path traversal; filtered `getTagIndex`/`getBoxes`; 502 without core |
+| Core gate | `core-gate.test.ts` | 828 | `forward_auth` decision for every core route × admin, owner, foreign user, user with `library_write`, anonymous; static files, box API over HTTP (also encoded and upper-case variants), `robots.txt`, read allowlist, settings allowlist (credentials and `getIndex` admin only, `internal.ip` only for an own box), core login routes (`auth/status` for users, the rest admin only), `toniesCustomJson*`, `fileSetListened`, `special=custom_img`, own RUIDs, `overlay` restriction, query parsing like the core, uploads, triggers/certificates, path traversal; every route of the core's `server.c` has an explicit rule, one case per rule in `CORE_API_RULES`; filtered `getTagIndex`/`getBoxes`; 502 without core |
 | BFF permissions | `bff-rights.test.ts` | 135 | every `/api/v2` route × admin, owner, foreign user, anonymous; list filters, unassigned Tonies, path tricks in the RUID |
 | Auth | `auth-api.test.ts` | 24 | cookie flags, identical answer for wrong password and unknown user, lockout after 5 failures (also for the correct password), reset after expiry, per-IP limit across names, disabled accounts, logout, forged cookie, password change ends other sessions, user management incl. last-admin protection, Origin check, CORS with credentials, bootstrap via env and file |
 | Repositories | `users-repo.test.ts`, `owners-repo.test.ts`, `notes-repo.test.ts`, `categories-repo.test.ts` | 23, 11, 7, 13 | accounts and owners, sessions stored as SHA-256 only, expiry, box ownership, events; owners and shares; notes and categories CRUD, case-insensitive name collisions, cascades |
 | Migrations | `migration-v3.test.ts` | 4 | additive migration without loss of owner assignments, idempotent |
 | Auto-assignment | `auto-assign.test.ts` | 21 | assignment rule, poller against the fake core (process once, re-placing, upper case, empty `ffff…` RUID, one broken overlay does not block others, concurrent polls), box/notice routes |
 | Box settings | `box-settings.test.ts` | 6 | own box yes, foreign box no, only allowed fields, values land in the box overlay |
-| Catalog | `catalog.test.ts` | 17 | song/Tonie overrides: create, update, exact reset, image validation, permissions |
-| Custom Tonies | `custom-tonies-schema.test.ts`, `custom-tonies-store.test.ts` | 13, 22 | schema accepts exactly what the core's parser understands; missing/broken file, CRUD, rollback when the core reload fails, hand-edited entries kept, concurrent creates without lost updates |
-| Images | `image-upload.test.ts` | 16 | path traversal, extension allowlist, magic bytes (HTML disguised as `.png` is rejected), size limit, overwrite |
+| Catalog | `catalog.test.ts` | 19 | song/Tonie overrides through the core: create, update, exact reset, `series` fallback, image validation, permissions |
+| Custom Tonies | `custom-tonies-schema.test.ts`, `custom-tonies-store.test.ts` | 15, 27 | schema accepts what the core's parser and write validation accept (`series` required, `audio_id`/`hash` pairs); missing/broken file, CRUD through `toniesCustomJsonUpsert/Delete` (exactly what is sent, no reload trigger, no own backups), case-insensitive duplicates, core refusals (invalid hand-made entry, duplicate pair) and failures leave the file unchanged, unknown fields kept, 1 MiB limit, concurrent creates without lost updates |
+| Images | `image-upload.test.ts` | 21 | path traversal, extension allowlist, magic bytes (HTML disguised as `.png`, WAV/AVI disguised as `.webp` are rejected), size and pixel limits (also for the gallery), upload/list/delete through the core's file API, overwrite |
 | Library | `library-files.test.ts`, `library-helpers.test.ts` | 12, 10 | deleting own uploads (own yes, foreign and pre-existing no, admin all, assigned files only after confirmation), no overwriting of other users' files; query parsing like the core, path normalization, multipart file name before forwarding |
-| Files and locking | `atomic-write.test.ts`, `locks.test.ts` | 10, 5 | the core only ever sees the old or the new file, no temp leftovers, backup/rollback; per-key serialization, release on error, ordering |
-| HTTP API | `api.test.ts` | 54 | status codes and error shape of the routes, validation, coupling to the core |
+| Files and locking | `atomic-write.test.ts`, `locks.test.ts` | 10, 5 | the atomic-write helper (no longer used for core files): only old or new file visible, no temp leftovers, backup/rollback; per-key serialization, release on error, ordering |
+| HTTP API | `api.test.ts` | 59 | status codes and error shape of the routes, validation (422 for missing `series`, 422 `rejected_by_core`), coupling to the core, `/health` without the core URL, `/api/info` ownership |
 | Live | `e2e-live.test.ts` | 10 | see below (skipped by default) |
 
 ## Live E2E against a running stack
@@ -79,7 +85,7 @@ E2E_USER=e2e-admin E2E_PASSWORD=... bun test test/e2e-live.test.ts
 
 It checks health, that the core knows the test tag, full note and category
 life cycles, a custom Tonie that becomes visible in the core's in-memory
-catalog after the reload, an image upload that the core then serves
+catalog after the core's upsert, an image upload (through the core's file API) that the core then serves
 byte-identical under `/custom_img/`, and concurrent creates (no lost entries,
 exactly one 201 and one 409 for a duplicate). Everything it creates is prefixed
 `E2E-`. Use a development stack with synthetic data only, never production.
@@ -129,9 +135,9 @@ The pre-existing Vite warning about a large main chunk is expected.
 | Permissions on all BFF routes | `bff-rights.test.ts` (generated matrix) |
 | "User A cannot change user B's Tonies" | `core-gate.test.ts`, `bff-rights.test.ts`, browser E2E |
 | Login, lockout, rate limit, sessions, CSRF/Origin, CORS | `auth-api.test.ts`, `users-repo.test.ts` |
-| Atomic writes, rollback when the core reload fails | `atomic-write.test.ts`, `custom-tonies-store.test.ts`, live E2E |
+| Single writer: changes only through the core API, file unchanged when the core refuses or fails | `custom-tonies-store.test.ts`, `api.test.ts`, `catalog.test.ts`, live E2E |
 | Concurrency (no lost updates, no invalid JSON) | `atomic-write.test.ts`, `custom-tonies-store.test.ts`, `locks.test.ts`, live E2E |
-| Upload validation (images, multipart, library paths) | `image-upload.test.ts`, `library-helpers.test.ts`, `library-files.test.ts` |
+| Upload validation (images, multipart, library paths) | `image-upload.test.ts`, `api.test.ts`, `library-helpers.test.ts`, `library-files.test.ts` |
 | Auto-assignment | `auto-assign.test.ts` (fake core), browser E2E (core shim) |
 
 Robustness was also checked manually on a development stack: with the core
@@ -148,3 +154,6 @@ and `tonies.custom.json` survives a stack restart.
 - Translations are only maintained for German and English; other languages fall
   back to English.
 - The example Caddy and Compose files are not tested automatically.
+- The fake core mirrors the develop core's validation by hand; the live E2E
+  suite is the only check against the real `toniesCustomJsonUpsert` and
+  `fileUpload?special=custom_img`.

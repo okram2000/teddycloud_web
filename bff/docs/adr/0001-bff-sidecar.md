@@ -1,6 +1,6 @@
 # ADR 0001 — BFF sidecar instead of extending the C core
 
-- **Status:** accepted (2026-08-04)
+- **Status:** accepted (2026-08-04); amended 2026-11-30 (single writer = core, single origin)
 - **Scope:** development environment. Production deployments are not affected by this decision.
 
 ## Context
@@ -39,20 +39,38 @@ few files and delegates everything else to the core API.
 ## Guardrails (binding)
 
 1. **Ownership boundaries.** The sidecar writes only:
-   `data/config/tonies.custom.json`, `data/config/tonieboxes.custom.json`,
+   `data/config/tonies.custom.json`,
    `data/www/custom_img/**`, `data/bff/**` (its own SQLite + backups).
    Everything else goes **only through the core API**, never through the bind mount.
+   (The original list also named `data/config/tonieboxes.custom.json`; it was reserved,
+   never written, and is dropped.)
+
+   > **Amendment 2026-11-30:** core develop (`abc91d5`) can write custom models
+   > (`POST /api/toniesCustomJsonUpsert|Delete|Rename`: validation, atomic write,
+   > timestamped backups, catalog reload) and images (`special=custom_img` for
+   > `fileUpload`/`fileDelete`/`fileIndexV2`). The core is now the **single writer** of
+   > `tonies.custom.json` and `custom_img/**`; the sidecar sends its changes through
+   > these endpoints and writes only `data/bff/**` itself. It reads `tonies.custom.json`
+   > through a read-only mount and needs no `custom_img` mount. The BFF keeps its
+   > admin checks, its Zod validation, all image checks (the core checks none) and the
+   > "image in use" guard.
 2. **Never write `config.ini` directly** — use `POST /api/settings/set/<key>` plus
    `GET /api/triggerWriteConfig`. Reason: the core rewrites the file non-atomically
    from RAM using `TRUNC` (`settings.c:782`) and drops unknown keys in the process
    (`settings.c:969-1010`).
-3. **Atomic writes everywhere:** `write(tmp)` → `fsync(file)` → `rename()` →
+3. **Atomic writes everywhere** *(since 2026-11-30 done by the core for
+   `tonies.custom.json`; the BFF writes only its own database)*: `write(tmp)` → `fsync(file)` → `rename()` →
    `fsync(dir)`, with tmp always in the target directory. Never truncate in place.
-4. **The reload trigger is part of write success.** Every write to
+4. **The reload trigger is part of write success** *(superseded 2026-11-30: the core
+   reloads its catalog itself after `toniesCustomJsonUpsert/Delete`; success of that
+   call is success of the change, the BFF no longer calls `/api/toniesJsonReload`)*. Every write to
    `*.custom.json` is followed by `GET /api/toniesJsonReload`. If the trigger fails,
    the write counts as failed: roll back to the backup, respond with 502.
 5. **One lock per file, in-process.** All writes are serialized through a
    path-mutex map. Consequence: **no horizontal scaling** of the sidecar.
+   (Since 2026-11-30 the lock serializes the BFF's own read-modify-write in front of the
+   core API. The core has no lock of its own: a parallel edit in upstream's custom
+   model editor can still be lost, last writer wins.)
 6. **`content/*.json` only via `POST /content/json/set/`.** The box writes the
    same files (`handler.c:950,1177`), and the core has no protection there
    against other processes.
@@ -60,6 +78,13 @@ few files and delegates everything else to the core API.
    paths as static files; a shared origin would require a reverse proxy, which
    the stack does not have. The frontend gets
    `VITE_APP_TEDDYCLOUD_BFF_URL` as a second base URL.
+
+   > **Note 2026-11-30:** the deployment now uses a **single origin through Caddy**
+   > (`examples/Caddyfile.example`): `/api/v2/*`, `/health`, `/api/info` and the
+   > filtered core routes go to the BFF, `/web*` is the static bundle, everything else
+   > reaches the core after `forward_auth` (ADR 0002). `VITE_APP_TEDDYCLOUD_BFF_URL` is
+   > then the same public origin as the core URL; the two-origin setup remains possible
+   > for development.
 8. **Permissions:** all directories under `data/` are owned by the unprivileged
    host user (e.g. 1000:1000); only the *files* in `data/config` are owned by `root`
    (the core runs as root). Since `rename()` only needs write permission on the

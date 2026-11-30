@@ -41,7 +41,8 @@ flowchart LR
     FA -.->|"401 / 403"| B
     BFF -->|"HTTP, internal network"| CORE
     BFF --- DB[("SQLite bff.db")]
-    BFF -->|"writes"| FILES["tonies.custom.json, custom_img"]
+    CORE -->|"single writer"| FILES["tonies.custom.json, custom_img"]
+    BFF -.->|"reads (read-only mount)"| FILES
     BOX[Toniebox] -->|"mTLS :443, direct"| CORE
 ```
 
@@ -75,8 +76,10 @@ Permissions are decided in two pure functions, both in the BFF:
    (except login and the forward endpoint), an `ADMIN_ONLY` table, and ownership checks
    for Tonie-scoped paths (`/tonies/:uid/...`, `/catalog/tonies/:ruid`).
 2. `bff/src/auth/core-policy.ts` for every core request behind `forward_auth`. Admins may
-   do everything; users get an allowlist. Anything not listed is 403, **including GETs**,
-   because the core exposes writing triggers as GET (e.g. `/api/triggerWriteConfig`).
+   do everything; users get an allowlist. Every API route of the core (develop `abc91d5`)
+   has an explicit rule with method in `CORE_API_RULES`; anything not listed is 403,
+   **including GETs**, because the core exposes writing triggers as GET
+   (e.g. `/api/triggerWriteConfig`).
 
 Summary of `core-policy.ts`:
 
@@ -87,12 +90,16 @@ Summary of `core-policy.ts`:
 | Status probes `/v1/time`, `/reverse/v1/time`, `/reverseGeneric/<target>` (GET) | 401 | allowed | allowed |
 | Box API (`/v1`–`/v3`, `/reverse*`) over HTTP | 403 | 403 | 403 (only via mTLS on 443) |
 | `/robots.txt` | 403 | 403 | 403 (Caddy answers it) |
-| Read-only API: stats, catalogs and catalog search, file index, settings read, SSE, plugins list, cache stats | 401 | allowed | allowed |
+| Read-only API: stats, catalogs and catalog search, file index (also `special=custom_img`), SSE, plugins list, cache stats | 401 | allowed | allowed |
+| Settings read `GET /api/settings/get/<key>` | 401 | only the `USER_SETTINGS` allowlist (version, UI flags, encoder, upload timeout; `internal.ip` only for an own box); never credential-like keys | allowed |
+| `GET /api/settings/getIndex` | 401 | 403 (contains `mqtt.password` and key data) | allowed |
+| Core login status: `GET /api/auth/status`, `GET /api/auth/logout` | 401 | allowed (the core login stays off; the core then answers `enabled: false`) | allowed |
+| Listened mark `POST /api/fileSetListened` | 401 | only `special=library`, no `overlay` | allowed |
 | Audio and downloads: `/content/*` (except JSON), `/content/download/*`, `/cache/*` | 401 | read only | allowed |
 | Tag data: `/api/getTagInfo`, `/content/json/get/<ruid>`, `POST /content/json/set/<ruid>` | 401 | own and shared Tonies only; `overlay` only for own boxes | allowed |
 | Library uploads and encoder (`fileUpload`, `pcmUpload`, `tafUpload`, `dirCreate`, `fileEncode`) | 401 | with `library_write`, only `special=library`, no `overlay` | allowed |
 | Library delete and move (`fileDelete`, `dirDelete`, `fileMove`) | 401 | 403 (users delete via the BFF, see section 6) | allowed |
-| Everything else (settings writes, triggers, ...) | 401 | 403 | allowed |
+| Everything else (settings writes, triggers, `toniesCustomJson*`, `auth/users/*`, `auth/enabled`, login, certificates, firmware, ...) | 401 | 403 | allowed |
 
 Two details matter for correctness:
 
@@ -148,32 +155,41 @@ Who writes which file or table. Paths are the container paths from the
 | Data | Location | Writer |
 |---|---|---|
 | BFF database | `BFF_DATA_DIR/bff.db` (+ `-wal`, `-shm`) | BFF only |
-| Write backups | `BFF_DATA_DIR/backups/` | BFF only |
-| Custom models and managed `bff-song-*` / `bff-tonie-*` entries | `config/tonies.custom.json` (`BFF_CONFIG_DIR`) | BFF only; the core only reads it (and may create it empty) |
-| Uploaded images | `www/custom_img/` (`BFF_CUSTOM_IMG_DIR`) | BFF only; the core serves them under `/custom_img/` |
+| Custom models and managed `bff-song-*` / `bff-tonie-*` entries | `config/tonies.custom.json` | **core only** (single writer since 2026-11-30): the BFF sends changes to `POST /api/toniesCustomJsonUpsert` / `toniesCustomJsonDelete` and reads the file through a read-only mount (`BFF_CONFIG_DIR`) |
+| Uploaded images | `www/custom_img/` | **core only**: the BFF checks an image and uploads it with `POST /api/fileUpload?special=custom_img`; listing and deleting use `fileIndexV2` / `fileDelete` with `special=custom_img`. The BFF needs no mount of it |
 | `config.ini`, box overlays | `config/` | core only; the BFF changes box settings via `POST /api/settings/set/<key>?overlay=<box>` plus `GET /api/triggerWriteConfig` |
 | Official catalog | `config/tonies.json` | core only |
 | Per-tag JSON (source, `tonie_model`, ...) | `content/` | core and box; the BFF only via `POST /content/json/set/<ruid>` |
 | Library | `library/` | core; uploads, encodes and moves pass through the BFF, which records owners in its database |
 | Certificates, cache, firmware | `certs/`, `cache/`, `firmware/` | core only |
 
-Rules from [ADR 0001](adr/0001-bff-sidecar.md), as implemented:
+Rules from [ADR 0001](adr/0001-bff-sidecar.md) as amended on 2026-11-30 (core develop
+`abc91d5` can write custom models and images itself):
 
-- **Atomic writes** (`lib/atomic-write.ts`): write a temp file in the target directory,
-  `fsync` it, `rename()` it over the target, `fsync` the directory. The core reads
-  `tonies.custom.json` without a lock, so it must never see a half-written file.
-- **Backups and rollback** (`lib/custom-tonies-store.ts`): before each write to
-  `tonies.custom.json` the current file is copied to `BFF_DATA_DIR/backups/`. The backup
-  is discarded after success.
-- **Reload trigger is part of success:** after the write, the BFF calls
-  `GET /api/toniesJsonReload` on the core. If the reload fails, the BFF restores the
-  backup and answers 502, so disk and the core's in-memory catalog never diverge.
-  Images need no reload; the core serves static files fresh on every request.
+- **Single writer = core** (`lib/custom-tonies-store.ts`): every change is
+  `lock -> read the file -> compute the change -> upsert/delete through the core`. Only
+  changed or new entries are sent (the core replaces an entry as a whole, so the BFF sends
+  the merged entry including unknown fields); removed models go to the delete endpoint.
+  The core validates the **whole** file, writes it atomically (`.tmp` + rename), keeps
+  timestamped backups (`tonie_json.custom_backup_keep`) and reloads its catalog itself -
+  success of the core call is success of the change. The BFF no longer calls
+  `/api/toniesJsonReload`, writes no backups of its own and needs no rollback.
+- **Errors:** content the core refuses (HTTP 400, e.g. an entry without `series`, duplicate
+  `audio_id`+`hash` pairs, a model that differs only in case) is answered with 422
+  `rejected_by_core` and the core's message; an unreachable or failing core with 502.
+  Bodies larger than the core accepts (1 MiB) are refused before sending.
+- **Reading** stays a read of the file, not `GET /api/toniesCustomJson`: the core answers
+  `[]` for a broken file, which would hide the problem and switch off the "image in use"
+  guard. A `tonies.custom.json` that is not a JSON array of objects is reported as corrupt
+  (500 `corrupt_state`); the core refuses to write over it as well.
 - **Locks** (`lib/locks.ts`): one in-process promise chain per file path serializes the
-  read-modify-write cycles. The core cannot take part in this, which is why the BFF only
-  writes files the core does not write. Consequence: the BFF runs as a single instance.
-- A `tonies.custom.json` that is not a JSON array of objects is reported as corrupt and is
-  never overwritten. Unknown fields of hand-maintained entries are preserved.
+  BFF's own read-modify-write cycles. The core has no lock around its read-modify-write,
+  so a parallel edit in upstream's custom model editor can be lost (last writer wins).
+  Consequence: the BFF runs as a single instance.
+- **Images** need no reload; the core serves static files fresh on every request. The core
+  writes images in place, not atomically; catalog images always get a new name, so only
+  replacing a gallery image of the same name can be seen half-written for a moment.
+- `lib/atomic-write.ts` is no longer used for these files; it stays for tests and future use.
 
 ## 4. BFF database
 
@@ -312,20 +328,23 @@ Pass-through uploads are limited by `BFF_MAX_UPLOAD_BYTES` (2 GiB) and
 
 **Custom models** (`/api/v2/custom-tonies`, admin writes, everyone reads) are entries in
 `tonies.custom.json`, validated with Zod and written through the store described in
-section 3. `POST /api/v2/custom-tonies:batch` creates or upserts many entries with a single
-write and a single reload, all or nothing. Upstream's own custom model editor
-(`/tonies/customeditor`) writes the same file through the core; behind the BFF only admins
-may use it.
+section 3: the core writes them. `series` is required and `audio_id`/`hash` must have the
+same length, as the core demands. `POST /api/v2/custom-tonies:batch` creates or upserts
+many entries with a single core upsert (one write, one reload in the core), all or nothing;
+the request to the core must stay under 1 MiB. Upstream's own custom model editor
+(`/tonies/customeditor`) uses the same core endpoints; behind the BFF only admins may use it.
 
 **Images** live in `custom_img/` and are referenced as `/custom_img/<file>` in an entry's
-`pic` field (`lib/image-upload.ts`):
+`pic` field (`lib/image-upload.ts`). The BFF runs every check below and only then uploads
+the image through the core's file API (`fileUpload?special=custom_img`), which itself
+accepts any file:
 
 | Check | Gallery upload (`/api/v2/custom-images`) | Catalog image (`/api/v2/catalog/images`) |
 |---|---|---|
 | File name | sanitized, extension allowlist (`png`, `jpg`, `jpeg`, `gif`, `webp`), max 128 chars | generated unique name `<song-...or tonie-...>-<timestamp>-<id>.<ext>`, never overwrites |
-| Content | magic bytes must match the extension | magic bytes must match the extension |
+| Content | magic bytes must match the extension (WebP: `RIFF` at 0 and `WEBP` at 8) | same |
 | Size | `BFF_MAX_IMAGE_BYTES` (5 MiB) | `BFF_MAX_IMAGE_BYTES` (5 MiB) |
-| Dimensions | – | 16 px up to `BFF_MAX_IMAGE_PIXELS` (4096) per edge |
+| Dimensions | 16 px up to `BFF_MAX_IMAGE_PIXELS` (4096) per edge | same |
 | Who | admin | admin; a user only for `tonie-<ruid>` of an own Tonie |
 
 The gallery (`GET /api/v2/custom-images`) lists every image with `usedBy`: models whose

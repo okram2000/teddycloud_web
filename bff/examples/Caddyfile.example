@@ -7,6 +7,10 @@
 	# email admin@example.com   # for the ACME account, optional
 }
 
+# Caddy matches the site by host name only, regardless of the port in the Host
+# header: the compose example publishes this site on host port 8443, and
+# "teddycloud.example.com:8443" still lands here. Do not add ":8443" to the
+# site address - inside the container Caddy listens on 443.
 teddycloud.example.com {
 	# The core blocks itself after a robots.txt request, so Caddy answers it.
 	handle /robots.txt {

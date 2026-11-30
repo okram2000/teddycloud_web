@@ -15,7 +15,7 @@ and a simulated box.
 | [Boxes and box owners](#boxes-and-box-owners) | assigns boxes to owners | sees own box, changes its basic settings |
 | [Owners, shared Tonies and auto-assignment](#owners-shared-tonies-and-auto-assignment) | assigns, shares, resolves notices | gets new Tonies automatically, sees own notices |
 | [Notes, categories and custom names](#notes-categories-and-custom-names) | everything | on own Tonies |
-| [Custom Tonie models and image gallery](#custom-tonie-models-and-image-gallery) | creates and edits | sees the result |
+| [Model gallery: custom Tonie models and images](#model-gallery-custom-tonie-models-and-images) | creates and edits | sees the result |
 | [Song metadata, covers and tonies-json YAML](#song-metadata-covers-and-tonies-json-yaml) | edits | sees the result; can change the image of own Tonies |
 | [Library uploads and deleting own uploads](#library-uploads-and-deleting-own-uploads) | everything | uploads (if allowed), deletes own uploads |
 
@@ -104,17 +104,20 @@ upstream fields for source and model:
 Users get the same dialog for their own Tonies, without the owner fields. They can also
 change the content assignment and the model of their own Tonies.
 
-## Custom Tonie models and image gallery
+## Model gallery: custom Tonie models and images
 
-**Tonies → Custom models** (admin only) is an editor for `tonies.custom.json` through the
+**Tonies → Model gallery** (admin only, `/tonies/model-gallery`; the old path
+`/tonies/custom-models` redirects there) is an editor for `tonies.custom.json` through the
 BFF: list, search, create, edit and delete models, each with artist, title, tracks, language,
-audio IDs and hashes, and a picture. Changes are written atomically and the core reloads its
-catalog right away. Upstream's own custom model editor stays available for admins next to it.
+audio IDs and hashes, and a picture. The BFF checks every change and hands it to the core,
+which writes `tonies.custom.json` atomically (with backups) and reloads its catalog right away. Upstream's own custom model editor (**Tonies → Custom models**) stays
+available for admins next to it.
 
 Below the table, the **image gallery** shows all uploaded images in `custom_img/`, with how
-often each one is used. Images that are still in use can't be deleted.
+often each one is used. Uploads are checked (type, content, size, 16 to 4096 pixels per side)
+and then stored through the core. Images that are still in use can't be deleted.
 
-![Custom models and image gallery](img/custom-models.png)
+![Model gallery with custom models and images](img/custom-models.png)
 
 ## Song metadata, covers and tonies-json YAML
 

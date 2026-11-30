@@ -8,9 +8,10 @@ Component overview: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Threat model in one paragraph
 
-The TeddyCloud core has **no authentication** on its web API: anyone who can
-reach its HTTP port can read and change everything, including settings,
-certificates and the library. This fork therefore puts the core behind a gate.
+The TeddyCloud core has **no authentication** on its web API by default: anyone
+who can reach its HTTP port can read and change everything, including settings,
+certificates and the library. (Core develop has an optional web login, but
+without roles or ownership; it stays off behind the BFF, see the checklist.) This fork therefore puts the core behind a gate.
 Caddy is the single origin for browsers; every request that would reach the core
 is first sent to the BFF (`forward_auth` → `GET /api/v2/auth/forward`), which
 decides based on the session, the role and ownership. The Tonieboxes do **not**
@@ -29,9 +30,12 @@ See [`examples/Caddyfile.example`](../examples/Caddyfile.example) and
 
 ## Access to the core (`src/auth/core-policy.ts`)
 
-The decision is a pure function over method, forwarded URI and user. Unknown
-routes are denied, **including GET**, because the core exposes writing triggers
-as GET (for example `/api/triggerWriteConfig`).
+The decision is a pure function over method, forwarded URI and user. Every API
+route of the core's route table (`src/server.c`, core develop `abc91d5`) and
+every core call of the develop web has an explicit rule with its method in
+`CORE_API_RULES`; `test/core-gate.test.ts` checks that no core route is missing.
+Unknown routes are denied, **including GET**, because the core exposes writing
+triggers as GET (for example `/api/triggerWriteConfig`).
 
 | Request | Anonymous | User | Admin |
 |---|---|---|---|
@@ -40,10 +44,15 @@ as GET (for example `/api/triggerWriteConfig`).
 | Box API over HTTP (`/v1`, `/v2`, `/v3`, `/reverse*`) | 403 | 403 | 403 |
 | Exceptions: `/v1/time`, `/reverse/v1/time`, `/reverseGeneric/*` (read) | 401 | allowed | allowed |
 | `/robots.txt` | 403 (answered by Caddy) | 403 | 403 |
-| Read allowlist (`/api/stats`, `/api/toniesJson`, `/api/fileIndexV2`, `/api/settings/get/*`, `/api/sse`, `/content/download/*`, `/cache/*`, …) | 401 | allowed | allowed |
+| Read allowlist (`GET` `/api/stats`, `/api/toniesJson`, `/api/toniesJsonSearch`, `/api/toniesCustomJson`, `/api/tonieboxes*Json`, `/api/fileIndex`, `/api/fileIndexV2` (any root, also `special=custom_img`), `/api/sse`, `/api/cacheStats`, `/api/plugins/get*`, `/content/*` audio, `/content/download/*`, `/cache/*`) | 401 | allowed | allowed |
+| `GET /api/settings/get/<key>` | 401 | only the keys in `USER_SETTINGS` (version, UI flags, encoder, upload timeout, `cloud.enabled`, `core.allowNewBox`; `internal.ip` only with the user's own box as `overlay`); never credential-like keys | allowed |
+| `GET /api/settings/getIndex` | 401 | 403 (it returns all non-secret values, with `nolevel`/`internal` also `mqtt.password` and key data) | allowed |
+| `GET /api/auth/status`, `GET /api/auth/logout` (core web login) | 401 | allowed (status is harmless; with the core login off the core answers `enabled: false`) | allowed |
 | `/content/json/get|set/<ruid>`, `/api/getTagInfo` | 401 | only own or shared Tonies, `overlay` only for own boxes | allowed |
 | Library upload/encode/mkdir | 401 | only with `library_write` and `special=library`, no `overlay` | allowed |
-| `/api/fileDelete`, `/api/dirDelete`, `/api/fileMove` | 401 | 403 (users delete their own uploads via the BFF) | allowed |
+| `POST /api/fileSetListened` | 401 | only `special=library`, no `overlay` | allowed |
+| `/api/fileDelete`, `/api/dirDelete`, `/api/fileMove` (also `special=custom_img`) | 401 | 403 (users delete their own uploads via the BFF) | allowed |
+| `/api/toniesCustomJson{Upsert,Delete,Rename}`, `/api/auth/{login,refresh-token,users/*,enabled}`, settings writes, triggers, certificates, firmware, `/content/json/<file>` | 401 | 403 | allowed |
 | Anything else | 401 | 403 | allowed |
 
 BFF endpoints outside `/api/v2/*` (`/health`, `/api/info`) are public. Inside
@@ -122,11 +131,35 @@ its own "IP". The account lockout is not affected by this.
   backslashes, NUL and control characters are rejected instead of repaired.
 - **Images** (`src/lib/image-upload.ts`): `basename()` plus a character allowlist
   against path traversal, names up to 128 characters, extensions `.png`, `.jpg`,
-  `.jpeg`, `.gif`, `.webp` only (no SVG), magic-byte check against the extension,
-  at most `BFF_MAX_IMAGE_BYTES` (default 5 MiB). Catalog images must also be
-  16 to `BFF_MAX_IMAGE_PIXELS` (default 4096) pixels per side.
-- Files are written atomically (temp file + rename) and are never half visible
-  to the core.
+  `.jpeg`, `.gif`, `.webp` only (no SVG), magic-byte check against the extension
+  (WebP: `RIFF` at byte 0 **and** `WEBP` at byte 8), at most
+  `BFF_MAX_IMAGE_BYTES` (default 5 MiB), and 16 to `BFF_MAX_IMAGE_PIXELS`
+  (default 4096) pixels per side - for gallery and catalog images alike. Only
+  after all checks does the image go to the core (`fileUpload?special=custom_img`),
+  which itself checks nothing.
+- **Custom models** are validated with zod (including the core's own rules:
+  non-empty `series`, `audio_id`/`hash` pairs of equal length) before they are
+  sent to the core's `toniesCustomJsonUpsert`. The core validates the whole file
+  again; content it refuses comes back as 422 `rejected_by_core`.
+- `tonies.custom.json` is written by the core atomically (temp file + rename,
+  timestamped backups). Images are written by the core in place: while an image
+  of the same name is being replaced, a reader may briefly get a partial file.
+
+## Fixed (2026-11-30)
+
+- **Users read core settings with secrets:** `/api/settings/get/*` is now admin
+  only except for an explicit allowlist (`USER_SETTINGS` in
+  `src/auth/core-policy.ts`), and `/api/settings/getIndex` is admin only.
+- **`/health` showed the internal core URL:** it now reports only
+  `core.reachable`.
+- **Shallow WebP check:** the `WEBP` marker at byte 8 is checked as well.
+- **Gallery uploads had no pixel limit:** they now get the same 16 to
+  `BFF_MAX_IMAGE_PIXELS` check as catalog images.
+- **New develop routes had no explicit rule** (`/api/auth/*`,
+  `/api/fileSetListened`, `/api/toniesCustomJson*`): each has one now, see the
+  table above.
+- **Two writers for `tonies.custom.json` and `custom_img/`:** the core is the
+  single writer; the BFF needs no write mount for them any more.
 
 ## What is not protected (known limitations)
 
@@ -139,23 +172,28 @@ its own "IP". The account lockout is not affected by this.
   unauthenticated HTTP. Any container on that network has full core access.
 - **The BFF port must not be published.** If clients reach it directly they can
   forge `X-Forwarded-For` and call `/api/v2/auth/forward` as an oracle.
-- **Write mounts are broader than ownership.** The BFF mounts the whole core
-  `config/` directory read-write, but only writes `tonies.custom.json` (plus its
-  own database and `custom_img/`). This is enforced in code, not by the mount.
+- **The BFF still reads the whole `config/` directory.** It mounts the core's
+  `config/` read-only to read `tonies.custom.json`, so a compromised BFF can read
+  `config.ini` (including `mqtt.password`) - but no longer write it.
+- **The core's custom-model writes have no lock.** The BFF serializes its own
+  read-modify-write; a parallel edit in the core's own UI (or a direct API call
+  by an admin) can still be lost, last writer wins.
+- **One invalid entry blocks all custom-model writes.** The core validates the
+  whole file on every write, so a hand-made entry it refuses (e.g. without
+  `series`) must be fixed before anything else can be saved (422 with the core's
+  message naming the index).
 - **MQTT is not covered.** If the core is configured to use an MQTT broker, that
   traffic and the broker credentials are outside the gate; secure the broker
   separately.
 - **Logged-in users see more than their own data.** By design, all users can
-  read the whole library, stream any content, read core statistics and the
-  `/api/sse` event stream. `/api/settings/get/*` is readable by every user for
-  every overlay, so any secret stored in the core configuration is readable by
-  all accounts. Only give accounts to people you trust with that.
-- **`/health` is public** and returns version, schema version and the internal
-  core URL.
+  read the whole library, stream any content, list `custom_img`, read the
+  whole catalog (also `toniesCustomJson`), core statistics and the `/api/sse`
+  event stream, and mark library files as listened (shared state, not per user).
+- **`/health` is public** and returns status, version and schema version.
 - **The per-IP limit is in memory** and resets when the BFF restarts.
 - **Origin check is skipped when the header is absent** (see above).
-- **WebP check is shallow:** only the `RIFF` signature is checked, not the `WEBP`
-  marker at byte 8.
+- **Image checks read headers only.** Type, magic bytes and dimensions come from
+  the file header; the BFF does not decode the image.
 - **Single instance.** Locks and the rate limiter are per process; the BFF is not
   meant to run with multiple replicas.
 - **Fail closed:** if the BFF is down, `forward_auth` blocks the web UI's core
@@ -174,8 +212,9 @@ its own "IP". The account lockout is not affected by this.
       `X-Forwarded-For` set to `{client_ip}` for the BFF.
 - [ ] The bootstrap admin password comes from a secret file, is not committed,
       and the bootstrap variables are removed after the first start.
-- [ ] Regular users get accounts only if they may read core settings (see above);
-      `library_write` only where needed.
+- [ ] The core's own web login (`frontend.web_auth_enabled`) stays off: behind
+      the gate the core sees requests without a core session and would answer 401.
+- [ ] `library_write` only where needed.
 - [ ] `data/bff/` is backed up (SQLite in WAL mode: use `VACUUM INTO` or stop the
       BFF, a plain file copy can be incomplete).
 - [ ] An MQTT broker, if used, has its own authentication.
