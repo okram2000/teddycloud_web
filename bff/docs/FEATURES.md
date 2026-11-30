@@ -106,10 +106,10 @@ change the content assignment and the model of their own Tonies.
 
 ## Custom Tonie models and image gallery
 
-**Tonies → Custom models** (admin only) is a real editor for `tonies.custom.json`, instead
-of copying JSON fragments by hand: list, search, create, edit and delete models, each with
-artist, title, tracks, language, audio IDs and hashes, and a picture. Changes are written
-atomically and the core reloads its catalog right away.
+**Tonies → Custom models** (admin only) is an editor for `tonies.custom.json` through the
+BFF: list, search, create, edit and delete models, each with artist, title, tracks, language,
+audio IDs and hashes, and a picture. Changes are written atomically and the core reloads its
+catalog right away. Upstream's own custom model editor stays available for admins next to it.
 
 Below the table, the **image gallery** shows all uploaded images in `custom_img/`, with how
 often each one is used. Images that are still in use can't be deleted.
@@ -119,7 +119,8 @@ often each one is used. Images that are still in use can't be deleted.
 ## Song metadata, covers and tonies-json YAML
 
 A TAF file has no title of its own. In the **Library**, admins can open the metadata dialog of
-a file (pencil icon) and set title, artist, album, track list, language, category and a
+a file (tags icon, "Edit catalog entry"; the pencil next to it is upstream's own TAF
+metadata editor) and set title, artist, album, track list, language, category and a
 cover. The audio file is not modified. The BFF stores the data as a catalog entry that
 applies to every copy of this content, and any change can be reset.
 

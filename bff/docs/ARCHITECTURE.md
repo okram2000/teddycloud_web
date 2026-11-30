@@ -313,8 +313,9 @@ Pass-through uploads are limited by `BFF_MAX_UPLOAD_BYTES` (2 GiB) and
 **Custom models** (`/api/v2/custom-tonies`, admin writes, everyone reads) are entries in
 `tonies.custom.json`, validated with Zod and written through the store described in
 section 3. `POST /api/v2/custom-tonies:batch` creates or upserts many entries with a single
-write and a single reload, all or nothing. This replaces the copy-paste workflow of the
-upstream custom JSON editor.
+write and a single reload, all or nothing. Upstream's own custom model editor
+(`/tonies/customeditor`) writes the same file through the core; behind the BFF only admins
+may use it.
 
 **Images** live in `custom_img/` and are referenced as `/custom_img/<file>` in an entry's
 `pic` field (`lib/image-upload.ts`):
@@ -360,8 +361,15 @@ entries (`lib/catalog.ts`, `routes/catalog.ts`):
 |---|---|---|
 | BFF base URL | `src/bff/bffApi.ts` | `VITE_APP_TEDDYCLOUD_BFF_URL`, read at build time; requests use `credentials: "include"` and emit an unauthorized event on 401 |
 | Feature detection | `src/bff/BffContext.tsx` | Calls `GET /api/info` once on start; `available` and `info.features` (`auth`, `owners`, `boxes`, `catalog`, `customTonies`, `libraryOwnership`, ...) decide which views appear |
-| Login state | `src/bff/AuthContext.tsx`, `src/components/bff/auth/AuthGate.tsx` | If `features.auth` is set, the whole UI sits behind the login page; `AuthGate` wraps the core data provider so no core request is sent without a session |
+| Login state | `src/bff/BffAuthContext.tsx`, `src/components/bff/auth/BffAuthGate.tsx` | If `features.auth` is set, the whole UI sits behind the BFF login page; `BffAuthGate` wraps upstream's `AuthProvider` and the core data provider so no core request is sent without a session |
 | BFF views | `src/components/bff/`, `src/pages/settings/UsersPage.tsx`, `src/pages/tonies/CustomModelsPage.tsx`, `src/pages/tonies/OwnershipEventsPage.tsx` | Users, owners, shares, notices, notes, categories, names, catalog editors, custom models, image gallery, library delete dialog |
+
+**Upstream's core web login** (`src/provider/AuthProvider.tsx`) stays in place inside the
+BFF gate. It starts after the BFF login. A user gets 403 for the core's `/api/auth/status`
+from the gate, so the UI does not wait for a core login status while a BFF session is
+active. When the core API client reports a login 401 (`teddycloud-auth-required`), the BFF
+context checks its own session again: if it is gone, the BFF login page comes back,
+otherwise upstream's handling applies.
 
 **Graceful degradation:** if `VITE_APP_TEDDYCLOUD_BFF_URL` is empty (the default) or
 `/api/info` does not answer, `available` is false, all BFF sections are hidden, there is no
