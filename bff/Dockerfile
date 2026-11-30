@@ -16,7 +16,7 @@ ENV NODE_ENV=production \
     BFF_CUSTOM_IMG_DIR=/data/custom_img
 
 COPY --from=deps /app/node_modules ./node_modules
-COPY package.json bun.lock tsconfig.json ./
+COPY package.json bun.lock tsconfig.json LICENSE ./
 COPY src ./src
 
 # Reason: run unprivileged. The image's "bun" user has uid/gid 1000; the mounted
