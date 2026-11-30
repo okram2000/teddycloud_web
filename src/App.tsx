@@ -10,6 +10,8 @@ import { StyledHeader } from "./components/common/header/StyledHeader";
 import { AudioProvider } from "./provider/AudioProvider";
 import { AuthProvider, useAuth } from "./provider/AuthProvider";
 import { TeddyCloudProvider } from "./provider/TeddyCloudProvider";
+import { BffProvider } from "./bff/BffContext";
+import { BffAuthProvider } from "./bff/BffAuthContext";
 
 import { Error404Page } from "./pages/Error404Page";
 import { ChangelogPage } from "./pages/community/ChangelogPage";
@@ -170,9 +172,18 @@ function App() {
             <StyledThemeProvider>
                 {effectiveThemeMode === "matrix" && <MatrixRain />}
                 <Router basename={withBase("/web")}>
-                    <AuthProvider>
-                        <AuthenticatedApp themeSwitch={themeSwitchIcon} themeMode={themeMode} />
-                    </AuthProvider>
+                    {/* Optional BFF sidecar: without VITE_APP_TEDDYCLOUD_BFF_URL these
+                        providers are pass-throughs. */}
+                    <BffProvider>
+                        <BffAuthProvider>
+                            <AuthProvider>
+                                <AuthenticatedApp
+                                    themeSwitch={themeSwitchIcon}
+                                    themeMode={themeMode}
+                                />
+                            </AuthProvider>
+                        </BffAuthProvider>
+                    </BffProvider>
                 </Router>
             </StyledThemeProvider>
         </ConfigProvider>

@@ -28,6 +28,16 @@ export interface ApiUploadCertPostRequest {
 }
 
 /**
+ * Appends the overlay, with "&" if the path already has a query.
+ * Reason: this used to produce e.g. /api/getTagInfo?ruid=X?overlay=Y; the core only
+ * parsed the RUID correctly by accident, and the optional BFF sidecar rejects it.
+ */
+const withOverlay = (path: string, overlay?: String): string =>
+    overlay
+        ? `${path}${path.includes("?") ? "&" : "?"}overlay=${encodeURIComponent(String(overlay))}`
+        : path;
+
+/**
  *
  */
 export class TeddyCloudApi extends runtime.BaseAPI {
@@ -572,7 +582,7 @@ export class TeddyCloudApi extends runtime.BaseAPI {
 
         const response = await this.request(
             {
-                path: `${apiPath}${overlay ? "?overlay=" + overlay : ""}`,
+                path: withOverlay(apiPath, overlay),
                 method: "GET",
                 headers: headerParameters,
                 query: queryParameters,
@@ -684,7 +694,7 @@ export class TeddyCloudApi extends runtime.BaseAPI {
         try {
             const response = await this.request(
                 {
-                    path: `${path}${overlay ? "?overlay=" + overlay : ""}`,
+                    path: withOverlay(path, overlay),
                     method: "POST",
                     headers: headerParameters,
                     body: stringToBlob(body?.toString() || ""),
