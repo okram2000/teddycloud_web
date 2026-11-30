@@ -140,6 +140,29 @@ const CORE_ROUTES: [string, string, Expect][] = [
     ["GET", "/api/settings/get/internal.ip?overlay=AA11", { ...adminOnly, owner: 200 }],
     ["GET", "/api/settings/get/internal.ip?overlay=BB22", { ...adminOnly, foreign: 200 }],
     ["GET", "/api/settings/get/internal.ip", adminOnly],
+    // box card status (develop web): own box only, never without overlay
+    ...[
+        "internal.online",
+        "internal.last_connection",
+        "internal.last_ruid",
+        "internal.last_ruid_time",
+        "internal.boxCertStatus",
+        "internal.toniebox_firmware.boxIC",
+        "boxVersion",
+        "toniebox.api_access",
+    ].flatMap((key): [string, string, Expect][] => [
+        ["GET", `/api/settings/get/${key}?overlay=AA11`, { ...adminOnly, owner: 200 }],
+        ["GET", `/api/settings/get/${key}?overlay=BB22`, { ...adminOnly, foreign: 200 }],
+        ["GET", `/api/settings/get/${key}`, adminOnly],
+    ]),
+    ["GET", "/api/settings/get/internal.security_mit.incident", loggedIn],
+    // content directory: default (no overlay) for everyone, per box only for its owner
+    ["GET", "/api/settings/get/core.contentdir", loggedIn],
+    ["GET", "/api/settings/get/core.contentdir?overlay=AA11", { ...loggedIn, foreign: 403, uploader: 403 }],
+    // credential-like keys stay admin only, even with an own overlay
+    ["GET", "/api/settings/get/mqtt.password?overlay=AA11", adminOnly],
+    ["GET", "/api/settings/get/core.client_cert.data.key?overlay=AA11", adminOnly],
+    ["GET", "/api/settings/get/cloud.token?overlay=AA11", adminOnly],
     ["POST", "/api/settings/get/cloud.enabled", adminOnly],
     // core web login: status/logout for every user, everything else admin only
     ["GET", "/api/auth/status", loggedIn],

@@ -177,18 +177,42 @@ export const USER_SETTINGS: ReadonlySet<string> = new Set([
     "encode.use_frontend",
     "encode.bitrate",
     "debug.web.pcm_encode_console_url",
-    // last IP of a box - only with the user's own box as overlay
+    // security notice in the header (global, status only)
+    "internal.security_mit.incident",
+    // box card status of one's own box - only with the user's own box as overlay
     "internal.ip",
+    "internal.online",
+    "internal.last_connection",
+    "internal.last_ruid",
+    "internal.last_ruid_time",
+    "internal.boxCertStatus",
+    "internal.toniebox_firmware.boxIC",
+    "boxVersion",
+    "toniebox.api_access",
+    // content directory: globally (default dir, a folder name) and per own box
+    "core.contentdir",
 ]);
 
 /**
  * Never for users, even if someone adds such a key to USER_SETTINGS by
  * mistake: credentials and key material (mqtt.password, core.*.data.key, ...).
  */
-const SECRET_SETTING = /pass|secret|token|key|cert|credential|auth/i;
+// Reason: matches key material by segment (".key", "_key", ".data.", "cert.")
+// so status keys such as internal.boxCertStatus stay possible.
+const SECRET_SETTING = /pass|secret|token|credential|auth|private|(^|[._])(key|cert|certs|data)([._]|$)|_key\b/i;
 
 /** Settings that belong to one box: only with the user's own box as overlay. */
-const BOX_SETTINGS: ReadonlySet<string> = new Set(["internal.ip"]);
+const BOX_SETTINGS: ReadonlySet<string> = new Set([
+    "internal.ip",
+    "internal.online",
+    "internal.last_connection",
+    "internal.last_ruid",
+    "internal.last_ruid_time",
+    "internal.boxCertStatus",
+    "internal.toniebox_firmware.boxIC",
+    "boxVersion",
+    "toniebox.api_access",
+]);
 
 /** Whether a user (non-admin) may read this core setting. */
 export const isUserSetting = (key: string): boolean => USER_SETTINGS.has(key) && !SECRET_SETTING.test(key);
