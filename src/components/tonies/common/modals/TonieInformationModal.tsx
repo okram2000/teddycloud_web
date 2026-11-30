@@ -19,6 +19,9 @@ import { TafDownloadPanel, buildTafDownloadTracks } from "./TafTrackDownloadModa
 import { toSameOriginUrl } from "../../../../utils/downloads/tafDownload";
 import { sanitizeDownloadName } from "../../../../utils/files/sanitizeDownloadName";
 import { withBase } from "../../../../utils/basePath";
+import { TonieNotes } from "../../../bff/TonieNotes";
+import { TonieCategoryChips } from "../../../bff/TonieCategoryChips";
+import { TonieOwnerTag } from "../../../bff/TonieOwnerTag";
 
 const api = new TeddyCloudApi(defaultAPIConfig());
 
@@ -438,6 +441,17 @@ const TonieInformationModal: React.FC<InformationModalProps> = ({
                     ) : (
                         <></>
                     )}
+                    {/* BFF sidecar: owner, categories and notes - deliberately read-only
+                        here. Editing happens in the tonie's edit dialog
+                        (TonieCard -> EditTonieModal). They render nothing
+                        if the sidecar is not running. */}
+                    {"ruid" in tonieCardOrTAFRecord && tonieCardOrTAFRecord.ruid ? (
+                        <>
+                            <TonieOwnerTag tonieUid={tonieCardOrTAFRecord.ruid} />
+                            <TonieCategoryChips tonieUid={tonieCardOrTAFRecord.ruid} />
+                            <TonieNotes tonieUid={tonieCardOrTAFRecord.ruid} />
+                        </>
+                    ) : null}
                 </div>
             </Modal>
             {confirmHideTonieModal}

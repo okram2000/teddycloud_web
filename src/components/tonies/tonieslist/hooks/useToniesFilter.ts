@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { languageOptions } from "../../../common/icons/LanguageFlagIcon";
 import type { TonieCardProps } from "../../../../types/tonieTypes";
@@ -684,6 +684,34 @@ export function useToniesFilter(params: UseToniesFilterParams) {
     };
 
     const getCustomFilterCompletions = (input: string) => getCustomFilterCompletionsInternal(input);
+
+    /**
+     * Identity of the passed-in set of cards.
+     *
+     * Deliberately based on the RUIDs instead of the array reference: a change to
+     * a single card (e.g. after saving in the edit dialog) is applied by
+     * ToniesList directly in `filteredTonies` - that should not run the filter
+     * over everything again.
+     */
+    const tonieCardsKey = useMemo(
+        () => tonieCards.map((tonie) => tonie.ruid).join(","),
+        [tonieCards],
+    );
+    const skipInitialSync = useRef(true);
+
+    // Reason: the overview may pass in prefiltered cards (the optional BFF filters
+    // for owner and category sit outside this list). Without this sync
+    // `filteredTonies` would keep its previous state and the filter would only
+    // take effect after an extra click on "Apply filter". The initial set is
+    // already in `filteredTonies`, so the first run is skipped.
+    useEffect(() => {
+        if (skipInitialSync.current) {
+            skipInitialSync.current = false;
+            return;
+        }
+        applyFiltersInternal();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [tonieCardsKey]);
 
     const resetFilters = () => {
         setState((prev) => ({

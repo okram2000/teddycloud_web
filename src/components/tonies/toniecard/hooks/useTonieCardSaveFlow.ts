@@ -29,6 +29,11 @@ type UseTonieCardSaveFlowParams = {
     ) => void;
     handleNoCloudClick: () => Promise<void>;
     handleLiveClick: () => Promise<void>;
+    /**
+     * Optional additional save step after the core changes went through, e.g. the
+     * sections of the optional BFF sidecar. If it throws, the dialog stays open.
+     */
+    saveExtraChanges?: () => Promise<void>;
 };
 
 const notifySuccess = (
@@ -114,6 +119,7 @@ export const useTonieCardSaveFlow = ({
     addNotification,
     handleNoCloudClick,
     handleLiveClick,
+    saveExtraChanges,
 }: UseTonieCardSaveFlowParams) => {
     const handleModelSave = async () => {
         try {
@@ -249,6 +255,24 @@ export const useTonieCardSaveFlow = ({
         } catch {
             await fetchUpdatedTonieCard();
             return;
+        }
+
+        if (saveExtraChanges) {
+            // Reason: the extra step is optional (BFF sidecar). If it fails, the dialog
+            // stays open, but the core changes have already gone through.
+            try {
+                await saveExtraChanges();
+            } catch (error) {
+                notifyError(
+                    addNotification,
+                    t,
+                    t("bff.errors.saveFailedTitle"),
+                    t("bff.errors.saveFailedDetails"),
+                    error,
+                );
+                await fetchUpdatedTonieCard();
+                return;
+            }
         }
 
         setIsEditModalOpen(false);

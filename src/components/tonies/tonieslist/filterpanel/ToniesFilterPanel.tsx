@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Button, Card, Collapse, Dropdown, Input, Select, Switch, Tooltip, theme } from "antd";
 import {
+    ClearOutlined,
     DeleteOutlined,
     FilterOutlined,
     QuestionCircleOutlined,
@@ -33,6 +34,11 @@ export interface ToniesFilterPanelProps {
     showFilter: boolean;
     collapsed: boolean;
     setCollapsed: (collapsed: boolean) => void;
+    /**
+     * Is a filter set outside this panel (optional BFF owner and category
+     * filters)? Shows an always visible "Reset all filters" button then.
+     */
+    externalFiltersActive?: boolean;
 }
 
 export const ToniesFilterPanel: React.FC<ToniesFilterPanelProps> = ({
@@ -45,6 +51,7 @@ export const ToniesFilterPanel: React.FC<ToniesFilterPanelProps> = ({
     showFilter,
     collapsed,
     setCollapsed,
+    externalFiltersActive = false,
 }) => {
     const { t } = useTranslation();
     const { token } = useToken();
@@ -489,6 +496,16 @@ export const ToniesFilterPanel: React.FC<ToniesFilterPanelProps> = ({
                     marginBottom: 8,
                 }}
             >
+                {/*
+                 * Reason: the reset in the expanded panel alone is not enough - the
+                 * owner and category filters sit above the list while the panel is
+                 * collapsed. Hence here, always visible while such a filter is set.
+                 */}
+                {externalFiltersActive && (
+                    <Button size="small" icon={<ClearOutlined />} onClick={() => resetFilters()}>
+                        {t("tonies.tonies.filterBar.resetAllFilters")}
+                    </Button>
+                )}
                 <Button
                     size="small"
                     icon={<QuestionCircleOutlined />}

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Card, Checkbox, Tooltip, Typography, theme } from "antd";
 import {
@@ -35,6 +35,11 @@ import { useTonieCardSaveFlow } from "./hooks/useTonieCardSaveFlow";
 import { TooltipInfo, ValidateStatus } from "../../../types/tonieCardTypes";
 import { backendUrl } from "../../../utils/basePath";
 import { locateModelAudioInLibrary } from "../../../utils/teddycloud/modelAudioResolution";
+import { TonieBffEditSection } from "../../bff/TonieBffEditSection";
+import { TonieOwnerTag } from "../../bff/TonieOwnerTag";
+import { useBff } from "../../../bff/BffContext";
+import { useTonieNames } from "../../../bff/tonieNames";
+import type { BffEditorHandle } from "../../bff/bffEditorTypes";
 
 const api = new TeddyCloudApi(defaultAPIConfig());
 
@@ -76,6 +81,11 @@ export const TonieCard: React.FC<{
         toniesCloudAvailable,
     } = useTeddyCloud();
     const { playAudio } = useAudioContext();
+    // Optional BFF sidecar: without it, nothing below changes the card.
+    const { available: bffAvailable, info: bffInfo } = useBff();
+    const tonieNames = useTonieNames(bffAvailable && bffInfo?.features.tonieNames === true);
+    // Custom name (BFF) takes precedence over the model name.
+    const customName = tonieNames.get(tonieCard.ruid.toLowerCase());
 
     const [isCreateModelModalOpen, setIsCreateModelModalOpen] = useState(false);
     const [isEditModelModalOpen, setIsEditModelModalOpen] = useState(false);
@@ -137,6 +147,17 @@ export const TonieCard: React.FC<{
         setTempSelectedSource(tonieCard.source || "");
     }, [tonieCard.source]);
 
+    // BFF sidecar: owner, categories, notes etc. are only written with the dialog's
+    // save button, hence the handle plus a separate "pending" state.
+    const bffEditRef = useRef<BffEditorHandle>(null);
+    const [bffDirty, setBffDirty] = useState(false);
+
+    // Reason: the edit dialog is unmounted when closed, so its sections cannot
+    // report "nothing pending" anymore.
+    useEffect(() => {
+        if (!isEditModalOpen) setBffDirty(false);
+    }, [isEditModalOpen]);
+
     const [inputValidationModel, setInputValidationModel] = useState<{
         validateStatus: ValidateStatus;
         help: string;
@@ -194,7 +215,8 @@ export const TonieCard: React.FC<{
 
     const hasPendingChanges =
         selectedSource !== (tonieCard.source || "") ||
-        selectedModel !== (tonieCard.tonieInfo.model || "");
+        selectedModel !== (tonieCard.tonieInfo.model || "") ||
+        bffDirty;
 
     // ------------------------
     // API helper
@@ -295,6 +317,11 @@ export const TonieCard: React.FC<{
         addNotification,
         handleNoCloudClick,
         handleLiveClick,
+        saveExtraChanges: bffAvailable
+            ? async () => {
+                  await bffEditRef.current?.save();
+              }
+            : undefined,
     });
 
     // ------------------------
@@ -580,6 +607,8 @@ export const TonieCard: React.FC<{
             <Card
                 hoverable={false}
                 key={tonieCard.ruid}
+                // For the E2E tests of the BFF sidecar: find cards unambiguously.
+                data-ruid={tonieCard.ruid}
                 size="small"
                 style={{
                     background: selected ? token.colorBgTextHover : token.colorBgContainerDisabled,
@@ -593,11 +622,17 @@ export const TonieCard: React.FC<{
                 title={
                     <div style={{ display: "flex", justifyContent: "space-between" }}>
                         <div style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
-                            {tonieCard.tonieInfo.series
-                                ? tonieCard.tonieInfo.series
-                                : tonieCard.tonieInfo.model
-                                  ? tonieCard.tonieInfo.model
-                                  : t("tonies.unsetTonie")}
+                            {customName ? (
+                                <span data-testid="tonie-custom-name" title={modelTitle}>
+                                    {customName}
+                                </span>
+                            ) : tonieCard.tonieInfo.series ? (
+                                tonieCard.tonieInfo.series
+                            ) : tonieCard.tonieInfo.model ? (
+                                tonieCard.tonieInfo.model
+                            ) : (
+                                t("tonies.unsetTonie")
+                            )}
                         </div>
                         <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
                             {(verifiedTonieCard ?? tonieCard).corrupt ? (
@@ -687,7 +722,18 @@ export const TonieCard: React.FC<{
             >
                 <Meta
                     title={tonieCard.tonieInfo.episode || tonieCard.uid}
-                    description={tonieCard.tonieInfo.episode ? tonieCard.uid : undefined}
+                    description={
+                        bffAvailable ? (
+                            <>
+                                {tonieCard.tonieInfo.episode ? <div>{tonieCard.uid}</div> : null}
+                                {/* BFF sidecar: who owns the tonie? Hides itself
+                                    if nobody is assigned. */}
+                                <TonieOwnerTag tonieUid={tonieCard.ruid} variant="compact" />
+                            </>
+                        ) : tonieCard.tonieInfo.episode ? (
+                            tonieCard.uid
+                        ) : undefined
+                    }
                 />
             </Card>
 
@@ -802,6 +848,18 @@ export const TonieCard: React.FC<{
                             series ? `[${m}] ${series}${episode ? ` - ${episode}` : ""}` : `[${m}]`,
                         );
                     }}
+                    bffSection={
+                        bffAvailable ? (
+                            <TonieBffEditSection
+                                ref={bffEditRef}
+                                tonieUid={tonieCard.ruid}
+                                open={isEditModalOpen}
+                                onDirtyChange={setBffDirty}
+                                currentPicture={tonieCard.tonieInfo.picture}
+                                modelName={modelTitle}
+                            />
+                        ) : undefined
+                    }
                 />
             )}
 

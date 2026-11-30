@@ -39,6 +39,14 @@ export const ToniesList: React.FC<{
     defaultLanguage?: string;
     noLastRuid?: boolean;
     onToniesCardUpdate?: (updatedTonieCard: TonieCardProps) => void;
+    /**
+     * Filters that sit *outside* this list (optional BFF owner and category
+     * filters): whether one is currently set and how to clear them. Reason:
+     * "Reset filters" should be a way back to the full list and not leave half
+     * of the preselection in place.
+     */
+    externalFiltersActive?: boolean;
+    onResetExternalFilters?: () => void;
 }> = ({
     tonieCards,
     showFilter,
@@ -48,6 +56,8 @@ export const ToniesList: React.FC<{
     defaultLanguage = "",
     noLastRuid = false,
     onToniesCardUpdate,
+    externalFiltersActive = false,
+    onResetExternalFilters,
 }) => {
     const { t } = useTranslation();
     const location = useLocation();
@@ -336,6 +346,9 @@ export const ToniesList: React.FC<{
 
     const handleResetFilters = () => {
         filterActions.resetFilters();
+        // Reason: one reset that clears everything - the panel *and* the
+        // overview filters. Two separate buttons would contradict each other.
+        onResetExternalFilters?.();
         const urlWithoutParams = window.location.pathname;
         window.history.pushState({}, "", urlWithoutParams);
         location.search = "";
@@ -552,6 +565,7 @@ export const ToniesList: React.FC<{
                 showFilter={showFilter}
                 collapsed={collapsed}
                 setCollapsed={setCollapsed}
+                externalFiltersActive={externalFiltersActive}
             />
             <div className="selectionPanel">
                 <div

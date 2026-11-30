@@ -84,6 +84,13 @@ interface EditTonieModalProps {
     // Model of the selected audio (resolved by the backend)
     audioModel?: string;
     onSetModelFromAudio?: () => void;
+
+    /**
+     * Additional sections from the optional BFF sidecar (owner, categories, notes, ...).
+     * As a slot, so this dialog stays purely presentational and does not need
+     * to know anything about the sidecar.
+     */
+    bffSection?: React.ReactNode;
 }
 
 export const EditTonieModal: React.FC<EditTonieModalProps> = ({
@@ -120,6 +127,7 @@ export const EditTonieModal: React.FC<EditTonieModalProps> = ({
     audioInfoTooltip,
     audioModel,
     onSetModelFromAudio,
+    bffSection,
 }) => {
     const { t } = useTranslation();
     const { token } = useToken();
@@ -473,6 +481,8 @@ export const EditTonieModal: React.FC<EditTonieModalProps> = ({
                     </Form.Item>
                 )}
             </div>
+
+            {bffSection}
         </Modal>
     );
 };
