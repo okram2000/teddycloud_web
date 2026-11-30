@@ -117,7 +117,7 @@ Below the table, the **image gallery** shows all uploaded images in `custom_img/
 often each one is used. Uploads are checked (type, content, size, 16 to 4096 pixels per side)
 and then stored through the core. Images that are still in use can't be deleted.
 
-![Model gallery with custom models and images](img/custom-models.png)
+![Model gallery with custom models and images](img/model-gallery.png)
 
 ## Song metadata, covers and tonies-json YAML
 

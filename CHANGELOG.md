@@ -12,7 +12,7 @@ not an upstream release. See [bff/docs/FEATURES.md](https://github.com/okram2000
 - bff: custom Tonie models (`tonies.custom.json`) with an image gallery, batch endpoint
 - bff: song metadata, covers and Tonie images as resettable catalog overrides; YAML export for tonies-json
 - bff: library uploads with uploader tracking; users delete their own uploads, with a warning when Tonies use the file
-- gui: login page, user management, "My tonies", owner and category filters, edit dialog sections, custom models page, assignment notices page, box owner panel and owner box settings
+- gui: login page, user management, "My tonies", owner and category filters, edit dialog sections, model gallery page, assignment notices page, box owner panel and owner box settings
 - gui: all new texts in English and German; without `VITE_APP_TEDDYCLOUD_BFF_URL` the UI behaves like upstream
 - docs: architecture, features, security and testing guides in `bff/docs/`
 

@@ -381,7 +381,7 @@ entries (`lib/catalog.ts`, `routes/catalog.ts`):
 | BFF base URL | `src/bff/bffApi.ts` | `VITE_APP_TEDDYCLOUD_BFF_URL`, read at build time; requests use `credentials: "include"` and emit an unauthorized event on 401 |
 | Feature detection | `src/bff/BffContext.tsx` | Calls `GET /api/info` once on start; `available` and `info.features` (`auth`, `owners`, `boxes`, `catalog`, `customTonies`, `libraryOwnership`, ...) decide which views appear |
 | Login state | `src/bff/BffAuthContext.tsx`, `src/components/bff/auth/BffAuthGate.tsx` | If `features.auth` is set, the whole UI sits behind the BFF login page; `BffAuthGate` wraps upstream's `AuthProvider` and the core data provider so no core request is sent without a session |
-| BFF views | `src/components/bff/`, `src/pages/settings/UsersPage.tsx`, `src/pages/tonies/CustomModelsPage.tsx`, `src/pages/tonies/OwnershipEventsPage.tsx` | Users, owners, shares, notices, notes, categories, names, catalog editors, custom models, image gallery, library delete dialog |
+| BFF views | `src/components/bff/`, `src/pages/settings/UsersPage.tsx`, `src/pages/tonies/ModelGalleryPage.tsx`, `src/pages/tonies/OwnershipEventsPage.tsx` | Users, owners, shares, notices, notes, categories, names, catalog editors, model gallery (custom models and images), library delete dialog |
 
 **Upstream's core web login** (`src/provider/AuthProvider.tsx`) stays in place inside the
 BFF gate. It starts after the BFF login. A user gets 403 for the core's `/api/auth/status`
