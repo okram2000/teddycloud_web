@@ -16,6 +16,7 @@ import type { BffEditorHandle } from "./bffEditorTypes";
 import { TonieCategoryEditor } from "./TonieCategoryEditor";
 import { TonieNotesEditor } from "./TonieNotesEditor";
 import { TonieOwnerEditor } from "./TonieOwnerEditor";
+import { TonieImageEditor } from "./catalog/TonieImageEditor";
 import { TonieNameEditor } from "./TonieNameEditor";
 import { TonieSharesEditor } from "./TonieSharesEditor";
 import { TonieOwnerTag } from "./TonieOwnerTag";
@@ -42,14 +43,19 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
         const ownerRef = useRef<BffEditorHandle>(null);
         const categoryRef = useRef<BffEditorHandle>(null);
         const notesRef = useRef<BffEditorHandle>(null);
+        const imageRef = useRef<BffEditorHandle>(null);
         const nameRef = useRef<BffEditorHandle>(null);
         const sharesRef = useRef<BffEditorHandle>(null);
 
         const [ownerDirty, setOwnerDirty] = useState(false);
         const [categoriesDirty, setCategoriesDirty] = useState(false);
         const [notesDirty, setNotesDirty] = useState(false);
+        const [imageDirty, setImageDirty] = useState(false);
         const [nameDirty, setNameDirty] = useState(false);
         const [sharesDirty, setSharesDirty] = useState(false);
+        // A user only sees own tonies here; their image applies only to this
+        // tag, the admin's applies to all tonies of the model (BFF catalog.ts).
+        const canEditImage = info?.features.catalog === true;
         const canEditName = info?.features.tonieNames === true;
 
         useEffect(() => {
@@ -57,6 +63,7 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
                 ownerDirty ||
                     categoriesDirty ||
                     notesDirty ||
+                    imageDirty ||
                     nameDirty ||
                     sharesDirty,
             );
@@ -64,6 +71,7 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
             ownerDirty,
             categoriesDirty,
             notesDirty,
+            imageDirty,
             nameDirty,
             sharesDirty,
             onDirtyChange,
@@ -76,6 +84,7 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
             setOwnerDirty(false);
             setCategoriesDirty(false);
             setNotesDirty(false);
+            setImageDirty(false);
             setNameDirty(false);
             setSharesDirty(false);
         }, [open]);
@@ -89,6 +98,7 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
                     await sharesRef.current?.save();
                     await categoryRef.current?.save();
                     await notesRef.current?.save();
+                    await imageRef.current?.save();
                 },
             }),
             [],
@@ -100,6 +110,7 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
             [],
         );
         const handleNotesDirty = useCallback((dirty: boolean) => setNotesDirty(dirty), []);
+        const handleImageDirty = useCallback((dirty: boolean) => setImageDirty(dirty), []);
         const handleNameDirty = useCallback((dirty: boolean) => setNameDirty(dirty), []);
         const handleSharesDirty = useCallback((dirty: boolean) => setSharesDirty(dirty), []);
 
@@ -168,6 +179,22 @@ export const TonieBffEditSection = forwardRef<BffEditorHandle, TonieBffEditSecti
                     open={open}
                     onDirtyChange={handleNotesDirty}
                 />
+
+                {canEditImage && (
+                    <>
+                        <Divider orientation="horizontal" titlePlacement="left">
+                            {t("bff.catalog.tonieImage")}
+                        </Divider>
+                        <TonieImageEditor
+                            ref={imageRef}
+                            tonieUid={tonieUid}
+                            open={open}
+                            currentPicture={currentPicture}
+                            perTag={!isAdmin}
+                            onDirtyChange={handleImageDirty}
+                        />
+                    </>
+                )}
             </>
         );
     },

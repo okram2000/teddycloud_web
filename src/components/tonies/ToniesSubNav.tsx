@@ -14,6 +14,7 @@ import {
     PlayCircleOutlined,
     ExportOutlined,
     NotificationOutlined,
+    AppstoreOutlined,
 } from "@ant-design/icons";
 import i18n from "../../i18n";
 
@@ -200,6 +201,28 @@ export const ToniesSubNav = () => {
                       },
                       icon: React.createElement(UserAddOutlined),
                       title: t("tonies.customToniesEditorJsonEntry"),
+                  },
+              ]
+            : []),
+        // BFF custom models page with the image gallery (admin only).
+        ...(isAdmin && bffInfo?.features.customTonies === true
+            ? [
+                  {
+                      key: "custom-models",
+                      label: (
+                          <Link
+                              to="/tonies/custom-models"
+                              id="nav-custom-models"
+                              onClick={() => {
+                                  setNavOpen(false);
+                                  setSubNavOpen(false);
+                              }}
+                          >
+                              {t("bff.customModels.navigationTitle")}
+                          </Link>
+                      ),
+                      icon: React.createElement(AppstoreOutlined),
+                      title: t("bff.customModels.navigationTitle"),
                   },
               ]
             : []),

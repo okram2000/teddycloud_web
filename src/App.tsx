@@ -62,6 +62,7 @@ import { TeddyStudioPage } from "./pages/tonies/TeddyStudioPage";
 import { ToniesPage } from "./pages/tonies/ToniesPage";
 import { CustomTonieCreatorPage } from "./pages/tonies/CustomTonieCreatorPage";
 import { OwnershipEventsPage } from "./pages/tonies/OwnershipEventsPage";
+import { CustomModelsPage } from "./pages/tonies/CustomModelsPage";
 
 import "./styles/matrix/matrix.css";
 import { matrixAlgorithm } from "./styles/matrix/matrixAlgorithm";
@@ -291,6 +292,10 @@ function AuthenticatedApp({
                                 <Route
                                     path="/tonies/assignments"
                                     element={<OwnershipEventsPage />}
+                                />
+                                <Route
+                                    path="/tonies/custom-models"
+                                    element={<CustomModelsPage />}
                                 />
                                 <Route
                                     path="/tonies/customimages"

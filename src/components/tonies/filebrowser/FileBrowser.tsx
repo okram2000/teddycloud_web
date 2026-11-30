@@ -16,7 +16,9 @@ import { useTranslation } from "react-i18next";
 
 import TeddyAudioPlaylistEditor from "./modals/TeddyAudioPlaylistEditorModal";
 import TonieInformationModal from "../common/modals/TonieInformationModal";
+import { SongMetadataModal } from "../../bff/catalog/SongMetadataModal";
 import { useBffAuth } from "../../../bff/BffAuthContext";
+import { useBff } from "../../../bff/BffContext";
 import {
     TafTrackDownloadModal,
     buildTafDownloadTracks,
@@ -87,8 +89,12 @@ export const FileBrowser: React.FC<{
     const { playAudio } = useAudioContext();
     const { token } = useToken();
 
-    // Optional BFF sidecar: without it, isAdmin is true.
+    // Optional BFF sidecar: without it, isAdmin is true and no feature flag is set.
     const { isAdmin } = useBffAuth();
+    const { info: bffInfo } = useBff();
+    const canEditCatalog = isAdmin && bffInfo?.features.catalog === true;
+    // TAF catalog entry in the BFF (admin only, see SongMetadataModal)
+    const [songRecord, setSongRecord] = useState<Record | null>(null);
 
     const [currentFile, setCurrentFile] = useState<string>("");
     const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
@@ -482,6 +488,7 @@ export const FileBrowser: React.FC<{
         handleEditTapClick: openEditTap,
         // Reason: behind the BFF only admins write tonies.custom.json (ADR 0002).
         handleEditTafMetaDataClick: isAdmin ? openTafMetaEditor : undefined,
+        handleEditCatalogEntryClick: canEditCatalog ? setSongRecord : undefined,
         showRenameDialog,
         showMoveDialog,
         showDeleteConfirmDialog,
@@ -499,6 +506,22 @@ export const FileBrowser: React.FC<{
 
     return (
         <>
+            {songRecord !== null && (
+                <SongMetadataModal
+                    open
+                    fileName={songRecord.name}
+                    audioId={songRecord.tafHeader.audioId}
+                    hash={String(songRecord.tafHeader.sha1Hash)}
+                    tonieInfo={songRecord.tonieInfo}
+                    size={songRecord.tafHeader.size}
+                    tracks={songRecord.tafHeader.trackSeconds?.length}
+                    onClose={() => setSongRecord(null)}
+                    onSaved={() => {
+                        setSongRecord(null);
+                        setRebuildList((value) => !value);
+                    }}
+                />
+            )}
             <DeleteFilesModal
                 special={special}
                 overlay={overlay}

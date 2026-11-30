@@ -15,6 +15,7 @@ import {
     CheckCircleOutlined,
     SwapOutlined,
     ClockCircleOutlined,
+    TagsOutlined,
 } from "@ant-design/icons";
 
 import { IMAGE_EXTENSIONS } from "../../../../constants/fileTypes";
@@ -72,6 +73,8 @@ export interface CreateColumnsOptions {
     migrateContent2Lib?: (ruid: string, libroot: boolean, overlay?: string) => void;
     handleEditTapClick?: (fullPath: string) => void;
     handleEditTafMetaDataClick?: (path: string, record: Record) => void;
+    /** Optional BFF sidecar: catalog entry of a TAF (metadata, cover, reset, YAML). */
+    handleEditCatalogEntryClick?: (record: Record) => void;
     showRenameDialog?: (fileName: string) => void;
     showMoveDialog?: (fileName: string) => void;
     showDeleteConfirmDialog?: (fileName: string, fullPath: string, query: string) => void;
@@ -109,6 +112,7 @@ export const createColumns = (options: CreateColumnsOptions): any[] => {
         migrateContent2Lib,
         handleEditTapClick,
         handleEditTafMetaDataClick,
+        handleEditCatalogEntryClick,
         showRenameDialog,
         showMoveDialog,
         showDeleteConfirmDialog,
@@ -569,6 +573,21 @@ export const createColumns = (options: CreateColumnsOptions): any[] => {
                             <EditOutlined
                                 style={{ margin: "4px 8px 4px 0", padding: 4 }}
                                 onClick={() => handleEditTafMetaDataClick(path, record)}
+                            />
+                        </Tooltip>,
+                    );
+                }
+
+                if (hasTafMeta(record) && handleEditCatalogEntryClick) {
+                    actions.push(
+                        <Tooltip
+                            open={!canHover ? false : undefined}
+                            key={`action-edit-catalog-${record.name}`}
+                            title={t("bff.catalog.songEdit")}
+                        >
+                            <TagsOutlined
+                                style={{ margin: "4px 8px 4px 0", padding: 4 }}
+                                onClick={() => handleEditCatalogEntryClick(record)}
                             />
                         </Tooltip>,
                     );
