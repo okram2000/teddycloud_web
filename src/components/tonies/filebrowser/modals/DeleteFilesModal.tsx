@@ -7,6 +7,11 @@ import { TeddyCloudApi } from "../../../../api";
 import { NotificationTypeEnum } from "../../../../types/teddyCloudNotificationTypes";
 import { Record } from "../../../../types/fileBrowserTypes";
 import { useTeddyCloud } from "../../../../provider/TeddyCloudProvider";
+import { useBff } from "../../../../bff/BffContext";
+import {
+    LibraryDeleteModal,
+    type LibraryDeleteItem,
+} from "../../../bff/library/LibraryDeleteModal";
 import { defaultAPIConfig } from "../../../../config/defaultApiConfig";
 import { RecordWithPath } from "../../../../utils/teddycloud/fetchTAFsInLibrary";
 
@@ -56,6 +61,7 @@ const DeleteFilesModal: React.FC<DeleteFilesModalProps> = ({
 }) => {
     const { t } = useTranslation();
     const { addNotification, addLoadingNotification, closeLoadingNotification } = useTeddyCloud();
+    const { info: bffInfo } = useBff();
 
     const deleteFile = async (filePath: string, apiCall: string, flagMultiple?: boolean) => {
         const key = "deletingFiles";
@@ -164,6 +170,47 @@ const DeleteFilesModal: React.FC<DeleteFilesModalProps> = ({
         onCloseSingle();
         onCloseMultiple();
     };
+
+    // BFF (ADR 0003): library files are deleted by the BFF - with an ownership
+    // check and a warning if tonies play the file.
+    if (special === "library" && bffInfo?.features.libraryOwnership === true) {
+        const isDir = (name: string | null) => files.some((f) => f.name === name && f.isDir);
+        const multipleItems: LibraryDeleteItem[] = selectedRowKeys.flatMap((rowName) => {
+            const file =
+                files.find((f) => f.name === rowName) ||
+                files.find((f) => "fullPath" in f && f.fullPath === rowName);
+            if (!file) return [];
+            const filePath = path
+                ? decodeURIComponent(path) + "/" + file.name
+                : "fullPath" in file
+                  ? "" + file.fullPath
+                  : "/" + file.name;
+            return [{ path: filePath, isDir: file.isDir }];
+        });
+        const deleteDir = (dirPath: string) =>
+            deleteFile(dirPath, "?special=library" + (overlay ? `&overlay=${overlay}` : ""), true);
+        return (
+            <>
+                <LibraryDeleteModal
+                    open={singleOpen}
+                    items={singleOpen ? [{ path: deletePath, isDir: isDir(fileToDelete) }] : []}
+                    onClose={onCloseSingle}
+                    onDone={() => setRebuildList((prev) => !prev)}
+                    deleteDir={deleteDir}
+                />
+                <LibraryDeleteModal
+                    open={multipleOpen}
+                    items={multipleOpen ? multipleItems : []}
+                    onClose={onCloseMultiple}
+                    onDone={() => {
+                        setRebuildList((prev) => !prev);
+                        setSelectedRowKeys([]);
+                    }}
+                    deleteDir={deleteDir}
+                />
+            </>
+        );
+    }
 
     return (
         <>

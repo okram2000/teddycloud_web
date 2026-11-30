@@ -11,7 +11,7 @@ import {
 } from "@ant-design/icons";
 import { Button, Flex, Input, Modal, Table, theme, Tooltip, Typography } from "antd";
 import { Key } from "antd/es/table/interface";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import TeddyAudioPlaylistEditor from "./modals/TeddyAudioPlaylistEditorModal";
@@ -19,6 +19,7 @@ import TonieInformationModal from "../common/modals/TonieInformationModal";
 import { SongMetadataModal } from "../../bff/catalog/SongMetadataModal";
 import { useBffAuth } from "../../../bff/BffAuthContext";
 import { useBff } from "../../../bff/BffContext";
+import { bffApi } from "../../../bff/bffApi";
 import {
     TafTrackDownloadModal,
     buildTafDownloadTracks,
@@ -93,6 +94,10 @@ export const FileBrowser: React.FC<{
     const { isAdmin } = useBffAuth();
     const { info: bffInfo } = useBff();
     const canEditCatalog = isAdmin && bffInfo?.features.catalog === true;
+    // BFF (ADR 0003): users only delete their own uploads - the BFF provides the names.
+    const ownUploadsOnly =
+        !isAdmin && special === "library" && bffInfo?.features.libraryOwnership === true;
+    const [ownUploads, setOwnUploads] = useState<Set<string>>(new Set());
     // TAF catalog entry in the BFF (admin only, see SongMetadataModal)
     const [songRecord, setSongRecord] = useState<Record | null>(null);
 
@@ -207,6 +212,15 @@ export const FileBrowser: React.FC<{
         currentPath,
         setRebuildList,
     });
+
+    useEffect(() => {
+        if (!ownUploadsOnly) return;
+        bffApi
+            .listLibraryFiles(decodeURIComponent(path || "/"))
+            .then(({ files: own }) => setOwnUploads(new Set(own.map((file) => file.name))))
+            // Without the list no delete button - the BFF would reject it anyway.
+            .catch(() => setOwnUploads(new Set()));
+    }, [ownUploadsOnly, path, rebuildList]);
 
     const {
         isTafMetaEditorModalOpen,
@@ -502,6 +516,9 @@ export const FileBrowser: React.FC<{
                       setImagePreviewOpen(true);
                   }
                 : undefined,
+        canDelete: ownUploadsOnly
+            ? (record) => !record.isDir && ownUploads.has(record.name)
+            : undefined,
     });
 
     return (

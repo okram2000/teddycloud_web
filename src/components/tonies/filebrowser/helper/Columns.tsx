@@ -85,6 +85,8 @@ export interface CreateColumnsOptions {
     onRowSelect?: (record: Record) => void;
     /** compact custom_img: false when single-select (no visible checkbox column). */
     compactSelectHasVisibleSelectionColumn?: boolean;
+    /** Optional BFF sidecar: delete button only where the user may delete (own uploads). */
+    canDelete?: (record: Record) => boolean;
 }
 
 const isImageFileName = (name: string) =>
@@ -122,6 +124,7 @@ export const createColumns = (options: CreateColumnsOptions): any[] => {
         onImagePreviewClick,
         onRowSelect,
         compactSelectHasVisibleSelectionColumn: compactSelectHasVisibleSelectionColumnOpt,
+        canDelete,
     } = options;
 
     const isCompactCustomSelect = mode === "select" && special === "custom_img";
@@ -758,7 +761,11 @@ export const createColumns = (options: CreateColumnsOptions): any[] => {
                     }
                 }
 
-                if (record.name !== ".." && showDeleteConfirmDialog) {
+                if (
+                    record.name !== ".." &&
+                    showDeleteConfirmDialog &&
+                    (canDelete?.(record) ?? true)
+                ) {
                     actions.push(
                         <Tooltip
                             open={!canHover ? false : undefined}
