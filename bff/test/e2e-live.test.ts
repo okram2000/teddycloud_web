@@ -156,9 +156,11 @@ describeLive("E2E against the running stack", () => {
         expect(after.some((item) => item.model === model)).toBe(false);
     });
 
-    test("image upload lands in the directory served by the core", async () => {
+    test("image upload lands (through the core's file API) in the directory served by the core", async () => {
         const png = new Uint8Array([
             0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+            // IHDR width/height 64x64 - the BFF checks the pixel dimensions.
+            0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x40,
         ]);
         const form = new FormData();
         form.append("file", new File([png.slice().buffer as ArrayBuffer], `${PREFIX}image.png`));
@@ -181,7 +183,7 @@ describeLive("E2E against the running stack", () => {
         const models = Array.from({ length: 20 }, (_, index) => `${PREFIX}PAR-${index}`);
 
         const results = await Promise.all(
-            models.map((model) => bff("/api/v2/custom-tonies", postJson({ model })).then((r) => r.status))
+            models.map((model) => bff("/api/v2/custom-tonies", postJson({ model, series: "E2E" })).then((r) => r.status))
         );
         expect(results.every((status) => status === 201)).toBe(true);
 
@@ -194,16 +196,16 @@ describeLive("E2E against the running stack", () => {
         expect(inCore.filter((entry) => entry.model.startsWith(`${PREFIX}PAR-`))).toHaveLength(20);
 
         await Promise.all(models.map((model) => bff(`/api/v2/custom-tonies/${model}`, { method: "DELETE" })));
-        // Reason: every write triggers a full core reload (~0.2 s, the core
-        // re-parses the 6 MB tonies.json). 40 serialized writes therefore take
+        // Reason: every write makes the core reload its catalog (~0.2 s, the
+        // core re-parses the 6 MB tonies.json). 40 serialized writes therefore take
         // considerably longer than the default 5 s limit.
     }, 60_000);
 
     test("stress test: a duplicate create stays a conflict, not a duplicate", async () => {
         const model = `${PREFIX}DUPLICATE`;
         const [first, second] = await Promise.all([
-            bff("/api/v2/custom-tonies", postJson({ model })),
-            bff("/api/v2/custom-tonies", postJson({ model })),
+            bff("/api/v2/custom-tonies", postJson({ model, series: "E2E" })),
+            bff("/api/v2/custom-tonies", postJson({ model, series: "E2E" })),
         ]);
 
         const codes = [first.status, second.status].sort();

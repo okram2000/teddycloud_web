@@ -31,8 +31,9 @@ metaRoutes.get("/health", async (c) => {
             schemaVersion: schemaVersion(),
             // Reason: an unreachable core does not make the BFF unhealthy -
             // notes/categories keep working. Only writes to
-            // tonies.custom.json then deliberately fail (guardrail 4).
-            core: { url: config.coreUrl, reachable: coreReachable },
+            // tonies.custom.json and images then deliberately fail.
+            // The core URL is internal and /health is public: not shown.
+            core: { reachable: coreReachable },
             db: { ok: dbOk },
         },
         healthy ? 200 : 503
@@ -58,7 +59,12 @@ metaRoutes.get("/api/info", (c) =>
             boxSettings: true,
             libraryOwnership: true,
         },
-        /** What the BFF exclusively owns - for documentation in the frontend. */
-        ownership: ["tonies.custom.json", "tonieboxes.custom.json", "custom_img/**", "bff.db"],
+        /** What the BFF exclusively owns and writes itself - for documentation in the frontend. */
+        ownership: ["bff.db"],
+        /**
+         * What the BFF changes, but only through the core API: the core is the
+         * single writer of these files (ADR 0001, amendment of 2026-11-30).
+         */
+        writesThroughCore: ["tonies.custom.json", "custom_img/**"],
     })
 );

@@ -49,6 +49,11 @@ export const onError = (err: Error, c: Context): Response => {
     if (err.name === "CoreError") {
         return badGateway(err.message).getResponse();
     }
+    // Reason: the core (single writer of tonies.custom.json) refused the
+    // content - the core works, the data is the problem. Not a 502.
+    if (err.name === "CoreRejectedError") {
+        return httpError(422, "rejected_by_core", err.message).getResponse();
+    }
     console.error("[bff] unhandled error:", err);
     return c.json({ error: "internal_error", message: "Unexpected error in the BFF." }, 500);
 };

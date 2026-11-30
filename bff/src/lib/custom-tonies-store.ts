@@ -1,26 +1,38 @@
 /**
- * Ownership store for data/config/tonies.custom.json.
+ * Store for data/config/tonies.custom.json.
  *
- * This file is owned by the BFF alone (ADR 0001, guardrail 1): the C core reads
- * it into a RAM cache at startup (src/src/toniesJson.c:34-62) and never writes
- * it - at most it creates it as `[]`.
+ * Single writer = the core (core develop abc91d5, ADR 0001 amendment of
+ * 2026-11-30): the BFF never writes the file itself. Every change goes
  *
- * Every write follows the same pattern (guardrails 3-5):
- *   lock on the path -> read -> modify -> backup -> write atomically
- *   -> GET /api/toniesJsonReload -> on failure roll back and return 502.
+ *   lock on the path -> read the file -> compute the change
+ *   -> POST /api/toniesCustomJsonUpsert and/or /api/toniesCustomJsonDelete
  *
- * The reload is part of success: without it the change would be on disk, but
- * the core would only see it after the next restart - and the frontend would
- * have reported success.
+ * The core validates the whole resulting file, writes it atomically
+ * (.tmp + rename) with a timestamped backup and reloads its catalog itself,
+ * so success of the core call is success of the change - no rollback and no
+ * extra /api/toniesJsonReload on our side.
+ *
+ * Reading stays a direct read of the file (the mount can be read-only):
+ * GET /api/toniesCustomJson answers `[]` for a broken file, which would hide
+ * the problem and switch off the "image in use" guard.
+ *
+ * The per-path lock still serializes the BFF's own read-modify-write. The
+ * core has no lock of its own, so a parallel edit in the core's own UI can
+ * still be lost (last writer wins) - acceptable for an admin tool.
  */
 
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { config } from "../config.ts";
 import { withLock } from "./locks.ts";
-import { atomicWriteJson, backupFile, restoreBackup, discardBackup } from "./atomic-write.ts";
-import { coreClient, CoreError } from "./core-client.ts";
-import { customToniesFileSchema, orderFields, type CustomTonie, type CustomToniePatch } from "./custom-tonies-schema.ts";
+import { coreClient, CoreRejectedError } from "./core-client.ts";
+import {
+    customToniesFileSchema,
+    orderFields,
+    samePairCount,
+    type CustomTonie,
+    type CustomToniePatch,
+} from "./custom-tonies-schema.ts";
 
 export type CustomTonieEntry = Record<string, unknown>;
 
@@ -49,9 +61,11 @@ export class CorruptFileError extends Error {
 }
 
 const filePath = (): string => join(config.paths.configDir, "tonies.custom.json");
-const backupDir = (): string => join(config.paths.dataDir, "backups");
 
 const modelOf = (entry: CustomTonieEntry): string => String(entry["model"] ?? "");
+/** The core matches model keys case-insensitively (osStrcasecmp) - so do we. */
+const keyOf = (entry: CustomTonieEntry): string => modelOf(entry).toLowerCase();
+const sameModel = (entry: CustomTonieEntry, model: string): boolean => keyOf(entry) === model.toLowerCase();
 
 /**
  * Reads the file from disk.
@@ -88,37 +102,37 @@ export const readFileEntries = async (): Promise<CustomTonieEntry[]> => {
 };
 
 /**
- * Writes the list atomically and makes the core re-read it.
+ * Hands the difference between two states to the core: changed or new
+ * entries in one upsert, removed models in one delete.
  *
- * @param entries Complete new content.
- * @throws CoreError if the reload fails - the file has then already been
- *         rolled back.
+ * Reason: the core API works per entry, not per file. Unchanged entries are
+ * not sent, so hand-maintained entries are only touched by the core's own
+ * normalization when it rewrites the file.
+ * Upsert and delete are two calls; every caller in the BFF produces only one
+ * of the two kinds, so in practice a change is still all or nothing.
+ *
+ * @throws CoreRejectedError if the core refuses the content (-> 422).
+ * @throws CoreError if the core is unreachable or fails (-> 502).
  */
-const writeAndReload = async (entries: CustomTonieEntry[]): Promise<void> => {
-    const path = filePath();
-    const backup = await backupFile(path, backupDir());
+const applyChange = async (before: CustomTonieEntry[], after: CustomTonieEntry[]): Promise<void> => {
+    const previous = new Map(before.map((entry) => [keyOf(entry), entry]));
+    const remaining = new Set(after.map(keyOf));
+    const changed = after.filter((entry) => {
+        const old = previous.get(keyOf(entry));
+        return old === undefined || (old !== entry && JSON.stringify(old) !== JSON.stringify(entry));
+    });
+    const removed = before.filter((entry) => !remaining.has(keyOf(entry))).map(modelOf);
 
-    try {
-        await atomicWriteJson(path, entries.map(orderFields));
-    } catch (err) {
-        await discardBackup(backup);
-        throw err;
+    for (const entry of changed) {
+        // Reason: a patch may change audio_id or hash alone; the core refuses
+        // different lengths, so say it here with the model key.
+        if (!samePairCount(entry as { audio_id?: unknown[]; hash?: unknown[] })) {
+            throw new CoreRejectedError(`'${modelOf(entry)}': audio_id and hash must have the same number of entries.`);
+        }
     }
 
-    try {
-        await coreClient.reloadToniesJson();
-    } catch (err) {
-        // Guardrail 4: no reload => no success. Revert to the old state so that
-        // disk and core cache match again. A second reload is not needed: the
-        // core still holds the old state anyway.
-        await restoreBackup(backup);
-        await discardBackup(backup);
-        throw new CoreError(
-            `Change reverted: the core did not confirm the reload (${(err as Error).message}).`
-        );
-    }
-
-    await discardBackup(backup);
+    if (changed.length > 0) await coreClient.upsertCustomTonies(changed.map(orderFields));
+    if (removed.length > 0) await coreClient.deleteCustomTonies(removed);
 };
 
 export const customToniesStore = {
@@ -141,11 +155,12 @@ export const customToniesStore = {
     async create(entry: CustomTonie): Promise<CustomTonieEntry> {
         return withLock(filePath(), async () => {
             const entries = await readFileEntries();
-            if (entries.some((existing) => modelOf(existing) === entry.model)) {
+            // Reason: the core upserts case-insensitively - "abc" would replace "ABC".
+            if (entries.some((existing) => sameModel(existing, entry.model))) {
                 throw new DuplicateModelError(entry.model);
             }
             const created = orderFields({ ...entry });
-            await writeAndReload([...entries, created]);
+            await applyChange(entries, [...entries, created]);
             return created;
         });
     },
@@ -166,7 +181,7 @@ export const customToniesStore = {
             const updated = orderFields({ ...entries[index], ...patch, model });
             const next = [...entries];
             next[index] = updated;
-            await writeAndReload(next);
+            await applyChange(entries, next);
             return updated;
         });
     },
@@ -181,13 +196,13 @@ export const customToniesStore = {
             const entries = await readFileEntries();
             const next = entries.filter((entry) => modelOf(entry) !== model);
             if (next.length === entries.length) throw new UnknownModelError(model);
-            await writeAndReload(next);
+            await applyChange(entries, next);
         });
     },
 
     /**
-     * Creates many entries in **one** write with **one** reload.
-     * All or nothing.
+     * Creates many entries in **one** core upsert (one write, one reload in
+     * the core). All or nothing: the core validates the whole file first.
      *
      * @param upsert true = existing models are replaced (unknown fields are
      *        kept as with update), false = an existing model aborts.
@@ -195,11 +210,12 @@ export const customToniesStore = {
      */
     async createMany(batch: CustomTonie[], upsert = false): Promise<{ created: number; updated: number }> {
         return withLock(filePath(), async () => {
-            const next = await readFileEntries();
+            const before = await readFileEntries();
+            const next = [...before];
             let created = 0;
             let updated = 0;
             for (const entry of batch) {
-                const index = next.findIndex((existing) => modelOf(existing) === entry.model);
+                const index = next.findIndex((existing) => sameModel(existing, entry.model));
                 if (index === -1) {
                     next.push(orderFields({ ...entry }));
                     created += 1;
@@ -210,14 +226,15 @@ export const customToniesStore = {
                     throw new DuplicateModelError(entry.model);
                 }
             }
-            if (batch.length > 0) await writeAndReload(next);
+            if (batch.length > 0) await applyChange(before, next);
             return { created, updated };
         });
     },
 
     /**
      * Arbitrary change under the file lock - for catalog overrides that find
-     * an entry not only by `model` but also by audio_id/hash.
+     * an entry not only by `model` but also by audio_id/hash. The result is
+     * sent to the core as a difference (applyChange).
      *
      * @param change Receives the current content and returns the new one (or
      *        null = write nothing) together with a result.
@@ -226,8 +243,9 @@ export const customToniesStore = {
         change: (entries: CustomTonieEntry[]) => { next: CustomTonieEntry[] | null; result: T }
     ): Promise<T> {
         return withLock(filePath(), async () => {
-            const { next, result } = change(await readFileEntries());
-            if (next !== null) await writeAndReload(next);
+            const before = await readFileEntries();
+            const { next, result } = change([...before]);
+            if (next !== null) await applyChange(before, next);
             return result;
         });
     },

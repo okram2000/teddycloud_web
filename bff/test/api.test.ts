@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApp } from "../src/app.ts";
@@ -15,7 +15,14 @@ import { startFakeCore, type FakeCore } from "./helpers/fake-core.ts";
 
 const RUID = "e0040350c0ffee01";
 const UNKNOWN = "e0040350deadbeef";
-const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
+/** PNG signature plus IHDR with 64x64 pixels - enough for type and dimension checks. */
+const PNG = (() => {
+    const bytes = new Uint8Array(33);
+    bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+    new DataView(bytes.buffer).setUint32(16, 64);
+    new DataView(bytes.buffer).setUint32(20, 64);
+    return bytes;
+})();
 
 // Reason: since ADR 0002 every /api/v2 route requires a login. This file
 // checks the functional flows as admin; permissions live in auth-api.test.ts.
@@ -79,6 +86,9 @@ describe("meta", () => {
         expect(body.schemaVersion).toBe(expectedSchemaVersion());
         expect(body.core.reachable).toBe(true);
         expect(body.db.ok).toBe(true);
+        // Reason: /health is public; the internal core URL is nobody's business.
+        expect(body.core.url).toBeUndefined();
+        expect(JSON.stringify(body)).not.toContain(core.url);
     });
 
     test("/health stays ok when the core is gone", async () => {
@@ -107,6 +117,10 @@ describe("meta", () => {
             boxSettings: true,
             libraryOwnership: true,
         });
+        // The core is the single writer of the catalog file and the images.
+        expect(body.ownership).toEqual(["bff.db"]);
+        expect(body.writesThroughCore).toEqual(["tonies.custom.json", "custom_img/**"]);
+        expect(JSON.stringify(body)).not.toContain("tonieboxes.custom.json");
     });
 
     test("unknown paths return 404 in the BFF error format", async () => {
@@ -305,15 +319,37 @@ describe("custom tonies", () => {
         expect((await app.request(del("/api/v2/custom-tonies/DOES-NOT-EXIST"))).status).toBe(404);
     });
 
-    test("reports 502 and rolls back when the reload fails", async () => {
-        core.failReload = true;
+    test("reports 502 when the core fails to write, nothing is left over", async () => {
+        core.failCustomJsonWrites = true;
 
         const response = await app.request(post("/api/v2/custom-tonies", example));
         expect(response.status).toBe(502);
         expect((await json(response)).error).toBe("core_unavailable");
 
-        // Nothing may be left over.
         expect((await json(await app.request("/api/v2/custom-tonies"))).entries).toEqual([]);
+    });
+
+    test("an entry without series is rejected with 422 before it reaches the core", async () => {
+        const response = await app.request(post("/api/v2/custom-tonies", { model: "NO-SERIES" }));
+        expect(response.status).toBe(422);
+        expect((await json(response)).details[0].path).toBe("series");
+        expect(core.customJsonRequests).toEqual([]);
+    });
+
+    test("audio_id and hash of different length: 422", async () => {
+        const response = await app.request(
+            post("/api/v2/custom-tonies", { ...example, audio_id: ["1", "2"], hash: ["0123456789abcdef0123456789abcdef01234567"] })
+        );
+        expect(response.status).toBe(422);
+    });
+
+    test("content the core refuses comes back as 422 rejected_by_core with its message", async () => {
+        await writeFile(join(dir, "tonies.custom.json"), JSON.stringify([{ model: "BY-HAND" }]));
+        const response = await app.request(post("/api/v2/custom-tonies", example));
+        expect(response.status).toBe(422);
+        const body = await json(response);
+        expect(body.error).toBe("rejected_by_core");
+        expect(body.message).toContain("'series' is required");
     });
 
     test("core-view confirms visibility in the core", async () => {
@@ -328,12 +364,13 @@ describe("batch endpoint custom-tonies:batch (#9)", () => {
     const many = (n: number, prefix = "BATCH") =>
         Array.from({ length: n }, (_, i) => ({ model: `${prefix}-${i + 1}`, series: `Series ${i + 1}` }));
 
-    test("n entries, one write, one reload", async () => {
-        const before = core.reloadCount;
+    test("n entries, one core upsert (one write, one reload in the core)", async () => {
+        const before = core.customJsonWrites;
         const response = await app.request(post(BATCH, { entries: many(50) }));
         expect(response.status).toBe(201);
         expect(await json(response)).toEqual({ created: 50, updated: 0 });
-        expect(core.reloadCount - before).toBe(1);
+        expect(core.customJsonWrites - before).toBe(1);
+        expect(core.reloadTriggers).toBe(0);
         expect((await json(await app.request("/api/v2/custom-tonies"))).entries).toHaveLength(50);
     });
 
@@ -349,7 +386,7 @@ describe("batch endpoint custom-tonies:batch (#9)", () => {
     });
 
     test("duplicate model in the batch, empty and oversized batch: 422", async () => {
-        const duplicate = await app.request(post(BATCH, { entries: [...many(2), { model: "BATCH-1" }] }));
+        const duplicate = await app.request(post(BATCH, { entries: [...many(2), { model: "BATCH-1", series: "x" }] }));
         expect(duplicate.status).toBe(422);
         expect((await json(duplicate)).details[0].path).toBe("entries.2.model");
         expect((await app.request(post(BATCH, { entries: [] }))).status).toBe(422);
@@ -357,8 +394,8 @@ describe("batch endpoint custom-tonies:batch (#9)", () => {
         expect((await app.request(post(BATCH, { entries: [{ model: "X", hash: ["short"] }] }))).status).toBe(422);
     });
 
-    test("reload fails: 502, file unchanged", async () => {
-        core.failReload = true;
+    test("core write fails: 502, file unchanged", async () => {
+        core.failCustomJsonWrites = true;
         expect((await app.request(post(BATCH, { entries: many(5) }))).status).toBe(502);
         expect((await json(await app.request("/api/v2/custom-tonies"))).entries).toEqual([]);
     });
@@ -380,6 +417,23 @@ describe("images", () => {
 
         const list = await json(await app.request("/api/v2/custom-images"));
         expect(list.images).toHaveLength(1);
+    });
+
+    test("the image reaches custom_img through the core's file API", async () => {
+        await app.request(upload("example.png", PNG));
+        expect(new Uint8Array(await readFile(join(dir, "custom_img", "example.png")))).toEqual(PNG);
+    });
+
+    test("gallery uploads get the same pixel limits as catalog images", async () => {
+        const tiny = PNG.slice();
+        new DataView(tiny.buffer).setUint32(16, 8);
+        const tooSmall = await app.request(upload("tiny.png", tiny));
+        expect(tooSmall.status).toBe(400);
+        expect((await json(tooSmall)).message).toContain("8x64");
+        const huge = PNG.slice();
+        new DataView(huge.buffer).setUint32(20, 30000);
+        expect((await app.request(upload("huge.png", huge))).status).toBe(400);
+        expect((await json(await app.request("/api/v2/custom-images"))).images).toEqual([]);
     });
 
     test("rejects a disguised file with 400", async () => {

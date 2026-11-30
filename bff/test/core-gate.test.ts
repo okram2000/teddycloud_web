@@ -12,7 +12,7 @@ import type { Hono } from "hono";
 import { createApp } from "../src/app.ts";
 import { ownersRepo } from "../src/db/owners-repo.ts";
 import { boxesRepo } from "../src/db/boxes-repo.ts";
-import { coreDecision, parseForwardedUri } from "../src/auth/core-policy.ts";
+import { CORE_API_RULES, USER_SETTINGS, coreDecision, isUserSetting, parseForwardedUri, ruleFor } from "../src/auth/core-policy.ts";
 import type { User } from "../src/db/users-repo.ts";
 import { freshDb } from "./helpers/db.ts";
 import { startFakeCore, type FakeCore } from "./helpers/fake-core.ts";
@@ -121,8 +121,62 @@ const CORE_ROUTES: [string, string, Expect][] = [
     ["GET", "/api/toniesJsonSearch?searchModel=10000", loggedIn],
     ["GET", "/api/tonieboxesJson", loggedIn],
     ["GET", "/api/fileIndexV2?path=/&special=library", loggedIn],
-    ["GET", "/api/settings/getIndex", loggedIn],
-    ["GET", "/api/settings/get/core.host_url", loggedIn],
+    // settings: the index and arbitrary keys are admin only (secrets), users get an allowlist
+    ["GET", "/api/settings/getIndex", adminOnly],
+    ["GET", "/api/settings/getIndex?overlay=AA11&nolevel=true", adminOnly],
+    ["GET", "/api/settings/get/core.host_url", adminOnly],
+    ["GET", "/api/settings/get/mqtt.password", adminOnly],
+    ["GET", "/api/settings/get/mqtt.username", adminOnly],
+    ["GET", "/api/settings/get/core.server_cert.data.key", adminOnly],
+    ["GET", "/api/settings/get/internal.server.key", adminOnly],
+    ["GET", "/api/settings/get/toniebox.max_vol_spk?overlay=AA11", adminOnly],
+    ["GET", "/api/settings/get/internal.version.v_long", loggedIn],
+    ["GET", "/api/settings/get/internal.version_web.git_sha", loggedIn],
+    ["GET", "/api/settings/get/frontend.ignore_web_version_mismatch", loggedIn],
+    ["GET", "/api/settings/get/cloud.enabled", loggedIn],
+    ["GET", "/api/settings/get/encode.bitrate", loggedIn],
+    ["GET", "/api/settings/get/cloud.enabled?overlay=AA11", { ...loggedIn, foreign: 403, uploader: 403 }],
+    // a box's last IP: only for one's own box
+    ["GET", "/api/settings/get/internal.ip?overlay=AA11", { ...adminOnly, owner: 200 }],
+    ["GET", "/api/settings/get/internal.ip?overlay=BB22", { ...adminOnly, foreign: 200 }],
+    ["GET", "/api/settings/get/internal.ip", adminOnly],
+    ["POST", "/api/settings/get/cloud.enabled", adminOnly],
+    // core web login: status/logout for every user, everything else admin only
+    ["GET", "/api/auth/status", loggedIn],
+    ["GET", "/api/auth/logout", loggedIn],
+    ["POST", "/api/auth/status", adminOnly],
+    ["POST", "/api/auth/refresh-token", adminOnly],
+    ["GET", "/api/auth/users/get", adminOnly],
+    ["POST", "/api/auth/users/create", adminOnly],
+    ["POST", "/api/auth/users/delete", adminOnly],
+    ["POST", "/api/auth/users/updatePassword", adminOnly],
+    ["POST", "/api/auth/enabled", adminOnly],
+    // custom models: raw writes admin only (users edit through the BFF)
+    ["POST", "/api/toniesCustomJsonUpsert", adminOnly],
+    ["POST", "/api/toniesCustomJsonDelete", adminOnly],
+    ["POST", "/api/toniesCustomJsonRename", adminOnly],
+    ["GET", "/api/toniesCustomJsonUpsert", adminOnly],
+    ["GET", "/api/tonieboxesCustomJson", loggedIn],
+    // images: listing for everyone, writing only for admins
+    ["GET", "/api/fileIndexV2?special=custom_img&path=/", loggedIn],
+    ["POST", "/api/fileUpload?special=custom_img&path=/", adminOnly],
+    ["POST", "/api/fileDelete?special=custom_img", adminOnly],
+    // listened mark: library files only
+    ["POST", "/api/fileSetListened?special=library&path=/a.taf", loggedIn],
+    ["POST", "/api/fileSetListened?path=/a.taf", adminOnly],
+    ["POST", "/api/fileSetListened?special=library&path=/a.taf&overlay=AA11", adminOnly],
+    ["GET", "/api/fileSetListened?special=library&path=/a.taf", adminOnly],
+    ["GET", "/api/fileIndex", loggedIn],
+    ["GET", "/api/cacheStats", loggedIn],
+    ["GET", "/api/plugins/get", loggedIn],
+    ["POST", "/api/plugins/upload", adminOnly],
+    ["GET", "/api/getFile/c2.der", adminOnly],
+    ["POST", "/api/esp32/extractCerts", adminOnly],
+    ["GET", "/api/esp32/patchFirmware", adminOnly],
+    ["GET", "/api/triggerExit", adminOnly],
+    ["GET", "/api/triggerReloadConfig", adminOnly],
+    // raw content files (any tag's sidecar JSON): admin only
+    [`GET`, `/content/json/E0040350/C0FFEE01.json`, adminOnly],
     ["GET", "/api/sse", loggedIn],
     ["GET", "/api/stats", loggedIn],
     ["GET", "/content/download/library/Audiobook%20A/x.taf", loggedIn],
@@ -275,6 +329,91 @@ describe("filtered pass-throughs", () => {
     test("core gone: 502 instead of an empty list", async () => {
         core.stop();
         expect((await clients.owner.request("/api/getTagIndex")).status).toBe(502);
+    });
+});
+
+/**
+ * Route table of the core (src/server.c, develop abc91d5): every route must
+ * have an explicit decision - a rule in CORE_API_RULES, or one of the fixed
+ * non-API cases (box API, reverse proxy, robots.txt).
+ */
+const SERVER_C_ROUTES: [string, string][] = [
+    ["ANY", "/reverseGeneric"], ["ANY", "/reverse"], ["GET", "/cache/"], ["GET", "/content/download/"],
+    ["GET", "/content/json/get/"], ["POST", "/content/json/set/"], ["GET", "/content/json/"], ["GET", "/content/"],
+    ["POST", "/api/auth/login"], ["GET", "/api/auth/logout"], ["POST", "/api/auth/refresh-token"], ["GET", "/api/auth/status"],
+    ["GET", "/api/auth/users/get"], ["POST", "/api/auth/users/create"], ["POST", "/api/auth/users/delete"],
+    ["POST", "/api/auth/users/updatePassword"], ["POST", "/api/auth/enabled"], ["GET", "/api/plugins/get"],
+    ["POST", "/api/fileDelete"], ["POST", "/api/fileMove"], ["POST", "/api/dirDelete"], ["POST", "/api/dirCreate"],
+    ["POST", "/api/uploadCert"], ["GET", "/api/getFile/ca.der"], ["GET", "/api/getFile/c2.der"],
+    ["POST", "/api/esp32/uploadFirmware"], ["POST", "/api/esp32/extractCerts"], ["GET", "/api/esp32/patchFirmware"],
+    ["POST", "/api/fileUpload"], ["POST", "/api/fileEncode"], ["POST", "/api/pcmUpload"], ["POST", "/api/tafUpload"],
+    ["GET", "/api/fileIndexV2"], ["POST", "/api/fileSetListened"], ["GET", "/api/fileIndex"], ["GET", "/api/stats"],
+    ["GET", "/api/toniesJsonSearch"], ["GET", "/api/toniesJsonUpdate"], ["GET", "/api/toniesJsonReload"],
+    ["GET", "/api/toniesJson"], ["GET", "/api/toniesCustomJson"], ["POST", "/api/toniesCustomJsonUpsert"],
+    ["POST", "/api/toniesCustomJsonDelete"], ["POST", "/api/toniesCustomJsonRename"], ["GET", "/api/tonieboxesJson"],
+    ["GET", "/api/tonieboxesCustomJson"], ["GET", "/api/trigger"], ["GET", "/api/getTagIndex"], ["GET", "/api/getTagInfo"],
+    ["GET", "/api/getBoxes"], ["POST", "/api/assignUnknown"], ["GET", "/api/settings/getIndex"], ["GET", "/api/settings/get/"],
+    ["POST", "/api/settings/set/"], ["POST", "/api/settings/reset/"], ["POST", "/api/settings/removeOverlay"],
+    ["POST", "/api/migrateContent2Lib"], ["POST", "/api/cacheFlush"], ["GET", "/api/cacheStats"], ["GET", "/api/sse"],
+    ["GET", "/robots.txt"], ["GET", "/v1/time"], ["GET", "/v1/ota"], ["GET", "/v1/claim"], ["GET", "/v1/content"],
+    ["GET", "/v2/content"], ["POST", "/v1/freshness-check"], ["POST", "/v1/log"], ["POST", "/v1/cloud-reset"],
+    ["POST", "/v3/freshness-check"], ["POST", "/v3/check-ota"], ["GET", "/v3/ota"], ["POST", "/v3/setup-status"],
+    ["GET", "/v3/chapter"], ["GET", "/v3/content-meta"],
+];
+
+describe("every route of the core has an explicit rule", () => {
+    const admin = { id: 1, role: "admin", ownerId: 1, libraryWrite: false } as User;
+    const user = { id: 2, role: "user", ownerId: 9, libraryWrite: false } as User;
+
+    for (const [method, path] of SERVER_C_ROUTES) {
+        test(`${method} ${path}`, () => {
+            if (/^\/(api|content|cache)\//.test(path)) {
+                const verb = method === "ANY" ? "GET" : method;
+                expect(ruleFor(verb, path)).toBeDefined();
+            } else {
+                // Non-API routes are decided by fixed rules: never anonymous, box API blocked.
+                expect(coreDecision(method === "ANY" ? "GET" : method, path, null, () => []).allow).toBe(false);
+                if (path !== "/v1/time" && !path.startsWith("/reverse")) {
+                    expect(coreDecision(method === "ANY" ? "GET" : method, path, admin, () => []).allow).toBe(false);
+                }
+            }
+        });
+    }
+
+    test("no rule without a route in the core (except the UI's longer plugins form)", () => {
+        const known = new Set(SERVER_C_ROUTES.map(([, path]) => path));
+        const extra = CORE_API_RULES.map((rule) => rule.path).filter((path) => !known.has(path));
+        expect(extra).toEqual(["/api/plugins/getPlugins"]);
+    });
+
+    // One case per rule: admin always passes, anonymous never, a plain user per access type.
+    const sample = (path: string, prefix: boolean | undefined): string =>
+        prefix === true ? `${path}${path.startsWith("/api/settings/get/") ? "cloud.enabled" : path.startsWith("/content/json/") ? A_TONIE : "x"}` : path;
+    for (const rule of CORE_API_RULES) {
+        test(`${rule.method} ${rule.path} -> ${rule.access}`, () => {
+            const uri = sample(rule.path, rule.prefix) + (rule.path === "/api/getTagInfo" ? `?ruid=${A_TONIE}` : "");
+            const lookup = () => [9];
+            expect(coreDecision(rule.method, uri, admin, lookup).allow).toBe(true);
+            const anon = coreDecision(rule.method, uri, null, lookup);
+            expect(anon.allow ? 200 : anon.status).toBe(401);
+            const plain = coreDecision(rule.method, uri, user, lookup).allow;
+            const expected: Record<string, boolean> = {
+                user: true,
+                admin: false,
+                ownTonie: true,
+                libraryWrite: false,
+                libraryRead: false,
+                settingsRead: true,
+            };
+            expect(plain).toBe(expected[rule.access] as boolean);
+        });
+    }
+
+    test("credential-like settings are never user settings, even if listed by mistake", () => {
+        for (const key of USER_SETTINGS) expect(isUserSetting(key)).toBe(true);
+        for (const key of ["mqtt.password", "core.server_cert.data.key", "internal.server.ca_key", "cloud.token", "x.secret", "frontend.web_auth_enabled"]) {
+            expect(isUserSetting(key)).toBe(false);
+        }
     });
 });
 

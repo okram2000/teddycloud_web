@@ -10,6 +10,7 @@ import { initDb, schemaVersion, closeDb } from "./db/database.ts";
 import { bootstrapAdminFromEnv } from "./auth/bootstrap.ts";
 import { sessionsRepo } from "./db/sessions-repo.ts";
 import { startBoxWatcher } from "./lib/box-watcher.ts";
+import { applyWebVersionPolicy } from "./lib/web-version.ts";
 
 initDb();
 
@@ -21,6 +22,8 @@ setInterval(() => sessionsRepo.purgeExpired(), 3_600_000).unref();
 
 const app = createApp();
 const stopBoxWatcher = startBoxWatcher();
+// Runs in the background: the core may still be starting.
+void applyWebVersionPolicy();
 
 const server = Bun.serve({
     port: config.port,

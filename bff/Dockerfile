@@ -12,8 +12,7 @@ WORKDIR /app
 ENV NODE_ENV=production \
     BFF_PORT=3001 \
     BFF_DATA_DIR=/data/bff \
-    BFF_CONFIG_DIR=/data/config \
-    BFF_CUSTOM_IMG_DIR=/data/custom_img
+    BFF_CONFIG_DIR=/data/config
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json bun.lock tsconfig.json LICENSE ./

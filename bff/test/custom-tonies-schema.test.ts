@@ -7,8 +7,22 @@ import { describe, expect, test } from "bun:test";
 import { customTonieSchema, modelSchema, orderFields, FIELD_ORDER } from "../src/lib/custom-tonies-schema.ts";
 
 describe("customTonieSchema", () => {
-    test("fills all fields with defaults when only the model is given", () => {
-        const parsed = customTonieSchema.parse({ model: "MY-TONIE" });
+    test("series is required and must not be empty (the core's write validation)", () => {
+        expect(customTonieSchema.safeParse({ model: "X" }).success).toBe(false);
+        expect(customTonieSchema.safeParse({ model: "X", series: "" }).success).toBe(false);
+        expect(customTonieSchema.safeParse({ model: "X", series: "   " }).success).toBe(false);
+        expect(customTonieSchema.safeParse({ model: "X", series: "S" }).success).toBe(true);
+    });
+
+    test("audio_id and hash are pairs: same length required", () => {
+        const hash = "0123456789abcdef0123456789abcdef01234567";
+        expect(customTonieSchema.safeParse({ model: "X", series: "S", audio_id: ["1"], hash: [hash] }).success).toBe(true);
+        expect(customTonieSchema.safeParse({ model: "X", series: "S", audio_id: ["1", "2"], hash: [hash] }).success).toBe(false);
+        expect(customTonieSchema.safeParse({ model: "X", series: "S", hash: [hash] }).success).toBe(false);
+    });
+
+    test("fills all other fields with defaults when model and series are given", () => {
+        const parsed = customTonieSchema.parse({ model: "MY-TONIE", series: "My series" });
 
         expect(parsed).toEqual({
             model: "MY-TONIE",
@@ -16,7 +30,7 @@ describe("customTonieSchema", () => {
             audio_id: [],
             hash: [],
             title: "",
-            series: "",
+            series: "My series",
             episodes: "",
             tracks: [],
             release: "0",
@@ -49,28 +63,28 @@ describe("customTonieSchema", () => {
     test("rejects a hash that is too short", () => {
         // Reason: the core aborts the hash loop at != 40 characters
         // (toniesJson.c:340), so the entry would silently lose its remaining hashes.
-        const result = customTonieSchema.safeParse({ model: "X", hash: ["ABCDEF"] });
+        const result = customTonieSchema.safeParse({ model: "X", series: "S", hash: ["ABCDEF"] });
         expect(result.success).toBe(false);
     });
 
     test("rejects a hash with non-hex characters", () => {
-        const result = customTonieSchema.safeParse({ model: "X", hash: ["Z".repeat(40)] });
+        const result = customTonieSchema.safeParse({ model: "X", series: "S", hash: ["Z".repeat(40)] });
         expect(result.success).toBe(false);
     });
 
     test("rejects non-numeric audio_id and release", () => {
-        expect(customTonieSchema.safeParse({ model: "X", audio_id: ["abc"] }).success).toBe(false);
-        expect(customTonieSchema.safeParse({ model: "X", release: "yesterday" }).success).toBe(false);
+        expect(customTonieSchema.safeParse({ model: "X", series: "S", audio_id: ["abc"] }).success).toBe(false);
+        expect(customTonieSchema.safeParse({ model: "X", series: "S", release: "yesterday" }).success).toBe(false);
     });
 
     test("limits audio_id and hash to 255 entries (uint8_t in the core)", () => {
         const tooMany = Array.from({ length: 256 }, () => "1");
-        expect(customTonieSchema.safeParse({ model: "X", audio_id: tooMany }).success).toBe(false);
+        expect(customTonieSchema.safeParse({ model: "X", series: "S", audio_id: tooMany }).success).toBe(false);
     });
 
     test("rejects numbers where the core expects strings", () => {
-        expect(customTonieSchema.safeParse({ model: "X", release: 1474934400 }).success).toBe(false);
-        expect(customTonieSchema.safeParse({ model: "X", audio_id: [1700000456] }).success).toBe(false);
+        expect(customTonieSchema.safeParse({ model: "X", series: "S", release: 1474934400 }).success).toBe(false);
+        expect(customTonieSchema.safeParse({ model: "X", series: "S", audio_id: [1700000456] }).success).toBe(false);
     });
 });
 

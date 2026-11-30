@@ -63,6 +63,20 @@ const matchesSong = (entry: CustomTonieEntry, key: SongKey): boolean =>
 
 const songSubject = (key: SongKey): string => `${key.audioId}:${key.hash}`;
 const songModel = (key: SongKey): string => `bff-song-${key.hash.slice(0, 16)}`;
+/**
+ * The core refuses entries without `series` (validateToniesCustomJson). A
+ * song edited only by title, or a figure without an official match, gets the
+ * first non-empty of title, episodes, model instead of an empty series.
+ */
+const withSeries = (entry: CustomTonieEntry): CustomTonieEntry => {
+    const series = entry["series"];
+    if (typeof series === "string" && series.trim() !== "") return entry;
+    const fallback = [entry["title"], entry["episodes"], entry["model"]].find(
+        (value): value is string => typeof value === "string" && value.trim() !== ""
+    );
+    return { ...entry, series: fallback ?? "-" };
+};
+
 /** Model key for tags that do not have one yet. */
 export const tagModel = (ruid: string): string => `bff-tonie-${ruid}`;
 
@@ -88,7 +102,7 @@ const upsert = async (
         return await customToniesStore.mutate((entries) => {
             const index = find(entries);
             const existing = index >= 0 ? (entries[index] as CustomTonieEntry) : null;
-            const updated = orderFields({ ...(existing ?? base()), ...fields });
+            const updated = orderFields(withSeries({ ...(existing ?? base()), ...fields }));
             catalogRepo.record({
                 kind,
                 subject,

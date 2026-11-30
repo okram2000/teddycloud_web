@@ -82,7 +82,8 @@ describe("song metadata", () => {
         expect(entry.audio_id).toEqual([AUDIO]);
         expect(entry.hash).toEqual([HASH]);
         expect(entry.series).toBe("Example artist");
-        expect(core.reloadCount).toBe(1);
+        expect(core.customJsonWrites).toBe(1);
+        expect(core.reloadTriggers).toBe(0);
         expect(catalogRepo.get("song", `${AUDIO}:${HASH}`)?.originalEntry).toBeNull();
 
         await admin.request(SONG, json("PUT", { episodes: "Song 2" }));
@@ -109,7 +110,15 @@ describe("song metadata", () => {
 
         await admin.request(SONG, { method: "DELETE" });
         file = await customFile();
-        expect(file).toEqual([handmade]);
+        // Restored exactly - plus the empty standard fields the core adds when
+        // it normalizes an entry it writes.
+        expect(file).toEqual([{ ...handmade, title: "", episodes: "", release: "", language: "", category: "", tracks: [] }]);
+    });
+
+    test("a song edited only by title gets a series - the core refuses entries without", async () => {
+        const response = await admin.request(SONG, json("PUT", { title: "Only a title" }));
+        expect(response.status).toBe(200);
+        expect((await customFile())[0]).toMatchObject({ title: "Only a title", series: "Only a title" });
     });
 
     test("invalid keys and fields", async () => {
@@ -118,8 +127,8 @@ describe("song metadata", () => {
         expect((await admin.request(SONG, json("PUT", { series: "x".repeat(300) }))).status).toBe(422);
     });
 
-    test("reload fails: file unchanged, no backup left behind", async () => {
-        core.failReload = true;
+    test("core write fails: file unchanged, no backup left behind", async () => {
+        core.failCustomJsonWrites = true;
         const response = await admin.request(SONG, json("PUT", { series: "x" }));
         expect(response.status).toBe(502);
         expect(await customFile()).toEqual([]);
@@ -142,6 +151,13 @@ describe("tonie image", () => {
         expect((await admin.request(TONIE, { method: "DELETE" })).status).toBe(204);
         expect(await customFile()).toEqual([]);
         expect(core.tonieModels.get(RUID)).toBe("10000123");
+    });
+
+    test("a figure without an official match and without series still gets one", async () => {
+        core.tonieModels.set(RUID, "unknown-model");
+        const response = await admin.request(TONIE, json("PUT", { pic: "/custom_img/a.png" }));
+        expect(response.status).toBe(200);
+        expect((await customFile())[0]).toMatchObject({ model: "unknown-model", series: "unknown-model" });
     });
 
     test("a tag without a model gets its own key, resetting restores the empty one", async () => {

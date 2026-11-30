@@ -26,7 +26,7 @@ export const config = {
 
     port: envInt("BFF_PORT", 3001),
 
-    /** Base URL of the C core for delegation and reload triggers. */
+    /** Base URL of the C core for delegation and all writes to custom models and images. */
     get coreUrl(): string {
         return env("BFF_CORE_URL", "http://teddycloud:80").replace(/\/+$/, "");
     },
@@ -50,7 +50,9 @@ export const config = {
     },
 
     /**
-     * Ownership paths (ADR 0001, guardrail 1). The BFF writes only here.
+     * Paths (ADR 0001, guardrail 1). The BFF writes only to dataDir; the core
+     * is the single writer of tonies.custom.json and custom_img (amendment of
+     * 2026-11-30), so configDir is only read and can be mounted read-only.
      *
      * Deliberately getters, not frozen values: tests point the environment
      * variables at a temporary directory after the module has already
@@ -61,13 +63,9 @@ export const config = {
         get dataDir(): string {
             return env("BFF_DATA_DIR", "/data/bff");
         },
-        /** The stack's data/config - tonies.custom.json lives here. */
+        /** The stack's data/config - tonies.custom.json is read from here (read-only). */
         get configDir(): string {
             return env("BFF_CONFIG_DIR", "/data/config");
-        },
-        /** The stack's data/www/custom_img - images of custom models. */
-        get customImgDir(): string {
-            return env("BFF_CUSTOM_IMG_DIR", "/data/custom_img");
         },
     },
 
@@ -101,6 +99,15 @@ export const config = {
         get ipWindowMs(): number {
             return envInt("BFF_LOGIN_IP_WINDOW_MINUTES", 15) * 60_000;
         },
+    },
+
+    /**
+     * Sets the core setting `frontend.ignore_web_version_mismatch` at startup.
+     * Needed when the web bundle of this fork is served separately (e.g. by Caddy):
+     * the core's compiled-in web SHA is upstream's and can never match the fork's bundle.
+     */
+    get ignoreWebVersionMismatch(): boolean {
+        return env("BFF_IGNORE_WEB_VERSION_MISMATCH", "false") === "true";
     },
 
     /** Polling interval for "Tonie on box" (ADR 0002, decision 3); 0 = off. */

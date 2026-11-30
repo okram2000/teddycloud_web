@@ -12,6 +12,16 @@
  *   shorter, the core aborts the hash loop (toniesJson.c:340) and the rest of
  *   that entry's hashes is lost - hence the strict validation here.
  * - The core counts audio_id and hash in a uint8_t: at most 255 entries.
+ *
+ * Since the core became the single writer (toniesCustomJsonUpsert, core
+ * develop abc91d5), its write validation (validateToniesCustomJson in
+ * src/handler_api.c) adds these rules, which this schema mirrors so the
+ * client gets a field-level 422 instead of a core message:
+ *
+ * - `series` is required and must not be empty
+ * - `audio_id` and `hash` must have the same length (they are pairs)
+ * - model keys are unique case-insensitively, audio_id+hash pairs file-wide
+ *   (both checked by the core against the whole file; see the store)
  */
 
 import { z } from "zod";
@@ -31,13 +41,14 @@ export const modelSchema = z
     .max(64)
     .regex(/^[A-Za-z0-9._-]+$/, "model may only contain letters, digits, dot, hyphen and underscore");
 
-export const customTonieSchema = z.object({
+const customTonieObject = z.object({
     model: modelSchema,
     no: numericString.default("0"),
     audio_id: z.array(numericString).max(255).default([]),
     hash: z.array(sha1Hex).max(255).default([]),
     title: z.string().max(512).default(""),
-    series: z.string().max(256).default(""),
+    // Reason: the core refuses to write an entry without series (validateToniesCustomJson).
+    series: z.string().trim().min(1, "series is required (the core refuses entries without it)").max(256),
     episodes: z.string().max(256).default(""),
     tracks: z.array(z.string().max(256)).max(255).default([]),
     release: numericString.default("0"),
@@ -47,10 +58,23 @@ export const customTonieSchema = z.object({
     pic: z.string().max(1024).default(""),
 });
 
+/** audio_id[i] and hash[i] belong together; the core rejects different lengths. */
+export const samePairCount = (entry: { audio_id?: unknown[]; hash?: unknown[] }): boolean =>
+    (entry.audio_id?.length ?? 0) === (entry.hash?.length ?? 0);
+
+export const customTonieSchema = customTonieObject.refine(samePairCount, {
+    message: "audio_id and hash must have the same number of entries",
+    path: ["hash"],
+});
+
 export type CustomTonie = z.infer<typeof customTonieSchema>;
 
-/** When updating, all fields except the model key are optional. */
-export const customToniePatchSchema = customTonieSchema.partial().omit({ model: true });
+/**
+ * When updating, all fields except the model key are optional. The pair rule
+ * is checked on the merged entry in the store, because a patch may change
+ * only one of the two arrays.
+ */
+export const customToniePatchSchema = customTonieObject.partial().omit({ model: true });
 
 export type CustomToniePatch = z.infer<typeof customToniePatchSchema>;
 

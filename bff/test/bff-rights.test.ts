@@ -146,13 +146,13 @@ const CASES: Case[] = [
     {
         method: "POST",
         path: () => "/api/v2/custom-tonies",
-        body: () => ({ model: "RIGHTS-1", title: "x" }),
+        body: () => ({ model: "RIGHTS-1", series: "Rights", title: "x" }),
         expect: adminOnly(201),
     },
     {
         method: "POST",
         path: () => "/api/v2/custom-tonies:batch",
-        body: () => ({ entries: [{ model: "RIGHTS-BATCH" }], upsert: true }),
+        body: () => ({ entries: [{ model: "RIGHTS-BATCH", series: "Rights" }], upsert: true }),
         expect: adminOnly(201),
     },
     { method: "GET", path: () => "/api/v2/custom-images", expect: all(200) },
