@@ -38,6 +38,7 @@ import { locateModelAudioInLibrary } from "../../../utils/teddycloud/modelAudioR
 import { TonieBffEditSection } from "../../bff/TonieBffEditSection";
 import { TonieOwnerTag } from "../../bff/TonieOwnerTag";
 import { useBff } from "../../../bff/BffContext";
+import { useBffAuth } from "../../../bff/BffAuthContext";
 import { useTonieNames } from "../../../bff/tonieNames";
 import type { BffEditorHandle } from "../../bff/bffEditorTypes";
 
@@ -83,6 +84,8 @@ export const TonieCard: React.FC<{
     const { playAudio } = useAudioContext();
     // Optional BFF sidecar: without it, nothing below changes the card.
     const { available: bffAvailable, info: bffInfo } = useBff();
+    // Behind the BFF only admins write tonies.custom.json (ADR 0002); true without it.
+    const { isAdmin } = useBffAuth();
     const tonieNames = useTonieNames(bffAvailable && bffInfo?.features.tonieNames === true);
     // Custom name (BFF) takes precedence over the model name.
     const customName = tonieNames.get(tonieCard.ruid.toLowerCase());
@@ -816,8 +819,8 @@ export const TonieCard: React.FC<{
                     onSetAudioFromModel={handleSetAudioFromModel}
                     isLocatingModelAudio={isLocatingModelAudio}
                     modelDisplayText={selectedModelDisplayText}
-                    onCreateNewModel={() => setIsCreateModelModalOpen(true)}
-                    onEditModel={() => setIsEditModelModalOpen(true)}
+                    onCreateNewModel={isAdmin ? () => setIsCreateModelModalOpen(true) : undefined}
+                    onEditModel={isAdmin ? () => setIsEditModelModalOpen(true) : undefined}
                     isSelectedModelCustom={isSelectedModelCustom}
                     modelReadOnly={false}
                     onModelSelectResult={(result) => {

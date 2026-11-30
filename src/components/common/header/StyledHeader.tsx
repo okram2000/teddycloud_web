@@ -19,6 +19,8 @@ import { CommunitySubNav } from "../../community/CommunitySubNav";
 import { SettingsSubNav } from "../../settings/SettingsSubNav";
 import { ToniesSubNav } from "../../tonies/ToniesSubNav";
 import { TonieboxesSubNav } from "../../tonieboxes/TonieboxesSubNav";
+import { UserMenu } from "../../bff/auth/UserMenu";
+import { useBffAuth } from "../../../bff/BffAuthContext";
 
 const { useToken } = theme;
 
@@ -153,6 +155,9 @@ export const StyledHeader = ({
         [isMobile, setCurrentTCSection, setSubNavOpen, setNavOpen],
     );
 
+    // BFF sidecar: always true without it, so the navigation stays as upstream.
+    const { isAdmin, authEnabled: bffAuthEnabled, user: bffUser } = useBffAuth();
+
     // Main Navigation Items
     const mainNav: MenuProps["items"] = useMemo(
         () => [
@@ -162,16 +167,22 @@ export const StyledHeader = ({
                 key: "tonieboxes",
                 label: <NavItem title={t("tonieboxes.navigationTitle")} to="/tonieboxes" />,
             },
-            {
-                key: "settings",
-                label: <NavItem title={t("settings.navigationTitle")} to="/settings" />,
-            },
+            // Reason: behind the BFF only an admin may change the core settings (ADR 0002),
+            // for users the section would be a collection of 403 errors.
+            ...(isAdmin
+                ? [
+                      {
+                          key: "settings",
+                          label: <NavItem title={t("settings.navigationTitle")} to="/settings" />,
+                      },
+                  ]
+                : []),
             {
                 key: "community",
                 label: <NavItem title={t("community.navigationTitle")} to="/community" />,
             },
         ],
-        [NavItem, t],
+        [NavItem, t, isAdmin],
     );
 
     // Get selected navigation key
@@ -212,7 +223,13 @@ export const StyledHeader = ({
                     mode="horizontal"
                     items={mainNav}
                     selectedKeys={[selectedKey]}
-                    style={{ width: "calc(100vw - 510px)" }}
+                    // Reason: make room for the BFF user menu next to the notifications.
+                    style={{
+                        width:
+                            bffAuthEnabled && bffUser
+                                ? "calc(100vw - 610px)"
+                                : "calc(100vw - 510px)",
+                    }}
                 />
             </HiddenMobile>
 
@@ -231,6 +248,7 @@ export const StyledHeader = ({
                     />
                 ) : null}
                 <NotificationButton notificationCount={unconfirmedCount} />
+                <UserMenu />
                 <HiddenDesktop style={{ marginLeft: 8 }}>
                     <Button
                         type="primary"

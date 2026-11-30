@@ -11,7 +11,8 @@ import { AudioProvider } from "./provider/AudioProvider";
 import { AuthProvider, useAuth } from "./provider/AuthProvider";
 import { TeddyCloudProvider } from "./provider/TeddyCloudProvider";
 import { BffProvider } from "./bff/BffContext";
-import { BffAuthProvider } from "./bff/BffAuthContext";
+import { BffAuthProvider, useBffAuth } from "./bff/BffAuthContext";
+import { BffAuthGate } from "./components/bff/auth/BffAuthGate";
 
 import { Error404Page } from "./pages/Error404Page";
 import { ChangelogPage } from "./pages/community/ChangelogPage";
@@ -38,6 +39,7 @@ import { SettingsPage } from "./pages/settings/SettingsPage";
 import { CertificatesPage } from "./pages/settings/certificates/CertificatesPage";
 import { WebAuthPage } from "./pages/settings/WebAuthPage";
 import { LoginPage } from "./pages/LoginPage";
+import { UsersPage } from "./pages/settings/UsersPage";
 
 import { TonieboxesPage } from "./pages/tonieboxes/TonieboxesPage";
 import { BoxSetupPage } from "./pages/tonieboxes/boxsetup/BoxSetupPage";
@@ -59,6 +61,7 @@ import { TeddyAudioPlaylistsPage } from "./pages/tonies/TeddyAudioPlaylistsPage"
 import { TeddyStudioPage } from "./pages/tonies/TeddyStudioPage";
 import { ToniesPage } from "./pages/tonies/ToniesPage";
 import { CustomTonieCreatorPage } from "./pages/tonies/CustomTonieCreatorPage";
+import { OwnershipEventsPage } from "./pages/tonies/OwnershipEventsPage";
 
 import "./styles/matrix/matrix.css";
 import { matrixAlgorithm } from "./styles/matrix/matrixAlgorithm";
@@ -172,16 +175,20 @@ function App() {
             <StyledThemeProvider>
                 {effectiveThemeMode === "matrix" && <MatrixRain />}
                 <Router basename={withBase("/web")}>
-                    {/* Optional BFF sidecar: without VITE_APP_TEDDYCLOUD_BFF_URL these
-                        providers are pass-throughs. */}
+                    {/* Reason: the optional BFF sidecar login sits in front of the core's own
+                        web login, because with the sidecar every core request (including
+                        /api/auth/status) only passes with a BFF session. Without
+                        VITE_APP_TEDDYCLOUD_BFF_URL these providers are pass-throughs. */}
                     <BffProvider>
                         <BffAuthProvider>
-                            <AuthProvider>
-                                <AuthenticatedApp
-                                    themeSwitch={themeSwitchIcon}
-                                    themeMode={themeMode}
-                                />
-                            </AuthProvider>
+                            <BffAuthGate>
+                                <AuthProvider>
+                                    <AuthenticatedApp
+                                        themeSwitch={themeSwitchIcon}
+                                        themeMode={themeMode}
+                                    />
+                                </AuthProvider>
+                            </BffAuthGate>
                         </BffAuthProvider>
                     </BffProvider>
                 </Router>
@@ -199,6 +206,11 @@ function AuthenticatedApp({
 }) {
     const { t } = useTranslation();
     const { loading, error, statusAvailable, needsLogin, refresh } = useAuth();
+    const { authEnabled: bffAuthEnabled, user: bffUser } = useBffAuth();
+    // Reason: behind the BFF sidecar, only admins may read the core's /api/auth/status
+    // (403 for users). The BFF session already authenticates the user, so a missing core
+    // login status must not block the UI then.
+    const bffSessionActive = bffAuthEnabled && bffUser !== null;
 
     useWebVersionMismatchCheck();
 
@@ -210,7 +222,7 @@ function AuthenticatedApp({
         );
     }
 
-    if (!statusAvailable) {
+    if (!statusAvailable && !bffSessionActive) {
         return (
             <Flex align="center" justify="center" style={{ minHeight: "100vh", padding: 16 }}>
                 <Alert
@@ -277,6 +289,10 @@ function AuthenticatedApp({
                                 <Route path="/tonies/content" element={<ContentPage />} />
                                 <Route path="/tonies/library" element={<LibraryPage />} />
                                 <Route
+                                    path="/tonies/assignments"
+                                    element={<OwnershipEventsPage />}
+                                />
+                                <Route
                                     path="/tonies/customimages"
                                     element={
                                         <Navigate to="/tonies/library?view=custom_img" replace />
@@ -333,6 +349,7 @@ function AuthenticatedApp({
                                 <Route path="/settings" element={<SettingsPage />} />
                                 <Route path="/settings/guisettings" element={<GUISettingsPage />} />
                                 <Route path="/settings/webauth" element={<WebAuthPage />} />
+                                <Route path="/settings/users" element={<UsersPage />} />
                                 <Route
                                     path="/settings/certificates"
                                     element={<CertificatesPage />}

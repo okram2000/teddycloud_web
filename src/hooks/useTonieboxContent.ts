@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { TeddyCloudApi } from "../api";
 import { defaultAPIConfig } from "../config/defaultApiConfig";
 import { userStorage } from "../utils/storage/userStorage";
+import { useBffAuth } from "../bff/BffAuthContext";
 
 const api = new TeddyCloudApi(defaultAPIConfig());
 
@@ -9,6 +10,7 @@ export type TonieBoxContentDir = [string, string[], string];
 
 export const useTonieboxContent = (linkOverlay?: string | null) => {
     const [tonieBoxContentDirs, setTonieboxContentDirs] = useState<TonieBoxContentDir[]>([]);
+    const { authEnabled: bffAuthEnabled } = useBffAuth();
 
     const [overlay, setOverlay] = useState<string>(() => {
         if (linkOverlay !== undefined && linkOverlay !== null) {
@@ -57,7 +59,17 @@ export const useTonieboxContent = (linkOverlay?: string | null) => {
                 groupedContentDirs.push(["", ["TeddyCloud Default Content Dir"], ""]);
             }
 
-            if (!overlay) {
+            // Reason (BFF login only): the selection is stored per browser. If a different
+            // BFF user logs in there, the previous user's box would otherwise still be
+            // selected, and the BFF only lets users write with their own box (403). A box
+            // missing from the (ownership-filtered) list is therefore treated as not selected.
+            const knownIds = new Set([
+                ...tonieboxContentDirsRaw.map((entry) => entry[2]),
+                ...groupedContentDirs.map((group) => group[2]),
+            ]);
+            const staleForBffUser = bffAuthEnabled && !!overlay && !knownIds.has(overlay);
+
+            if (!overlay || staleForBffUser) {
                 const firstBoxId: string =
                     groupedContentDirs.length > 0 ? groupedContentDirs[0][2] : "";
                 setOverlay(firstBoxId);

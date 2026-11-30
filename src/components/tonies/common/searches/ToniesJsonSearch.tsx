@@ -9,6 +9,7 @@ import { NotificationTypeEnum } from "../../../../types/teddyCloudNotificationTy
 import { SearchDropdownOption, SearchDropdown } from "../../../common/elements/SearchDropdown";
 import { toImageSrc } from "../utils/imagePathUtils";
 import { useCustomModelsEditorLauncher } from "../../hooks/useCustomModelsEditorFeature";
+import { useBffAuth } from "../../../../bff/BffAuthContext";
 
 export interface ToniesJsonSearchResult {
     value: string;
@@ -51,6 +52,8 @@ export const ToniesJsonSearch: React.FC<ToniesJsonSearchProps> = ({
 }) => {
     const { t } = useTranslation();
     const { addNotification } = useTeddyCloud();
+    // Behind the optional BFF only admins write tonies.custom.json; true without it.
+    const { isAdmin } = useBffAuth();
     const { launchCustomModelsEditor } = useCustomModelsEditorLauncher();
 
     const { value, options, search, select, setValue } = useToniesJsonSearch((error) => {
@@ -138,7 +141,7 @@ export const ToniesJsonSearch: React.FC<ToniesJsonSearchProps> = ({
                 suffix={suffix}
             />
 
-            {showAddCustomTonieButton && (
+            {showAddCustomTonieButton && isAdmin && (
                 <Button
                     onClick={() => {
                         if (onOpenCustomModelEditor) {

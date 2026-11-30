@@ -13,6 +13,7 @@ import {
     FormatPainterOutlined,
     PlayCircleOutlined,
     ExportOutlined,
+    NotificationOutlined,
 } from "@ant-design/icons";
 import i18n from "../../i18n";
 
@@ -20,9 +21,14 @@ import { useTeddyCloud } from "../../provider/TeddyCloudProvider";
 import { StyledSubMenu } from "../common/StyledComponents";
 import { TeddyCloudSection } from "../../types/pluginsMetaTypes";
 import { useCustomModelsEditorLauncher } from "./hooks/useCustomModelsEditorFeature";
+import { useBffAuth } from "../../bff/BffAuthContext";
+import { useBff } from "../../bff/BffContext";
 
 export const ToniesSubNav = () => {
     const { t } = useTranslation();
+    // BFF sidecar: without it, isAdmin is true and no feature flag is set.
+    const { isAdmin } = useBffAuth();
+    const { info: bffInfo } = useBff();
     const { setNavOpen, setSubNavOpen, setCurrentTCSection, plugins } = useTeddyCloud();
     const { launchCustomModelsEditor } = useCustomModelsEditorLauncher();
     const [selectedKey, setSelectedKey] = useState("");
@@ -80,6 +86,28 @@ export const ToniesSubNav = () => {
             icon: React.createElement(UserOutlined),
             title: t("tonies.tonies.navigationTitle"),
         },
+        // BFF assignment notices (ADR 0002), only if the BFF knows boxes.
+        ...(bffInfo?.features.boxes === true
+            ? [
+                  {
+                      key: "assignments",
+                      label: (
+                          <Link
+                              to="/tonies/assignments"
+                              id="nav-tonie-assignments"
+                              onClick={() => {
+                                  setNavOpen(false);
+                                  setSubNavOpen(false);
+                              }}
+                          >
+                              {t("bff.hints.navigationTitle")}
+                          </Link>
+                      ),
+                      icon: React.createElement(NotificationOutlined),
+                      title: t("bff.hints.navigationTitle"),
+                  },
+              ]
+            : []),
         {
             key: "library",
             label: (
@@ -149,27 +177,32 @@ export const ToniesSubNav = () => {
             icon: React.createElement(UnorderedListOutlined),
             title: t("tonies.tap.navigationTitle"),
         },
-        {
-            key: "custom-json",
-            label: (
-                <Link
-                    to="/tonies/customeditor"
-                    onClick={() => {
-                        setNavOpen(false);
-                        setSubNavOpen(false);
-                    }}
-                >
-                    {t("tonies.customToniesEditorJsonEntry")}
-                </Link>
-            ),
-            onClick: () => {
-                launchCustomModelsEditor();
-                setNavOpen(false);
-                setSubNavOpen(false);
-            },
-            icon: React.createElement(UserAddOutlined),
-            title: t("tonies.customToniesEditorJsonEntry"),
-        },
+        // tonies.custom.json is a global catalog: behind the BFF only admins write it (ADR 0002).
+        ...(isAdmin
+            ? [
+                  {
+                      key: "custom-json",
+                      label: (
+                          <Link
+                              to="/tonies/customeditor"
+                              onClick={() => {
+                                  setNavOpen(false);
+                                  setSubNavOpen(false);
+                              }}
+                          >
+                              {t("tonies.customToniesEditorJsonEntry")}
+                          </Link>
+                      ),
+                      onClick: () => {
+                          launchCustomModelsEditor();
+                          setNavOpen(false);
+                          setSubNavOpen(false);
+                      },
+                      icon: React.createElement(UserAddOutlined),
+                      title: t("tonies.customToniesEditorJsonEntry"),
+                  },
+              ]
+            : []),
         {
             key: "teddystudio",
             label: (

@@ -16,6 +16,7 @@ import { useTranslation } from "react-i18next";
 
 import TeddyAudioPlaylistEditor from "./modals/TeddyAudioPlaylistEditorModal";
 import TonieInformationModal from "../common/modals/TonieInformationModal";
+import { useBffAuth } from "../../../bff/BffAuthContext";
 import {
     TafTrackDownloadModal,
     buildTafDownloadTracks,
@@ -85,6 +86,9 @@ export const FileBrowser: React.FC<{
     const { t } = useTranslation();
     const { playAudio } = useAudioContext();
     const { token } = useToken();
+
+    // Optional BFF sidecar: without it, isAdmin is true.
+    const { isAdmin } = useBffAuth();
 
     const [currentFile, setCurrentFile] = useState<string>("");
     const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
@@ -476,7 +480,8 @@ export const FileBrowser: React.FC<{
         handleFileDownload: handleFileDownloadClick,
         migrateContent2Lib,
         handleEditTapClick: openEditTap,
-        handleEditTafMetaDataClick: openTafMetaEditor,
+        // Reason: behind the BFF only admins write tonies.custom.json (ADR 0002).
+        handleEditTafMetaDataClick: isAdmin ? openTafMetaEditor : undefined,
         showRenameDialog,
         showMoveDialog,
         showDeleteConfirmDialog,

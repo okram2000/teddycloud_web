@@ -13,6 +13,7 @@ import { TonieboxesList } from "../../components/tonieboxes/tonieboxeslist/Tonie
 
 import { useNewBoxesAllowed } from "../../hooks/getsettings/useGetSettingNewBoxesAllowed";
 import { useTonieboxes } from "../../hooks/useTonieboxes";
+import { BoxOwnersPanel } from "../../components/bff/BoxOwnersPanel";
 
 export const TonieboxesPage = () => {
     const { t } = useTranslation();
@@ -46,6 +47,8 @@ export const TonieboxesPage = () => {
                             style={{ margin: "16px 0" }}
                         />
                     )}
+
+                    <BoxOwnersPanel />
 
                     <TonieboxesList tonieboxCards={tonieboxes} />
                 </StyledContent>

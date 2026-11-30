@@ -15,6 +15,7 @@ import {
     ExportOutlined,
     LockOutlined,
     AppstoreOutlined,
+    TeamOutlined,
 } from "@ant-design/icons";
 
 import { TeddyCloudApi } from "../../api";
@@ -25,6 +26,7 @@ import { restartServer } from "../../utils/system/restartTeddyCloud";
 import { useTeddyCloud } from "../../provider/TeddyCloudProvider";
 import { NotificationTypeEnum } from "../../types/teddyCloudNotificationTypes";
 import { TeddyCloudSection } from "../../types/pluginsMetaTypes";
+import { useBffAuth } from "../../bff/BffAuthContext";
 
 const api = new TeddyCloudApi(defaultAPIConfig());
 
@@ -40,6 +42,7 @@ export const SettingsSubNav = () => {
         closeLoadingNotification,
     } = useTeddyCloud();
     const currentLanguage = i18n.language;
+    const { authEnabled: bffAuthEnabled, isAdmin } = useBffAuth();
     const location = useLocation();
     const [openKeys, setOpenKeys] = useState<string[]>([]);
 
@@ -221,6 +224,27 @@ export const SettingsSubNav = () => {
                 },
             ],
         },
+        // BFF user management (ADR 0002): only with a login-capable BFF and only for admins.
+        ...(bffAuthEnabled && isAdmin
+            ? [
+                  {
+                      key: "users",
+                      label: (
+                          <Link
+                              to="/settings/users"
+                              onClick={() => {
+                                  setNavOpen(false);
+                                  setSubNavOpen(false);
+                              }}
+                          >
+                              {t("bff.users.title")}
+                          </Link>
+                      ),
+                      icon: React.createElement(TeamOutlined),
+                      title: t("bff.users.title"),
+                  },
+              ]
+            : []),
         {
             key: "certificates",
             label: (

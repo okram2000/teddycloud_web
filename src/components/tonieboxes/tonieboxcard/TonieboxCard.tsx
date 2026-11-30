@@ -31,6 +31,10 @@ import { DeleteModal } from "./modals/DeleteModal";
 import { useTriggerWriteConfig } from "./hooks/useTriggerWriteConfig";
 import { canHover } from "../../../utils/browser/browserUtils";
 import { withBase } from "../../../utils/basePath";
+import { getTonieNames } from "../../../bff/tonieNames";
+import { useBff } from "../../../bff/BffContext";
+import { useBffAuth } from "../../../bff/BffAuthContext";
+import { BoxUserSettingsModal } from "../../bff/BoxUserSettingsModal";
 
 const api = new TeddyCloudApi(defaultAPIConfig());
 
@@ -56,6 +60,13 @@ export const TonieboxCard: React.FC<{
     const [lastIp, setLastIp] = useState<string>("");
     const [cfwInstalled, setCFWInstalled] = useState<boolean>(false);
     const [lastPlayedTonieName, setLastPlayedTonieName] = useState<React.ReactNode>(null);
+    const { info: bffInfo } = useBff();
+    const { isAdmin } = useBffAuth();
+    // Users (BFF login): only status and the small settings of their own box -
+    // certificates, model, deletion and the core settings are admin tasks.
+    // Without the BFF, isAdmin is always true.
+    const userMode = !isAdmin;
+    const [isUserSettingsOpen, setIsUserSettingsOpen] = useState(false);
     const [options, setOptions] = useState<OptionsList | undefined>();
     const [isEditSettingsModalOpen, setIsEditSettingsModalOpen] = useState(false);
     const [isUploadCertificatesModalOpen, setIsUploadCertificatesModalOpen] = useState(false);
@@ -201,8 +212,16 @@ export const TonieboxCard: React.FC<{
         }
     };
 
-    const setLastPlayedTonie = (tonie: TonieCardProps[], time?: string) => {
+    const setLastPlayedTonie = async (tonie: TonieCardProps[], time?: string) => {
         if (!tonie || tonie.length === 0) return;
+        // Custom name (BFF) takes precedence over the model name.
+        const customName =
+            bffInfo?.features.tonieNames === true
+                ? (await getTonieNames()).get(tonie[0].ruid.toLowerCase())
+                : undefined;
+        const modelName =
+            tonie[0].tonieInfo.series +
+            (tonie[0].tonieInfo.episode ? " - " + tonie[0].tonieInfo.episode : "");
 
         setLastPlayedTonieName(
             <Link to={`/tonies?tonieRUID=${tonie[0].ruid}&overlay=${tonieboxCard.ID}`}>
@@ -211,8 +230,7 @@ export const TonieboxCard: React.FC<{
                     zIndex={2}
                     title={
                         t("tonieboxes.lastPlayedTonie") +
-                        tonie[0].tonieInfo.series +
-                        (tonie[0].tonieInfo.episode ? " - " + tonie[0].tonieInfo.episode : "") +
+                        (customName ? `${customName} (${modelName})` : modelName) +
                         (time ? " (" + time + ")" : "")
                     }
                 >
@@ -559,6 +577,48 @@ export const TonieboxCard: React.FC<{
 
     const isSaveDisabled = boxName === tonieboxName && activeModel === selectedModel;
 
+    const statusAction = (
+        <>
+            {!tonieboxAccessApi ? (
+                <Tooltip
+                    open={!canHover ? false : undefined}
+                    title={t("tonieboxes.accessApiDisabled")}
+                >
+                    <LockOutlined
+                        className="access-disabled"
+                        style={{ color: token.colorError, cursor: "pointer" }}
+                        onClick={userMode ? undefined : handleApiAccessClick}
+                    />
+                </Tooltip>
+            ) : tonieboxStatus ? (
+                <Tooltip title={t("tonieboxes.online")}>
+                    <WifiOutlined
+                        className="online"
+                        style={{
+                            color: token.colorSuccess,
+                            cursor: "default",
+                        }}
+                    />
+                </Tooltip>
+            ) : (
+                <Tooltip
+                    title={
+                        t("tonieboxes.offline") +
+                        (lastOnline ? " - " + t("tonieboxes.lastOnline") + ": " + lastOnline : "")
+                    }
+                >
+                    <WifiOutlined
+                        className="offline"
+                        style={{
+                            color: token.colorTextDescription,
+                            cursor: "default",
+                        }}
+                    />
+                </Tooltip>
+            )}
+        </>
+    );
+
     return (
         <div style={{ height: "100%" }}>
             <Card
@@ -591,77 +651,48 @@ export const TonieboxCard: React.FC<{
                     </div>
                 }
                 actions={
-                    !readOnly
+                    !readOnly && userMode
                         ? [
-                              <>
-                                  {!tonieboxAccessApi ? (
-                                      <Tooltip
-                                          open={!canHover ? false : undefined}
-                                          title={t("tonieboxes.accessApiDisabled")}
-                                      >
-                                          <LockOutlined
-                                              className="access-disabled"
-                                              style={{ color: token.colorError, cursor: "pointer" }}
-                                              onClick={handleApiAccessClick}
-                                          />
-                                      </Tooltip>
-                                  ) : tonieboxStatus ? (
-                                      <Tooltip title={t("tonieboxes.online")}>
-                                          <WifiOutlined
-                                              className="online"
-                                              style={{
-                                                  color: token.colorSuccess,
-                                                  cursor: "default",
-                                              }}
-                                          />
-                                      </Tooltip>
-                                  ) : (
-                                      <Tooltip
-                                          title={
-                                              t("tonieboxes.offline") +
-                                              (lastOnline
-                                                  ? " - " +
-                                                    t("tonieboxes.lastOnline") +
-                                                    ": " +
-                                                    lastOnline
-                                                  : "")
-                                          }
-                                      >
-                                          <WifiOutlined
-                                              className="offline"
-                                              style={{
-                                                  color: token.colorTextDescription,
-                                                  cursor: "default",
-                                              }}
-                                          />
-                                      </Tooltip>
-                                  )}
-                              </>,
-                              <EditOutlined key="edit" onClick={() => showModelModal()} />,
-                              <Tooltip
-                                  key="certificate"
-                                  open={!canHover || !certStatus ? false : undefined}
-                                  title={t(
-                                      `tonieboxes.boxCertificate.statusText.${certStatus || "none"}`,
-                                  )}
-                              >
-                                  <SafetyCertificateOutlined
-                                      style={{ marginRight: 8, color: certStatusColor() }}
-                                      onClick={handleUploadCertificatesClick}
-                                  />
-                              </Tooltip>,
-                              <SettingOutlined
-                                  key="settings"
-                                  style={{ marginRight: 8 }}
-                                  onClick={handleEditSettingsClick}
-                              />,
-                              <DeleteOutlined
-                                  key="delete"
-                                  style={{ marginRight: 8 }}
-                                  onClick={showDeleteConfirmDialog}
-                              />,
+                              statusAction,
+                              ...(bffInfo?.features.boxSettings === true
+                                  ? [
+                                        <SettingOutlined
+                                            key="user-settings"
+                                            id={`box-user-settings-${tonieboxCard.ID}`}
+                                            title={t("bff.boxSettings.open")}
+                                            onClick={() => setIsUserSettingsOpen(true)}
+                                        />,
+                                    ]
+                                  : []),
                           ]
-                        : []
+                        : !readOnly
+                          ? [
+                                statusAction,
+                                <EditOutlined key="edit" onClick={() => showModelModal()} />,
+                                <Tooltip
+                                    key="certificate"
+                                    open={!canHover || !certStatus ? false : undefined}
+                                    title={t(
+                                        `tonieboxes.boxCertificate.statusText.${certStatus || "none"}`,
+                                    )}
+                                >
+                                    <SafetyCertificateOutlined
+                                        style={{ marginRight: 8, color: certStatusColor() }}
+                                        onClick={handleUploadCertificatesClick}
+                                    />
+                                </Tooltip>,
+                                <SettingOutlined
+                                    key="settings"
+                                    style={{ marginRight: 8 }}
+                                    onClick={handleEditSettingsClick}
+                                />,
+                                <DeleteOutlined
+                                    key="delete"
+                                    style={{ marginRight: 8 }}
+                                    onClick={showDeleteConfirmDialog}
+                                />,
+                            ]
+                          : []
                 }
             >
                 <Meta
@@ -741,6 +772,14 @@ export const TonieboxCard: React.FC<{
                 onSave={handleSaveChanges}
             />
 
+            {userMode && (
+                <BoxUserSettingsModal
+                    open={isUserSettingsOpen}
+                    boxId={tonieboxCard.ID}
+                    boxName={tonieboxName}
+                    onClose={() => setIsUserSettingsOpen(false)}
+                />
+            )}
             <SettingsModal
                 open={isEditSettingsModalOpen}
                 overlayId={tonieboxCard.ID}
